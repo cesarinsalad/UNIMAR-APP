@@ -22,7 +22,13 @@ export { Card, PressableCard, type CardProps, type PressableCardProps } from './
 export { PressableScale, type PressableScaleProps } from './PressableScale';
 export { Badge, type BadgeProps } from './Badge';
 export { TextField, type TextFieldProps } from './TextField';
-export { Select, type SelectProps, type OpcionSelect } from './Select';
+export {
+  Select,
+  SelectTrigger,
+  type SelectProps,
+  type SelectTriggerProps,
+  type OpcionSelect,
+} from './Select';
 export { HojaInferior, type HojaInferiorProps } from './HojaInferior';
 export { ModalConfirmacion, type ModalConfirmacionProps } from './ModalConfirmacion';
 export { ContenidoCentrado, type ContenidoCentradoProps } from './ContenidoCentrado';

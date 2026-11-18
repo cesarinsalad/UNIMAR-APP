@@ -1,0 +1,221 @@
+import { act, create, type ReactTestRenderer } from 'react-test-renderer';
+import { Platform } from 'react-native';
+
+import { useSelectorWeb } from '@/shared/ui/useSelectorWeb';
+import type { Usuario } from '@/features/identidad/types';
+import { FormularioEvento } from './FormularioEvento';
+
+const mockDecanatos = [
+  { id: 1, nombre: 'Estudios Generales' },
+  { id: 5, nombre: 'Ingeniería y Afines' },
+];
+
+const ADMIN: Usuario = {
+  id: 'u-admin',
+  cedula: '20123456',
+  nombre: 'Ana Admin',
+  rol: 'ADMIN',
+  decanato_id: null,
+};
+
+const COMUNICADOR: Usuario = {
+  id: 'u-com',
+  cedula: '17420667',
+  nombre: 'Flavio Rosales',
+  rol: 'COMUNICADOR',
+  decanato_id: 5,
+};
+
+let mockUsuarioActual: Usuario | null = ADMIN;
+const mockMutateAsync = jest.fn();
+
+jest.mock('react-native-reanimated', () => ({
+  __esModule: true,
+  default: { View: () => null },
+  useReducedMotion: () => true,
+}));
+
+jest.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
+}));
+
+jest.mock('@/shared/ui/HojaInferior', () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const React = require('react');
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { View } = require('react-native');
+  return {
+    HojaInferior: ({
+      abierto,
+      onCerrar,
+      children,
+    }: {
+      abierto: boolean;
+      onCerrar: () => void;
+      children?: (hoja: { cerrar: () => void }) => React.ReactNode;
+    }) =>
+      abierto
+        ? React.createElement(
+            View,
+            null,
+            typeof children === 'function'
+              ? children({ cerrar: onCerrar })
+              : children,
+          )
+        : null,
+  };
+});
+
+jest.mock('@/features/identidad/store/sesion.store', () => ({
+  useSesionStore: (selector: (s: { usuario: Usuario | null }) => unknown) =>
+    selector({ usuario: mockUsuarioActual }),
+}));
+
+jest.mock('@/features/identidad/hooks/useDecanatos', () => ({
+  useDecanatos: () => ({ data: mockDecanatos }),
+}));
+
+jest.mock('@/features/calendario/hooks/useEventoDetalle', () => ({
+  useEventoDetalle: () => ({ data: undefined, isPending: false, isError: false }),
+}));
+
+jest.mock('@/features/calendario/hooks/useMutacionEvento', () => ({
+  useMutacionEvento: () => ({ mutateAsync: mockMutateAsync, isPending: false }),
+}));
+
+function contieneTexto(arbol: ReactTestRenderer, texto: string): boolean {
+  return (
+    arbol.root.findAll(
+      (nodo) => typeof nodo.type === 'string' && nodo.props.children === texto,
+    ).length > 0
+  );
+}
+
+function boton(arbol: ReactTestRenderer, etiqueta: string) {
+  return arbol.root.findByProps({
+    accessibilityRole: 'button',
+    accessibilityLabel: etiqueta,
+  });
+}
+
+function montar(usuario: Usuario = ADMIN): { arbol: ReactTestRenderer; onCerrar: jest.Mock } {
+  mockUsuarioActual = usuario;
+  const onCerrar = jest.fn();
+  let arbol!: ReactTestRenderer;
+  act(() => {
+    arbol = create(<FormularioEvento eventoId={null} onCerrar={onCerrar} />);
+  });
+  return { arbol, onCerrar };
+}
+
+describe('FormularioEvento', () => {
+  beforeEach(() => {
+    mockMutateAsync.mockReset();
+  });
+
+  it('no muestra el error de título requerido al abrir y valida al guardar', () => {
+    const { arbol } = montar(ADMIN);
+
+    expect(contieneTexto(arbol, 'El título es requerido')).toBe(false);
+
+    act(() => {
+      boton(arbol, 'Guardar evento').props.onPress();
+    });
+
+    expect(contieneTexto(arbol, 'El título es requerido')).toBe(true);
+    expect(mockMutateAsync).not.toHaveBeenCalled();
+    act(() => arbol.unmount());
+  });
+
+  it('ADMIN usa dropdown para Tipo de evento y Audiencia, y oculta Audiencia para Institucional/Feriado', () => {
+    const { arbol } = montar(ADMIN);
+
+    expect(boton(arbol, 'Oficial')).toBeDefined();
+    expect(boton(arbol, 'Audiencia: Toda la universidad')).toBeDefined();
+
+    // Abre el dropdown de Tipo de evento y elige Institucional.
+    act(() => {
+      boton(arbol, 'Oficial').props.onPress();
+    });
+    act(() => {
+      boton(arbol, 'Institucional').props.onPress();
+    });
+
+    expect(
+      arbol.root.findAll(
+        (nodo) => nodo.props.accessibilityLabel === 'Audiencia: Toda la universidad',
+      ).length,
+    ).toBe(0);
+
+    // Cambia a Feriado y confirma que Audiencia sigue oculta.
+    act(() => {
+      boton(arbol, 'Institucional').props.onPress();
+    });
+    act(() => {
+      boton(arbol, 'Feriado').props.onPress();
+    });
+
+    expect(
+      arbol.root.findAll(
+        (nodo) => nodo.props.accessibilityLabel === 'Audiencia: Toda la universidad',
+      ).length,
+    ).toBe(0);
+    act(() => arbol.unmount());
+  });
+
+  it('COMUNICADOR ve el tipo bloqueado en Oficial y el aviso Solo tu decanato', () => {
+    const { arbol } = montar(COMUNICADOR);
+
+    const triggerTipo = boton(arbol, 'Tipo de evento: Oficial');
+    expect(triggerTipo.props.disabled).toBe(true);
+    expect(contieneTexto(arbol, 'Solo tu decanato')).toBe(true);
+    expect(contieneTexto(arbol, 'Se publicará en Ingeniería y Afines.')).toBe(true);
+    expect(
+      arbol.root.findAll(
+        (nodo) => nodo.props.accessibilityLabel === 'Audiencia: Toda la universidad',
+      ).length,
+    ).toBe(0);
+    act(() => arbol.unmount());
+  });
+});
+
+describe('useSelectorWeb', () => {
+  const osOriginal = Platform.OS;
+
+  afterEach(() => {
+    Object.defineProperty(Platform, 'OS', { value: osOriginal, configurable: true });
+  });
+
+  it('asigna el ref al input web superpuesto e invoca showPicker() al abrir', () => {
+    Object.defineProperty(Platform, 'OS', { value: 'web', configurable: true });
+    const showPicker = jest.fn();
+    const focus = jest.fn();
+    let abrirActual: (() => void) | null = null;
+
+    function PruebaSelector() {
+      const selector = useSelectorWeb('date', new Date(2026, 10, 18, 11, 0), jest.fn());
+      abrirActual = selector.abrir;
+      return selector.superpuesto as React.ReactElement;
+    }
+
+    let arbol!: ReactTestRenderer;
+    act(() => {
+      arbol = create(<PruebaSelector />, {
+        createNodeMock: (elemento) => {
+          if (elemento.type === 'input') {
+            return { showPicker, focus };
+          }
+          return null;
+        },
+      });
+    });
+
+    act(() => {
+      abrirActual?.();
+    });
+
+    expect(showPicker).toHaveBeenCalledTimes(1);
+    expect(focus).not.toHaveBeenCalled();
+    act(() => arbol.unmount());
+  });
+});

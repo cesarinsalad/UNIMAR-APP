@@ -30,18 +30,23 @@ export function SelectorHora({
 
   return (
     <View style={estilos.columnaHora}>
-      <ThemedText variant="bodySm" tone="secondary">
+      <ThemedText variant="bodySm" weight="medium" tone="secondary">
         {etiqueta}
       </ThemedText>
       <View style={estilos.contenedorSelector}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={etiqueta}
+          accessibilityState={{ disabled }}
           disabled={disabled}
           onPress={() => (esWeb ? selectorWeb.abrir() : setVerHora(true))}
-          style={({ pressed }) => [estilos.cajaHora, pressed && { opacity: 0.85 }]}>
+          style={({ pressed }) => [
+            estilos.cajaHora,
+            disabled && estilos.deshabilitado,
+            pressed && !disabled && { opacity: 0.85 },
+          ]}>
           <ClockIcon size={18} color={colors.text.secondary} />
-          <ThemedText>
+          <ThemedText variant="bodySm">
             {valor.toLocaleTimeString('es-VE', { timeStyle: 'short' })}
           </ThemedText>
         </Pressable>
@@ -88,5 +93,8 @@ const estilos = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.md,
     minHeight: 44,
+  },
+  deshabilitado: {
+    opacity: 0.5,
   },
 });

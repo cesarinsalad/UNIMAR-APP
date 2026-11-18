@@ -93,6 +93,57 @@ export function ajustarDiaCompleto(
   return { inicio: nuevoInicio, fin: fin !== null ? nuevoFin : null };
 }
 
+/**
+ * Sincroniza `inicio` y `fin` al cambiar la fecha del evento:
+ * - Con "todo el día" activo, mantiene los límites del nuevo día local.
+ * - Con hora de fin activa, traslada el año/mes/día de `finActual`
+ *   conservando su hora (o `inicio + 1h` si no había fin o quedaría antes).
+ */
+export function sincronizarCambioFecha(
+  nuevaFecha: Date,
+  finActual: Date | null,
+  conFin: boolean,
+  diaCompleto: boolean,
+): { inicio: Date; fin: Date | null } {
+  if (diaCompleto) {
+    return ajustarDiaCompleto(
+      nuevaFecha,
+      conFin ? (finActual ?? finPredeterminado(nuevaFecha)) : null,
+      true,
+    );
+  }
+  if (!conFin) return { inicio: nuevaFecha, fin: null };
+  if (!finActual) return { inicio: nuevaFecha, fin: finPredeterminado(nuevaFecha) };
+
+  const nuevoFin = new Date(finActual.getTime());
+  nuevoFin.setFullYear(
+    nuevaFecha.getFullYear(),
+    nuevaFecha.getMonth(),
+    nuevaFecha.getDate(),
+  );
+  if (nuevoFin.getTime() < nuevaFecha.getTime()) {
+    return { inicio: nuevaFecha, fin: finPredeterminado(nuevaFecha) };
+  }
+  return { inicio: nuevaFecha, fin: nuevoFin };
+}
+
+/**
+ * Sincroniza `inicio` y `fin` al cambiar la hora de inicio: si `fin` existe
+ * y es posterior al nuevo inicio se conserva; si quedaría igual o anterior
+ * se desplaza automáticamente a `inicio + 1h`.
+ */
+export function sincronizarCambioHoraInicio(
+  nuevoInicio: Date,
+  finActual: Date | null,
+  conFin: boolean,
+): { inicio: Date; fin: Date | null } {
+  if (!conFin) return { inicio: nuevoInicio, fin: null };
+  if (finActual === null || finActual.getTime() <= nuevoInicio.getTime()) {
+    return { inicio: nuevoInicio, fin: finPredeterminado(nuevoInicio) };
+  }
+  return { inicio: nuevoInicio, fin: finActual };
+}
+
 export interface PresetRecordatorio {
   etiqueta: string;
   /** null = sin recordatorio (campo absent/null en el contrato). */

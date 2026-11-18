@@ -215,7 +215,7 @@ const estilos = StyleSheet.create({
     borderColor: colors.border.subtle,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
-    minHeight: 40,
+    minHeight: 44,
   },
   textoTrigger: { flexShrink: 1 },
   textoPlaceholder: { color: colors.text.secondary },

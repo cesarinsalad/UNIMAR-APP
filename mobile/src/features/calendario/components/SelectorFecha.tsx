@@ -13,10 +13,12 @@ import { colors, radius, spacing, ThemedText, useSelectorWeb } from '@/shared/ui
 export function SelectorFecha({
   etiqueta,
   fecha,
+  disabled = false,
   onChange,
 }: {
   etiqueta: string;
   fecha: Date;
+  disabled?: boolean;
   onChange: (d: Date) => void;
 }) {
   const [verFecha, setVerFecha] = useState(false);
@@ -26,17 +28,23 @@ export function SelectorFecha({
 
   return (
     <View style={estilos.campo}>
-      <ThemedText variant="bodySm" tone="primary">
+      <ThemedText variant="bodySm" weight="medium" tone="primary">
         {etiqueta}
       </ThemedText>
       <View style={estilos.contenedorSelector}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={etiqueta}
+          accessibilityState={{ disabled }}
+          disabled={disabled}
           onPress={() => (esWeb ? selectorWeb.abrir() : setVerFecha(true))}
-          style={({ pressed }) => [estilos.cajaHora, pressed && { opacity: 0.85 }]}>
+          style={({ pressed }) => [
+            estilos.cajaHora,
+            disabled && estilos.deshabilitado,
+            pressed && !disabled && { opacity: 0.85 },
+          ]}>
           <CalendarBlankIcon size={18} color={colors.text.secondary} />
-          <ThemedText>
+          <ThemedText variant="bodySm">
             {fecha.toLocaleDateString('es-VE', { dateStyle: 'medium' })}
           </ThemedText>
         </Pressable>
@@ -84,5 +92,8 @@ const estilos = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.md,
     minHeight: 44,
+  },
+  deshabilitado: {
+    opacity: 0.5,
   },
 });

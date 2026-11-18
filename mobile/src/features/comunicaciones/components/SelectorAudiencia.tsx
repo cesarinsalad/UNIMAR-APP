@@ -74,6 +74,8 @@ interface Props {
   decanatos: readonly DecanatoAudiencia[];
   onChange: (seleccion: number[]) => void;
   disabled?: boolean;
+  /** Subtítulo explicativo en la cabecera de la hoja inferior. */
+  descripcion?: string;
 }
 
 /**
@@ -87,6 +89,7 @@ export function SelectorAudiencia({
   decanatos,
   onChange,
   disabled = false,
+  descripcion = 'Elige quién podrá leer este comunicado.',
 }: Props) {
   const [abierto, setAbierto] = useState(false);
   const efectiva = seleccionEfectiva ?? [];
@@ -138,7 +141,7 @@ export function SelectorAudiencia({
                 Audiencia
               </ThemedText>
               <ThemedText variant="caption" tone="secondary">
-                Elige quién podrá leer este comunicado.
+                {descripcion}
               </ThemedText>
             </View>
 

@@ -11,7 +11,6 @@ import {
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
-  CalendarPlusIcon,
   MagnifyingGlassIcon,
   MapPinIcon,
   PencilSimpleIcon,
@@ -33,7 +32,7 @@ import { aplanarPaginas } from '@/shared/lib/paginar';
 import { FORMATO_FECHA_CORTO_CON_DIA } from '@/shared/lib/formatos';
 import { useDebouncedValue } from '@/shared/lib/useDebouncedValue';
 import { ApiError } from '@/shared/api/axios';
-import { colors, elevation, fontFamily, radius, spacing } from '@/shared/ui';
+import { colors, fontFamily, radius, spacing } from '@/shared/ui';
 import {
   CeldaConMenu,
   Chip,
@@ -263,8 +262,7 @@ export function EventosSeccion({ modo, onModo }: EventosSeccionProps) {
 
   return (
     <ThemedView variant="base" style={estilos.pane}>
-      {/* Buscador + acción de crear en una fila (el eyebrow lo aporta la
-          cabecera del shell; aquí empieza la herramienta). */}
+      {/* Búsqueda server-side (título O lugar). */}
       <View style={estilos.barraSuperior}>
         <View style={estilos.campoBusqueda}>
           <MagnifyingGlassIcon size={18} color={colors.text.secondary} />
@@ -289,14 +287,6 @@ export function EventosSeccion({ modo, onModo }: EventosSeccionProps) {
             </Pressable>
           ) : null}
         </View>
-        <ThemedButton
-          title="Nuevo evento"
-          variant="tonal"
-          size="sm"
-          icon={<CalendarPlusIcon size={16} color={colors.brand.primary} weight="bold" />}
-          onPress={() => onModo({ vista: 'crear' })}
-          style={estilos.accionEvento}
-        />
       </View>
 
       {/* Chips de categoría oficial con sus colores institucionales. */}
@@ -587,10 +577,6 @@ const estilos = StyleSheet.create({
     gap: spacing.md,
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.md,
-  },
-  accionEvento: {
-    backgroundColor: colors.bg.surface,
-    ...elevation.sm,
   },
   campoBusqueda: {
     flex: 1,

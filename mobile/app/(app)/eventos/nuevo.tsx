@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Pressable,
@@ -9,7 +9,7 @@ import {
 } from 'react-native';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ArrowLeftIcon } from 'phosphor-react-native';
+import { ArrowLeftIcon, LockSimpleIcon } from 'phosphor-react-native';
 
 import {
   crearEvento,
@@ -22,6 +22,8 @@ import {
   finPredeterminado,
   nuevaFechaSana,
   PRESETS_RECORDATORIO,
+  sincronizarCambioFecha,
+  sincronizarCambioHoraInicio,
   tieneErroresEvento,
   validarFormularioEvento,
 } from '@/features/calendario/hooks/formulario-evento';
@@ -29,24 +31,32 @@ import { SelectorFecha } from '@/features/calendario/components/SelectorFecha';
 import { SelectorHora } from '@/features/calendario/components/SelectorHora';
 import { useMutacionEvento } from '@/features/calendario/hooks/useMutacionEvento';
 import { useEventoDetalle } from '@/features/calendario/hooks/useEventoDetalle';
+import type { TipoEvento } from '@/features/calendario/types';
+import { SelectorAudiencia } from '@/features/comunicaciones/components/SelectorAudiencia';
 import { useDecanatos } from '@/features/identidad/hooks/useDecanatos';
 import { useSesionStore } from '@/features/identidad/store/sesion.store';
-import { ApiError } from '@/shared/api/axios';
-import { colors, layout, radius, spacing } from '@/shared/ui';
-import type { TipoEvento } from '@/features/calendario/types';
 import type { Rol } from '@/features/identidad/types';
+import { ApiError } from '@/shared/api/axios';
 import {
   BotonCircular,
+  Card,
   Select,
+  SelectTrigger,
   TextField,
   ThemedButton,
   ThemedText,
   ThemedView,
+  colors,
+  layout,
+  radius,
+  spacing,
 } from '@/shared/ui';
 
-/** Formulario crear/editar evento (estilo mock): back circular + campos en
- *  cajas blancas con pickers nativos. El mismo screen sirve de editor via
- *  `?id=`; en edición el tipo se congela (el contrato no deja cambiarlo). */
+/**
+ * Formulario crear/editar evento de la pantalla móvil (/eventos/nuevo).
+ * El mismo screen sirve de editor via `?id=`; en edición el tipo se
+ * congela (el contrato no deja cambiarlo).
+ */
 
 /** Tipos ofrecidos en el formulario según el rol del usuario. */
 function tiposDisponibles(rol: Rol | undefined): TipoEvento[] {
@@ -61,6 +71,7 @@ const ETIQUETA_TIPO: Record<TipoEvento, string> = {
   INSTITUCIONAL: 'Institucional (fecha fija del campus)',
   FERIADO: 'Feriado (día no laborable)',
 };
+
 export default function FormularioEventoScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const esEdicion = Boolean(id);
@@ -76,6 +87,7 @@ export default function FormularioEventoScreen() {
   const [diaCompleto, setDiaCompleto] = useState(false);
   const [recordatorio, setRecordatorio] = useState<number | null>(null);
   const [seleccion, setSeleccion] = useState<number[] | null>(null);
+  const [tocado, setTocado] = useState(false);
   const [errorServidor, setErrorServidor] = useState<string | null>(null);
 
   // Elección de tipo (UI): por defecto PERSONAL para todos; oficiales solo
@@ -86,6 +98,7 @@ export default function FormularioEventoScreen() {
 
   const [inicio, setInicio] = useState<Date>(() => nuevaFechaSana());
   const [fin, setFin] = useState<Date | null>(() => finPredeterminado(nuevaFechaSana()));
+  const hidratadoIdRef = useRef<string | null>(null);
 
   const crear = useMutacionEvento(crearEvento);
   const editar = useMutacionEvento((patch: Omit<Partial<InputEvento>, 'tipo'>) =>
@@ -94,7 +107,8 @@ export default function FormularioEventoScreen() {
 
   useEffect(() => {
     const evento = detalle.data;
-    if (esEdicion && evento && titulo === '') {
+    if (esEdicion && evento && hidratadoIdRef.current !== evento.id) {
+      hidratadoIdRef.current = evento.id;
       setTitulo(evento.titulo);
       setDescripcion(evento.descripcion ?? '');
       setLugar(evento.lugar ?? '');
@@ -111,7 +125,7 @@ export default function FormularioEventoScreen() {
       setRecordatorio(evento.recordatorioMinutos);
       setSeleccion(evento.decanatoIds);
     }
-  }, [esEdicion, detalle.data, titulo]);
+  }, [esEdicion, detalle.data]);
 
   const puedeElegirTipo = usuario !== null && usuario.rol !== 'ESTUDIANTE' && !esEdicion;
   const errores = validarFormularioEvento({
@@ -130,6 +144,7 @@ export default function FormularioEventoScreen() {
   }
 
   async function guardar() {
+    setTocado(true);
     setErrorServidor(null);
     const err = validarFormularioEvento({
       titulo,
@@ -138,12 +153,12 @@ export default function FormularioEventoScreen() {
       inicio,
       fin: conFin ? fin : null,
     });
-    if (tieneErroresEvento(err)) return;
+    if (tieneErroresEvento(err) || !usuario) return;
 
     const audiencia = audienciaParaEvento(
-      usuario!.rol,
+      usuario.rol,
       tipo,
-      usuario!.decanato_id,
+      usuario.decanato_id,
       seleccion,
     );
 
@@ -196,6 +211,8 @@ export default function FormularioEventoScreen() {
   }
 
   const pendiente = crear.isPending || editar.isPending;
+  const decanatoUsuarioNombre =
+    (decanatos.data ?? []).find((d) => d.id === usuario?.decanato_id)?.nombre ?? null;
 
   function seleccionEfectiva(): number[] | null {
     if (tipo !== 'OFICIAL') return null;
@@ -212,9 +229,7 @@ export default function FormularioEventoScreen() {
     // al scroll para respetar el nav del sistema.
     <View style={estilos.safe}>
       <Stack.Screen options={{ headerShown: false }} />
-      <KeyboardAvoidingView
-        style={estilos.flex}
-        behavior="padding">
+      <KeyboardAvoidingView style={estilos.flex} behavior="padding">
         <ScrollView
           contentContainerStyle={[
             estilos.scroll,
@@ -225,6 +240,7 @@ export default function FormularioEventoScreen() {
               maxWidth: layout.maxContentWidth,
             },
           ]}
+          keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}>
           <View style={estilos.cabecera}>
             <BotonCircular label="Volver" onPress={() => router.back()}>
@@ -236,172 +252,222 @@ export default function FormularioEventoScreen() {
             <View style={estilos.espacioSimetrico} />
           </View>
 
-          {puedeElegirTipo ? (
-            <View style={estilos.filaChips}>
-              {tiposDisponibles(usuario?.rol).map((t) => (
-                <Pressable key={t} onPress={() => setTipo(t)}>
-                  <ThemedView variant={tipo === t ? 'sunken' : 'elevated'} style={estilos.chip}>
-                    <ThemedText variant="caption" weight={tipo === t ? 'semibold' : 'regular'}>
-                      {ETIQUETA_TIPO[t]}
-                    </ThemedText>
-                  </ThemedView>
-                </Pressable>
-              ))}
-            </View>
-          ) : null}
-
-          {esEdicion ? (
-            <ThemedText variant="caption" tone="tertiary">
-              Tipo: {ETIQUETA_TIPO[tipo]} (no editable)
-            </ThemedText>
-          ) : null}
-
-          <TextField
-            label="Título"
-            value={titulo}
-            onChangeText={setTitulo}
-            maxLength={200}
-            editable={!pendiente}
-            placeholder="Ej. Examen Circuitos Eléctricos"
-            error={errores.titulo ?? undefined}
-          />
-
-          <SelectorFecha
-            etiqueta="Fecha"
-            fecha={inicio}
-            onChange={(d) => {
-              setInicio(d);
-              if (conFin) setFin(finPredeterminado(d));
-            }}
-          />
-
-          <ThemedText variant="bodySm" tone="primary">
-            Hora
-          </ThemedText>
-          <View style={estilos.filaHoras}>
-            <SelectorHora
-              etiqueta="Empieza"
-              valor={inicio}
-              disabled={pendiente || diaCompleto}
-              idPrueba="hora-inicio"
-              onChange={(d) => setInicio(d)}
-            />
-            {conFin ? (
-              <SelectorHora
-                etiqueta="Termina"
-                valor={fin ?? finPredeterminado(inicio)}
-                disabled={pendiente || diaCompleto}
-                idPrueba="hora-fin"
-                onChange={(d) => setFin(d)}
-              />
-            ) : null}
-          </View>
-          {errores.rango ? (
-            <ThemedText variant="caption" style={estilos.errorRango}>
-              {errores.rango}
-            </ThemedText>
-          ) : null}
-          <View style={estilos.filaTodoDia}>
-            <ThemedText variant="bodySm" tone="secondary">
-              ¿Todo el día?
-            </ThemedText>
-            <Switch
-              value={diaCompleto}
-              onValueChange={aplicarDiaCompleto}
-              disabled={pendiente}
-              trackColor={{ true: colors.brand.primary as string, false: colors.border.subtle }}
-            />
-          </View>
-          {diaCompleto ? null : (
-            <Pressable onPress={() => setConFin((v) => !v)}>
-              <ThemedText variant="caption" weight="semibold" style={estilos.accionTextual}>
-                {conFin ? 'Quitar hora de fin' : 'Añadir hora de fin'}
+          <Card padding="md" style={estilos.tarjeta}>
+            <View style={estilos.cabeceraTarjeta}>
+              <ThemedText variant="subtitle" weight="semibold">
+                Información del evento
               </ThemedText>
-            </Pressable>
-          )}
+              <ThemedText variant="caption" tone="secondary">
+                Qué se realizará y dónde
+              </ThemedText>
+            </View>
 
-          <TextField
-            label="Ubicación"
-            value={lugar}
-            onChangeText={setLugar}
-            maxLength={120}
-            editable={!pendiente}
-            placeholder="Ej. Aula 16"
-            error={errores.lugar ?? undefined}
-          />
-
-          <TextField
-            label="Descripción"
-            value={descripcion}
-            onChangeText={setDescripcion}
-            multiline
-            maxLength={2000}
-            textAlignVertical="top"
-            editable={!pendiente}
-            placeholder="Detalles del evento (opcional)"
-            style={estilos.textarea}
-            error={errores.descripcion ?? undefined}
-          />
-
-          <Campo label="Alerta">
-            <Select<number | null>
-              valor={recordatorio}
-              opciones={PRESETS_RECORDATORIO.map((p) => ({
-                valor: p.minutos,
-                etiqueta: p.minutos === null ? 'Sin alerta' : p.etiqueta,
-              }))}
-              onChange={setRecordatorio}
-              placeholder="Sin alerta"
-              titulo="Alerta de recordatorio"
+            <TextField
+              label="Título"
+              value={titulo}
+              onChangeText={setTitulo}
+              maxLength={200}
+              editable={!pendiente}
+              placeholder="Ej. Examen Circuitos Eléctricos"
+              error={tocado ? errores.titulo ?? undefined : undefined}
             />
-          </Campo>
+
+            {puedeElegirTipo ? (
+              <Campo label="Tipo de evento">
+                <Select<TipoEvento>
+                  valor={tipo}
+                  opciones={tiposDisponibles(usuario?.rol).map((t) => ({
+                    valor: t,
+                    etiqueta: ETIQUETA_TIPO[t],
+                  }))}
+                  onChange={setTipo}
+                  titulo="Tipo de evento"
+                />
+              </Campo>
+            ) : esEdicion ? (
+              <Campo label="Tipo de evento">
+                <SelectTrigger
+                  etiqueta={ETIQUETA_TIPO[tipo]}
+                  disabled
+                  onPress={() => undefined}
+                  accessibilityLabel={`Tipo de evento: ${ETIQUETA_TIPO[tipo]}`}
+                />
+                <ThemedText variant="caption" tone="secondary">
+                  El tipo no se puede modificar una vez creado el evento.
+                </ThemedText>
+              </Campo>
+            ) : null}
+
+            <TextField
+              label="Ubicación"
+              value={lugar}
+              onChangeText={setLugar}
+              maxLength={120}
+              editable={!pendiente}
+              placeholder="Ej. Aula 16"
+              hint="Opcional · aula, sala o lugar del campus"
+              error={tocado ? errores.lugar ?? undefined : undefined}
+            />
+
+            <TextField
+              label="Descripción"
+              value={descripcion}
+              onChangeText={setDescripcion}
+              multiline
+              maxLength={2000}
+              textAlignVertical="top"
+              editable={!pendiente}
+              placeholder="Detalles del evento (opcional)"
+              style={estilos.textarea}
+              error={tocado ? errores.descripcion ?? undefined : undefined}
+            />
+          </Card>
+
+          <Card padding="md" style={estilos.tarjeta}>
+            <View style={estilos.cabeceraTarjeta}>
+              <ThemedText variant="subtitle" weight="semibold">
+                Fecha y horario
+              </ThemedText>
+              <ThemedText variant="caption" tone="secondary">
+                Cuándo ocurre y cuándo avisar
+              </ThemedText>
+            </View>
+
+            <SelectorFecha
+              etiqueta="Fecha"
+              fecha={inicio}
+              disabled={pendiente}
+              onChange={(d) => {
+                const sincronizado = sincronizarCambioFecha(d, fin, conFin, diaCompleto);
+                setInicio(sincronizado.inicio);
+                setFin(sincronizado.fin);
+              }}
+            />
+
+            <View style={estilos.bloqueTodoDia}>
+              <View style={estilos.todoDiaTextos}>
+                <ThemedText variant="bodySm" weight="medium" tone="primary">
+                  Todo el día
+                </ThemedText>
+                <ThemedText variant="caption" tone="secondary">
+                  El evento abarca la jornada completa
+                </ThemedText>
+              </View>
+              <Switch
+                accessibilityLabel="Todo el día"
+                value={diaCompleto}
+                onValueChange={aplicarDiaCompleto}
+                disabled={pendiente}
+                trackColor={{ true: colors.brand.primary as string, false: colors.border.subtle }}
+              />
+            </View>
+
+            {!diaCompleto ? (
+              <View style={estilos.bloqueHoras}>
+                <View style={estilos.filaHoras}>
+                  <SelectorHora
+                    etiqueta="Empieza"
+                    valor={inicio}
+                    disabled={pendiente}
+                    idPrueba="hora-inicio"
+                    onChange={(d) => {
+                      const sincronizado = sincronizarCambioHoraInicio(d, fin, conFin);
+                      setInicio(sincronizado.inicio);
+                      setFin(sincronizado.fin);
+                    }}
+                  />
+                  {conFin ? (
+                    <SelectorHora
+                      etiqueta="Termina"
+                      valor={fin ?? finPredeterminado(inicio)}
+                      disabled={pendiente}
+                      idPrueba="hora-fin"
+                      onChange={(d) => setFin(d)}
+                    />
+                  ) : null}
+                </View>
+                <Pressable
+                  accessibilityRole="button"
+                  disabled={pendiente}
+                  onPress={() => {
+                    setConFin((prev) => {
+                      const siguiente = !prev;
+                      if (siguiente && (fin === null || fin.getTime() <= inicio.getTime())) {
+                        setFin(finPredeterminado(inicio));
+                      }
+                      return siguiente;
+                    });
+                  }}>
+                  <ThemedText variant="caption" weight="semibold" style={estilos.accionTextual}>
+                    {conFin ? 'Quitar hora de fin' : 'Añadir hora de fin'}
+                  </ThemedText>
+                </Pressable>
+              </View>
+            ) : null}
+
+            {errores.rango ? (
+              <ThemedText variant="caption" style={estilos.errorRango}>
+                {errores.rango}
+              </ThemedText>
+            ) : null}
+
+            <Campo label="Alerta">
+              <Select<number | null>
+                valor={recordatorio}
+                opciones={PRESETS_RECORDATORIO.map((p) => ({
+                  valor: p.minutos,
+                  etiqueta: p.minutos === null ? 'Sin alerta' : p.etiqueta,
+                }))}
+                onChange={setRecordatorio}
+                placeholder="Sin alerta"
+                titulo="Alerta de recordatorio"
+              />
+            </Campo>
+          </Card>
 
           {tipo === 'OFICIAL' ? (
-            <Campo
-              label="Audiencia"
-              error={
-                usuario?.rol === 'COMUNICADOR' && !usuario.decanato_id
-                  ? 'Tu cuenta no tiene decanato; no puedes crear eventos oficiales.'
-                  : null
-              }>
-              <View style={estilos.filaChips}>
-                <Pressable onPress={() => setSeleccion([])}>
-                  <ThemedView
-                    variant={seleccionEfectiva()?.length === 0 ? 'sunken' : 'elevated'}
-                    style={estilos.chip}>
-                    <ThemedText
-                      variant="caption"
-                      weight={seleccionEfectiva()?.length === 0 ? 'semibold' : 'regular'}>
-                      Toda la universidad
-                    </ThemedText>
-                  </ThemedView>
-                </Pressable>
-                {(decanatos.data ?? []).map((d) => (
-                  <Pressable
-                    key={d.id}
-                    onPress={() => {
-                      if (usuario?.rol !== 'ADMIN') return;
-                      const actual = seleccionEfectiva();
-                      if (actual === null) return;
-                      setSeleccion(
-                        actual.includes(d.id)
-                          ? actual.filter((x) => x !== d.id)
-                          : [...actual, d.id],
-                      );
-                    }}>
-                    <ThemedView
-                      variant={seleccionEfectiva()?.includes(d.id) ? 'sunken' : 'elevated'}
-                      style={estilos.chip}>
-                      <ThemedText
-                        variant="caption"
-                        weight={seleccionEfectiva()?.includes(d.id) ? 'semibold' : 'regular'}>
-                        {d.nombre}
-                      </ThemedText>
-                    </ThemedView>
-                  </Pressable>
-                ))}
+            <Card padding="md" style={estilos.tarjeta}>
+              <View style={estilos.cabeceraTarjeta}>
+                <ThemedText variant="subtitle" weight="semibold">
+                  Audiencia
+                </ThemedText>
+                <ThemedText variant="caption" tone="secondary">
+                  Quién verá este evento en el calendario
+                </ThemedText>
               </View>
-            </Campo>
+
+              {usuario?.rol === 'COMUNICADOR' ? (
+                <View style={estilos.avisoFila}>
+                  <View style={estilos.avisoIcono}>
+                    <LockSimpleIcon size={20} color={colors.brand.primary} weight="duotone" />
+                  </View>
+                  <View style={estilos.avisoTextos}>
+                    <ThemedText variant="bodySm" weight="semibold">
+                      Solo tu decanato
+                    </ThemedText>
+                    <ThemedText variant="caption" tone="secondary">
+                      {decanatoUsuarioNombre
+                        ? `Se publicará en ${decanatoUsuarioNombre}.`
+                        : 'Se publicará únicamente en tu decanato.'}
+                    </ThemedText>
+                  </View>
+                </View>
+              ) : usuario?.rol === 'ADMIN' ? (
+                <SelectorAudiencia
+                  seleccionEfectiva={seleccionEfectiva()}
+                  decanatos={decanatos.data ?? []}
+                  onChange={setSeleccion}
+                  disabled={pendiente}
+                  descripcion="Elige quién podrá ver este evento."
+                />
+              ) : null}
+
+              {usuario?.rol === 'COMUNICADOR' && !usuario.decanato_id ? (
+                <ThemedText variant="caption" style={estilos.errorTexto}>
+                  Tu cuenta no tiene decanato; no puedes crear eventos oficiales.
+                </ThemedText>
+              ) : null}
+            </Card>
           ) : null}
 
           {errorServidor ? (
@@ -444,7 +510,7 @@ function Campo({
 }) {
   return (
     <View style={estilos.campo}>
-      <ThemedText variant="bodySm" tone="primary">
+      <ThemedText variant="bodySm" weight="medium" tone="primary">
         {label}
       </ThemedText>
       {children}
@@ -486,27 +552,35 @@ const estilos = StyleSheet.create({
   espacioSimetrico: {
     width: 40,
   },
+  tarjeta: {
+    gap: spacing.md,
+  },
+  cabeceraTarjeta: {
+    gap: 2,
+  },
   campo: {
     gap: spacing.xs,
+  },
+  bloqueTodoDia: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+    backgroundColor: colors.bg.canvas,
+    borderRadius: radius.input,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+  },
+  todoDiaTextos: {
+    flex: 1,
+    gap: 2,
+  },
+  bloqueHoras: {
+    gap: spacing.sm,
   },
   filaHoras: {
     flexDirection: 'row',
     gap: spacing.md,
-  },
-  filaTodoDia: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  filaChips: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.sm,
-  },
-  chip: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderRadius: radius.pill,
   },
   textarea: {
     minHeight: 110,
@@ -514,6 +588,26 @@ const estilos = StyleSheet.create({
   accionTextual: {
     color: colors.brand.primary,
     textDecorationLine: 'underline',
+  },
+  avisoFila: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    padding: spacing.md,
+    borderRadius: radius.input,
+    backgroundColor: colors.brand.surfaceBlue,
+  },
+  avisoIcono: {
+    width: 36,
+    height: 36,
+    borderRadius: radius.sm,
+    backgroundColor: colors.bg.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avisoTextos: {
+    flex: 1,
+    gap: 2,
   },
   errorTexto: {
     color: colors.status.danger,

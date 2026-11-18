@@ -4,6 +4,8 @@ import {
   etiquetaRecordatorioMinutos,
   finPredeterminado,
   PRESETS_RECORDATORIO,
+  sincronizarCambioFecha,
+  sincronizarCambioHoraInicio,
   tieneErroresEvento,
   validarFormularioEvento,
 } from './formulario-evento';
@@ -135,5 +137,78 @@ describe('etiquetaRecordatorioMinutos', () => {
   it('valor arbitrario en horas exactas', () => {
     expect(etiquetaRecordatorioMinutos(120)).toBe('Avisa 2 h antes');
     expect(etiquetaRecordatorioMinutos(90)).toBe('Avisa 1.5 h antes');
+  });
+});
+
+describe('sincronizarCambioFecha', () => {
+  it('con todo el día activo mantiene inicio 00:00 y fin 23:59:59.999 en la nueva fecha', () => {
+    const nuevaFecha = new Date(2026, 10, 25, 10, 30, 0, 0);
+    const finActual = new Date(2026, 8, 16, 23, 59, 59, 999);
+    const r = sincronizarCambioFecha(nuevaFecha, finActual, true, true);
+    expect(r.inicio.getFullYear()).toBe(2026);
+    expect(r.inicio.getMonth()).toBe(10);
+    expect(r.inicio.getDate()).toBe(25);
+    expect(r.inicio.getHours()).toBe(0);
+    expect(r.inicio.getMinutes()).toBe(0);
+    expect(r.fin?.getFullYear()).toBe(2026);
+    expect(r.fin?.getMonth()).toBe(10);
+    expect(r.fin?.getDate()).toBe(25);
+    expect(r.fin?.getHours()).toBe(23);
+    expect(r.fin?.getMinutes()).toBe(59);
+  });
+
+  it('sin hora de fin devuelve fin null', () => {
+    const nuevaFecha = new Date(2026, 10, 25, 9, 0, 0, 0);
+    const r = sincronizarCambioFecha(nuevaFecha, null, false, false);
+    expect(r.inicio).toBe(nuevaFecha);
+    expect(r.fin).toBeNull();
+  });
+
+  it('con hora de fin conserva la hora de fin en el nuevo día si sigue siendo posterior', () => {
+    const nuevaFecha = new Date(2026, 10, 25, 9, 0, 0, 0);
+    const finActual = new Date(2026, 8, 16, 11, 30, 0, 0);
+    const r = sincronizarCambioFecha(nuevaFecha, finActual, true, false);
+    expect(r.fin?.getFullYear()).toBe(2026);
+    expect(r.fin?.getMonth()).toBe(10);
+    expect(r.fin?.getDate()).toBe(25);
+    expect(r.fin?.getHours()).toBe(11);
+    expect(r.fin?.getMinutes()).toBe(30);
+  });
+
+  it('si finActual es null o quedaría antes del inicio, usa inicio + 1h', () => {
+    const nuevaFecha = new Date(2026, 10, 25, 14, 0, 0, 0);
+    const rSinFin = sincronizarCambioFecha(nuevaFecha, null, true, false);
+    expect(rSinFin.fin?.getTime()).toBe(finPredeterminado(nuevaFecha).getTime());
+
+    const finPrevio = new Date(2026, 8, 16, 12, 0, 0, 0);
+    const rAntes = sincronizarCambioFecha(nuevaFecha, finPrevio, true, false);
+    expect(rAntes.fin?.getTime()).toBe(finPredeterminado(nuevaFecha).getTime());
+  });
+});
+
+describe('sincronizarCambioHoraInicio', () => {
+  it('sin hora de fin devuelve fin null', () => {
+    const nuevoInicio = new Date(2026, 8, 16, 15, 0, 0, 0);
+    const r = sincronizarCambioHoraInicio(nuevoInicio, null, false);
+    expect(r.inicio).toBe(nuevoInicio);
+    expect(r.fin).toBeNull();
+  });
+
+  it('desplaza el fin a inicio + 1h si fin es igual o anterior al nuevo inicio', () => {
+    const nuevoInicio = new Date(2026, 8, 16, 14, 0, 0, 0);
+    const finIgual = new Date(2026, 8, 16, 14, 0, 0, 0);
+    const rIgual = sincronizarCambioHoraInicio(nuevoInicio, finIgual, true);
+    expect(rIgual.fin?.getTime()).toBe(finPredeterminado(nuevoInicio).getTime());
+
+    const finAnterior = new Date(2026, 8, 16, 12, 0, 0, 0);
+    const rAnterior = sincronizarCambioHoraInicio(nuevoInicio, finAnterior, true);
+    expect(rAnterior.fin?.getTime()).toBe(finPredeterminado(nuevoInicio).getTime());
+  });
+
+  it('conserva el fin cuando sigue siendo posterior al nuevo inicio', () => {
+    const nuevoInicio = new Date(2026, 8, 16, 10, 0, 0, 0);
+    const finPosterior = new Date(2026, 8, 16, 13, 0, 0, 0);
+    const r = sincronizarCambioHoraInicio(nuevoInicio, finPosterior, true);
+    expect(r.fin).toBe(finPosterior);
   });
 });

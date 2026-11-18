@@ -11,7 +11,6 @@ import {
   MegaphoneIcon,
   PencilSimpleIcon,
 } from 'phosphor-react-native';
-import type { LecturaReciente } from '@/features/comunicaciones/api/comunicados.api';
 import { useConteosComunicados } from '@/features/comunicaciones/hooks/useConteosComunicados';
 import { useComunicadosFeed } from '@/features/comunicaciones/hooks/useComunicadosFeed';
 import {
@@ -24,9 +23,8 @@ import { useSesionStore } from '@/features/identidad/store/sesion.store';
 import { FORMATO_FECHA_CORTO_CON_DIA, FORMATO_FECHA_MEDIO } from '@/shared/lib/formatos';
 import { aplanarPaginas } from '@/shared/lib/paginar';
 import { useRefrescarQueries } from '@/shared/lib/useRefrescarQueries';
-import { colors, elevation, radius, spacing, useBreakpoint } from '@/shared/ui';
+import { colors, elevation, spacing, useBreakpoint } from '@/shared/ui';
 import {
-  Badge,
   Card,
   EmptyState,
   PressableScale,
@@ -71,9 +69,9 @@ function etiquetaAudienciaCorta(
 
 /**
  * Vista 1 del módulo de gestión (doc §Vista 1): acciones rápidas arriba,
- * tres KPIs, diagnóstico de alcance con barras y dos monitores espejo con
- * Top 4 + acceso "Ver todos →". El alcance lo decide RLS en el BFF: el
- * COMUNICADOR solo ve lo de su decanato, el ADMIN lo global.
+ * tres KPIs y dos monitores espejo con Top 4 + acceso "Ver todos →". El
+ * alcance lo decide RLS en el BFF: el COMUNICADOR solo ve lo de su decanato,
+ * el ADMIN lo global.
  */
 export function ResumenSeccion({
   onIrCola,
@@ -86,7 +84,7 @@ export function ResumenSeccion({
   const insets = useSafeAreaInsets();
   const feed = useComunicadosFeed();
   const { eventos: eventosVentana } = useEventosListado();
-  const { conteos, error: errorConteos, refetch: refetchConteos } = useConteosComunicados();
+  const { conteos, error: errorConteos } = useConteosComunicados();
   const decanatos = useDecanatos();
   const { refrescando, refrescar } = useRefrescarQueries();
 
@@ -218,14 +216,6 @@ export function ResumenSeccion({
           )}
         </View>
 
-        {/* ── Diagnóstico de alcance: barras comparables, sin librerías. ── */}
-        <AlcanceReciente
-          recientes={conteos?.recientes ?? []}
-          cargando={!conteos && !sinConteos}
-          error={sinConteos}
-          onReintentar={refetchConteos}
-        />
-
         {/* ── Monitores espejo: mismo esqueleto, dominios distintos.
             Desktop: lado a lado; móvil: apilados. ── */}
         <View style={[estilos.monitores, esEscritorio && estilos.monitoresDesktop]}>
@@ -250,6 +240,7 @@ export function ResumenSeccion({
                 <PreviewComunicado
                   key={c.id}
                   comunicado={c}
+                  // Sin pill en la fila: la audiencia solo se anuncia al lector de pantalla.
                   audiencia={etiquetaAudienciaCorta(c.decanatoIds, nombresDecanatos)}
                   conSeparador={indice > 0}
                 />
@@ -363,118 +354,6 @@ function KpiCard({
   );
 }
 
-/* ── Alcance reciente (barras comparativas) ─────────────────────────────── */
-
-function AlcanceReciente({
-  recientes,
-  cargando,
-  error,
-  onReintentar,
-}: {
-  recientes: LecturaReciente[];
-  cargando: boolean;
-  error: boolean;
-  onReintentar: () => void;
-}) {
-  return (
-    <Card style={estilos.alcance}>
-      <View style={estilos.alcanceCabecera}>
-        <ThemedText variant="subtitle" weight="semibold">
-          Alcance por comunicado reciente
-        </ThemedText>
-        <ThemedText variant="caption" tone="secondary">
-          Lecturas confirmadas / estudiantes objetivo en la app
-        </ThemedText>
-      </View>
-
-      {cargando ? (
-        <SkeletonGroup label="Cargando alcance por comunicado" style={estilos.alcanceEsqueleto}>
-          {[0, 1, 2, 3].map((fila) => (
-            <View key={fila} style={estilos.alcanceEsqueletoFila}>
-              <Skeleton style={estilos.alcanceEsqueletoTitulo} />
-              <View style={estilos.alcanceEsqueletoBarra}>
-                <Skeleton style={estilos.alcanceEsqueletoFill} />
-              </View>
-            </View>
-          ))}
-        </SkeletonGroup>
-      ) : error ? (
-        <View style={estilos.alcanceError}>
-          <TextoError>No se pudo cargar el alcance de los comunicados.</TextoError>
-          <ThemedButton
-            title="Reintentar"
-            variant="tonal"
-            size="sm"
-            onPress={onReintentar}
-          />
-        </View>
-      ) : recientes.length === 0 ? (
-        <ThemedText variant="bodySm" tone="secondary">
-          Aún no hay publicaciones en los últimos 30 días.
-        </ThemedText>
-      ) : (
-        <View style={estilos.alcanceFilas}>
-          {recientes.map((item, indice) => (
-            <FilaAlcance
-              key={item.id}
-              item={item}
-              conSeparador={indice > 0}
-            />
-          ))}
-        </View>
-      )}
-    </Card>
-  );
-}
-
-function FilaAlcance({
-  item,
-  conSeparador,
-}: {
-  item: LecturaReciente;
-  conSeparador: boolean;
-}) {
-  const porcentaje = item.tasa ?? 0;
-  const porcentajeTexto = formatearPorcentaje(item.tasa);
-  const etiqueta =
-    item.audiencia > 0
-      ? `${item.titulo}: ${item.lecturas} de ${item.audiencia} estudiantes, ${porcentajeTexto} de lectura`
-      : `${item.titulo}: sin audiencia objetivo`;
-
-  return (
-    <View
-      accessible
-      accessibilityRole="progressbar"
-      accessibilityLabel={etiqueta}
-      accessibilityValue={{ min: 0, max: 100, now: Math.round(porcentaje) }}
-      style={[estilos.alcanceFila, conSeparador && estilos.alcanceFilaSeparada]}>
-      <View style={estilos.alcanceFilaCabecera}>
-        <ThemedText
-          variant="bodySm"
-          weight="semibold"
-          numberOfLines={1}
-          style={estilos.alcanceTitulo}>
-          {item.titulo}
-        </ThemedText>
-        <ThemedText variant="caption" tone="secondary" style={estilos.alcanceMeta}>
-          {`${item.lecturas} / ${item.audiencia} estudiantes`}
-        </ThemedText>
-        <ThemedText variant="caption" weight="semibold" style={estilos.alcancePct}>
-          {porcentajeTexto}
-        </ThemedText>
-      </View>
-      <View style={estilos.alcanceBarraTrack}>
-        <View
-          style={[
-            estilos.alcanceBarraFill,
-            { width: `${Math.max(0, Math.min(100, porcentaje))}%` },
-          ]}
-        />
-      </View>
-    </View>
-  );
-}
-
 /* ── Monitor espejo (tarjeta + título + contenido + pie) ────────────────── */
 
 function MonitorContainer({
@@ -566,7 +445,6 @@ function PreviewComunicado({
           {comunicado.titulo}
         </ThemedText>
         <View style={estilos.filaMeta}>
-          <Badge label={audiencia} />
           <ThemedText variant="caption" tone="secondary" numberOfLines={1} style={estilos.meta}>
             {FORMATO_FECHA_MEDIO.format(new Date(comunicado.publicadoAt ?? comunicado.updatedAt))}
           </ThemedText>
@@ -703,62 +581,6 @@ const estilos = StyleSheet.create({
     gap: spacing.sm,
   },
   kpiDetalle: { flex: 1 },
-  /* ── Alcance reciente ── */
-  alcance: { gap: spacing.lg },
-  alcanceCabecera: { gap: spacing.xs },
-  alcanceFilas: { gap: spacing.md },
-  alcanceFila: { gap: spacing.sm },
-  alcanceFilaSeparada: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.border.subtle,
-    paddingTop: spacing.md,
-  },
-  alcanceFilaCabecera: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  alcanceTitulo: {
-    flex: 1,
-    minWidth: 0,
-  },
-  alcanceMeta: { flexShrink: 0 },
-  alcancePct: {
-    minWidth: 44,
-    textAlign: 'right',
-    color: colors.brand.primary,
-    fontVariant: ['tabular-nums'],
-  },
-  alcanceBarraTrack: {
-    height: 8,
-    borderRadius: radius.pill,
-    backgroundColor: colors.brand.surfaceBlue,
-    overflow: 'hidden',
-  },
-  alcanceBarraFill: {
-    height: '100%',
-    borderRadius: radius.pill,
-    backgroundColor: colors.brand.primary,
-  },
-  alcanceError: {
-    alignItems: 'center',
-    gap: spacing.md,
-    paddingVertical: spacing.md,
-  },
-  alcanceEsqueleto: { gap: spacing.md },
-  alcanceEsqueletoFila: { gap: spacing.sm },
-  alcanceEsqueletoTitulo: { width: '55%' },
-  alcanceEsqueletoBarra: {
-    height: 8,
-    borderRadius: radius.pill,
-    backgroundColor: colors.bg.sunken,
-    overflow: 'hidden',
-  },
-  alcanceEsqueletoFill: {
-    width: '55%',
-    height: 8,
-    borderRadius: radius.pill,
-  },
 
   /* ── Monitores ── */
   monitores: { gap: spacing.lg },

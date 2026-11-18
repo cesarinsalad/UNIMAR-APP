@@ -66,6 +66,7 @@ export function useSelectorWeb(
   const superpuesto =
     Platform.OS === 'web'
       ? createElement('input', {
+          ref: refInput,
           type: tipo,
           value: tipo === 'date' ? aIsoFecha(valor) : aIsoHora(valor),
           onChange: (evento: { target: { value: string } }) => {
