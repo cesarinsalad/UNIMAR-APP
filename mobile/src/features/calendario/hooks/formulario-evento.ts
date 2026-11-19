@@ -1,3 +1,4 @@
+import { ApiError } from '@/shared/api/axios';
 import type { Rol } from '@/features/identidad/types';
 import type { TipoEvento } from '../types';
 
@@ -20,24 +21,85 @@ export function validarFormularioEvento(input: {
 }): ErroresEvento {
   const errores: ErroresEvento = { ...SIN_ERRORES };
   if (input.titulo.trim().length === 0) {
-    errores.titulo = 'El título es requerido';
+    errores.titulo = 'Escribe un título para el evento.';
   } else if (input.titulo.length > 200) {
-    errores.titulo = 'Máximo 200 caracteres';
+    errores.titulo = 'El título es demasiado largo (máximo 200 caracteres).';
   }
   if (input.descripcion !== null && input.descripcion.length > 2000) {
-    errores.descripcion = 'Máximo 2000 caracteres';
+    errores.descripcion = 'La descripción es demasiado larga (máximo 2000 caracteres).';
   }
   if (input.lugar !== null) {
     if (input.lugar.trim().length === 0) {
-      errores.lugar = 'El lugar no puede quedar vacío';
+      errores.lugar = 'Escribe una ubicación válida o deja el campo en blanco.';
     } else if (input.lugar.length > 120) {
-      errores.lugar = 'Máximo 120 caracteres';
+      errores.lugar = 'La ubicación es demasiado larga (máximo 120 caracteres).';
     }
   }
   if (input.fin !== null && input.fin.getTime() < input.inicio.getTime()) {
-    errores.rango = 'La fecha de fin debe ser posterior al inicio';
+    errores.rango = 'La hora de finalización debe ser posterior a la hora de inicio.';
   }
   return errores;
+}
+
+const MENSAJE_RED =
+  'No pudimos conectarnos con el servidor. Revisa tu conexión a internet e inténtalo de nuevo.';
+const MENSAJE_DATOS_INVALIDOS =
+  'Algunos datos del formulario no son válidos. Revisa los campos e inténtalo de nuevo.';
+
+/**
+ * Traduce errores de red, HTTP o validación Zod del backend en mensajes
+ * claros para cualquier usuario (sin nombres de columnas ni jerga técnica).
+ */
+export function mensajeErrorEvento(error: unknown): string {
+  if (!(error instanceof ApiError)) return MENSAJE_RED;
+
+  if (
+    error.status === 0 ||
+    /network error|timeout|failed to fetch|err_network/i.test(error.message)
+  ) {
+    return MENSAJE_RED;
+  }
+  if (error.status === 401) {
+    return 'Tu sesión expiró. Vuelve a iniciar sesión para continuar.';
+  }
+  if (error.status === 403) {
+    const limpio = error.message.trim();
+    if (
+      !limpio ||
+      limpio === 'Acceso denegado' ||
+      /se requiere rol|\b(ADMIN|COMUNICADOR|ESTUDIANTE|RLS)\b/i.test(limpio)
+    ) {
+      return 'No tienes permiso para realizar esta acción.';
+    }
+    return limpio;
+  }
+  if (error.status === 404) {
+    return 'No encontramos este evento. Es posible que haya sido eliminado.';
+  }
+  if (error.status >= 500) {
+    return 'Ocurrió un problema en el servidor al guardar el evento. Inténtalo de nuevo en unos momentos.';
+  }
+
+  const crudo = error.message.trim();
+  if (
+    !crudo ||
+    /invalid input|\bexpected\b|\breceived\b|request failed|status code|^\s*body:/i.test(crudo)
+  ) {
+    return MENSAJE_DATOS_INVALIDOS;
+  }
+
+  const partesLimpias = crudo
+    .split(';')
+    .map((parte) => parte.trim().replace(/^[a-z0-9_.]+\s*:\s*/i, '').trim())
+    .filter((parte) => parte.length > 0);
+
+  if (partesLimpias.length === 0) return MENSAJE_DATOS_INVALIDOS;
+
+  const resultado = partesLimpias.join(' ');
+  if (/\b(fin_at|inicio_at|dia_completo|recordatorio_minutos|decanato_ids)\b/i.test(resultado)) {
+    return MENSAJE_DATOS_INVALIDOS;
+  }
+  return resultado;
 }
 
 export function tieneErroresEvento(e: ErroresEvento): boolean {

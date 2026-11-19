@@ -1,8 +1,12 @@
+import type { AxiosError } from 'axios';
+
+import { ApiError } from '@/shared/api/axios';
 import {
   ajustarDiaCompleto,
   audienciaParaEvento,
   etiquetaRecordatorioMinutos,
   finPredeterminado,
+  mensajeErrorEvento,
   PRESETS_RECORDATORIO,
   sincronizarCambioFecha,
   sincronizarCambioHoraInicio,
@@ -23,7 +27,7 @@ describe('validarFormularioEvento', () => {
 
   it('título requerido y ≤200', () => {
     expect(validarFormularioEvento({ titulo: '  ', descripcion: null, lugar: null, inicio: INICIO, fin: null }).titulo).toBe(
-      'El título es requerido',
+      'Escribe un título para el evento.',
     );
     expect(validarFormularioEvento({ titulo: 'x'.repeat(201), descripcion: null, lugar: null, inicio: INICIO, fin: null }).titulo).toContain(
       '200',
@@ -40,7 +44,9 @@ describe('validarFormularioEvento', () => {
   it('lugar ≤120 y no vacío si está presente', () => {
     expect(validarFormularioEvento({ titulo: 't', descripcion: null, lugar: null, inicio: INICIO, fin: null }).lugar).toBeNull();
     expect(validarFormularioEvento({ titulo: 't', descripcion: null, lugar: 'Aula 16', inicio: INICIO, fin: null }).lugar).toBeNull();
-    expect(validarFormularioEvento({ titulo: 't', descripcion: null, lugar: '   ', inicio: INICIO, fin: null }).lugar).toContain('vacío');
+    expect(validarFormularioEvento({ titulo: 't', descripcion: null, lugar: '   ', inicio: INICIO, fin: null }).lugar).toBe(
+      'Escribe una ubicación válida o deja el campo en blanco.',
+    );
     expect(validarFormularioEvento({ titulo: 't', descripcion: null, lugar: 'x'.repeat(121), inicio: INICIO, fin: null }).lugar).toContain('120');
   });
 
@@ -53,7 +59,7 @@ describe('validarFormularioEvento', () => {
         inicio: INICIO,
         fin: new Date(INICIO.getTime() - 1),
       }).rango,
-    ).toContain('posterior');
+    ).toBe('La hora de finalización debe ser posterior a la hora de inicio.');
   });
 });
 
@@ -210,5 +216,81 @@ describe('sincronizarCambioHoraInicio', () => {
     const finPosterior = new Date(2026, 8, 16, 13, 0, 0, 0);
     const r = sincronizarCambioHoraInicio(nuevoInicio, finPosterior, true);
     expect(r.fin).toBe(finPosterior);
+  });
+});
+
+describe('mensajeErrorEvento', () => {
+  const axiosDummy = {} as AxiosError;
+
+  it('traduce errores de red y no-ApiError a un mensaje claro de conexión', () => {
+    expect(mensajeErrorEvento(new Error('Network Error'))).toBe(
+      'No pudimos conectarnos con el servidor. Revisa tu conexión a internet e inténtalo de nuevo.',
+    );
+    expect(
+      mensajeErrorEvento(new ApiError('Network Error', 0, 'UNKNOWN_ERROR', axiosDummy)),
+    ).toBe(
+      'No pudimos conectarnos con el servidor. Revisa tu conexión a internet e inténtalo de nuevo.',
+    );
+    expect(
+      mensajeErrorEvento(
+        new ApiError('timeout of 15000ms exceeded', 0, 'UNKNOWN_ERROR', axiosDummy),
+      ),
+    ).toBe(
+      'No pudimos conectarnos con el servidor. Revisa tu conexión a internet e inténtalo de nuevo.',
+    );
+  });
+
+  it('traduce errores HTTP 401, 403, 404 y 5xx sin exponer detalles técnicos', () => {
+    expect(
+      mensajeErrorEvento(new ApiError('Token inválido o expirado', 401, 'UNAUTHORIZED', axiosDummy)),
+    ).toBe('Tu sesión expiró. Vuelve a iniciar sesión para continuar.');
+    expect(
+      mensajeErrorEvento(new ApiError('Se requiere rol ADMIN', 403, 'FORBIDDEN', axiosDummy)),
+    ).toBe('No tienes permiso para realizar esta acción.');
+    expect(
+      mensajeErrorEvento(
+        new ApiError(
+          'Solo un administrador puede crear eventos institucionales o feriados.',
+          403,
+          'FORBIDDEN',
+          axiosDummy,
+        ),
+      ),
+    ).toBe('Solo un administrador puede crear eventos institucionales o feriados.');
+    expect(
+      mensajeErrorEvento(new ApiError('Evento no encontrado', 404, 'NOT_FOUND', axiosDummy)),
+    ).toBe('No encontramos este evento. Es posible que haya sido eliminado.');
+    expect(
+      mensajeErrorEvento(
+        new ApiError('Request failed with status code 500', 500, 'INTERNAL_ERROR', axiosDummy),
+      ),
+    ).toBe(
+      'Ocurrió un problema en el servidor al guardar el evento. Inténtalo de nuevo en unos momentos.',
+    );
+  });
+
+  it('oculta mensajes técnicos de Zod en inglés y limpia prefijos de campo en snake_case', () => {
+    expect(
+      mensajeErrorEvento(
+        new ApiError(
+          'fin_at: Invalid input: expected string, received null; lugar: Invalid input: expected string, received null',
+          400,
+          'BAD_REQUEST',
+          axiosDummy,
+        ),
+      ),
+    ).toBe(
+      'Algunos datos del formulario no son válidos. Revisa los campos e inténtalo de nuevo.',
+    );
+    expect(
+      mensajeErrorEvento(
+        new ApiError(
+          'fin_at: La hora de finalización debe ser posterior a la hora de inicio.',
+          400,
+          'BAD_REQUEST',
+          axiosDummy,
+        ),
+      ),
+    ).toBe('La hora de finalización debe ser posterior a la hora de inicio.');
   });
 });

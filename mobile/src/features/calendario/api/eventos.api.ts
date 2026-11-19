@@ -46,13 +46,13 @@ export interface InputEvento {
 export async function crearEvento(input: InputEvento): Promise<Evento> {
   const { data } = await api.post<Evento>('/eventos', {
     titulo: input.titulo,
-    descripcion: input.descripcion,
+    descripcion: input.descripcion ?? undefined,
     tipo: input.tipo,
     inicio_at: input.inicioAt,
-    fin_at: input.finAt,
+    fin_at: input.finAt ?? undefined,
     dia_completo: input.diaCompleto,
-    recordatorio_minutos: input.recordatorioMinutos,
-    lugar: input.lugar,
+    recordatorio_minutos: input.recordatorioMinutos ?? undefined,
+    lugar: input.lugar ?? undefined,
     decanato_ids: input.decanatoIds ?? undefined,
   });
   return data;

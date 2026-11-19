@@ -27,7 +27,11 @@ export class EditarEvento {
   async ejecutar(claims: Claims, id: string, input: EditarEventoInput): Promise<Evento> {
     return this.uow.runAs(claims, async (tx) => {
       const existente = await this.repo.buscarPorId(tx, id);
-      if (!existente) throw new NotFoundError('Evento no encontrado');
+      if (!existente) {
+        throw new NotFoundError(
+          'No encontramos el evento que intentas editar. Es posible que haya sido eliminado.',
+        );
+      }
 
       this.validarPermisos(claims, existente);
       if (input.decanatoIds !== undefined) {
@@ -46,7 +50,11 @@ export class EditarEvento {
         decanatoIds: input.decanatoIds,
       });
 
-      if (!actualizado) throw new NotFoundError('Evento no encontrado tras editar');
+      if (!actualizado) {
+        throw new NotFoundError(
+          'No encontramos el evento que intentas editar. Es posible que haya sido eliminado.',
+        );
+      }
       return actualizado;
     });
   }
@@ -54,14 +62,14 @@ export class EditarEvento {
   private validarPermisos(claims: Claims, existente: Evento): void {
     if (existente.tipo === 'PERSONAL') {
       if (existente.usuarioId !== claims.sub) {
-        throw new ForbiddenError('No puedes editar un evento personal ajeno');
+        throw new ForbiddenError('Solo puedes editar los eventos personales que tú creaste.');
       }
       return;
     }
     // OFICIAL
     if (claims.role === 'ADMIN') return;
     if (claims.role === 'COMUNICADOR' && existente.usuarioId === claims.sub) return;
-    throw new ForbiddenError('No tienes permisos para editar este evento oficial');
+    throw new ForbiddenError('No tienes permiso para editar este evento.');
   }
 
   private validarAudiencia(claims: Claims, existente: Evento, decanatoIds: number[]): void {
@@ -71,7 +79,7 @@ export class EditarEvento {
     if (claims.role === 'COMUNICADOR') {
       if (decanatoIds.length !== 1 || decanatoIds[0] !== claims.decanato_id) {
         throw new BadRequestError(
-          'El comunicador solo puede mantener la audiencia en su propio decanato',
+          'Solo puedes publicar eventos oficiales dirigidos a tu propio decanato.',
         );
       }
     }
@@ -81,7 +89,7 @@ export class EditarEvento {
     const inicio = input.inicioAt ?? existente.inicioAt.toISOString();
     const fin = input.finAt ?? existente.finAt?.toISOString() ?? null;
     if (fin && new Date(fin) < new Date(inicio)) {
-      throw new BadRequestError('fin_at debe ser mayor o igual a inicio_at');
+      throw new BadRequestError('La hora de finalización debe ser posterior a la hora de inicio.');
     }
   }
 }

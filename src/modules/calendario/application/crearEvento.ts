@@ -84,18 +84,18 @@ export class CrearEvento {
   private validarPermisos(claims: Claims, input: CrearEventoInput): void {
     if (input.tipo === 'INSTITUCIONAL' || input.tipo === 'FERIADO') {
       if (claims.role !== 'ADMIN') {
-        throw new ForbiddenError('Solo ADMIN puede crear eventos institucionales o feriados');
+        throw new ForbiddenError('Solo un administrador puede crear eventos institucionales o feriados.');
       }
       if (input.decanatoIds && input.decanatoIds.length > 0) {
         throw new BadRequestError(
-          'Los eventos institucionales y feriados son globales: no aceptan audiencia',
+          'Los eventos institucionales y feriados son para toda la universidad y no permiten elegir decanatos.',
         );
       }
       return;
     }
     if (input.tipo === 'OFICIAL') {
       if (claims.role !== 'ADMIN' && claims.role !== 'COMUNICADOR') {
-        throw new ForbiddenError('Solo ADMIN o COMUNICADOR pueden crear eventos oficiales');
+        throw new ForbiddenError('No tienes permiso para crear este tipo de evento.');
       }
       if (claims.role === 'COMUNICADOR') {
         if (
@@ -104,7 +104,7 @@ export class CrearEvento {
           input.decanatoIds[0] !== claims.decanato_id
         ) {
           throw new BadRequestError(
-            'El comunicador solo puede crear eventos oficiales para su propio decanato',
+            'Solo puedes publicar eventos oficiales dirigidos a tu propio decanato.',
           );
         }
       }
@@ -113,7 +113,7 @@ export class CrearEvento {
 
   private validarFechas(input: CrearEventoInput): void {
     if (input.finAt && new Date(input.finAt) < new Date(input.inicioAt)) {
-      throw new BadRequestError('fin_at debe ser mayor o igual a inicio_at');
+      throw new BadRequestError('La hora de finalización debe ser posterior a la hora de inicio.');
     }
   }
 }

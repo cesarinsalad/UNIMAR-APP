@@ -116,13 +116,13 @@ describe('FormularioEvento', () => {
   it('no muestra el error de título requerido al abrir y valida al guardar', () => {
     const { arbol } = montar(ADMIN);
 
-    expect(contieneTexto(arbol, 'El título es requerido')).toBe(false);
+    expect(contieneTexto(arbol, 'Escribe un título para el evento.')).toBe(false);
 
     act(() => {
       boton(arbol, 'Guardar evento').props.onPress();
     });
 
-    expect(contieneTexto(arbol, 'El título es requerido')).toBe(true);
+    expect(contieneTexto(arbol, 'Escribe un título para el evento.')).toBe(true);
     expect(mockMutateAsync).not.toHaveBeenCalled();
     act(() => arbol.unmount());
   });

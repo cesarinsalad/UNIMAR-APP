@@ -20,6 +20,7 @@ import {
   ajustarDiaCompleto,
   audienciaParaEvento,
   finPredeterminado,
+  mensajeErrorEvento,
   nuevaFechaSana,
   PRESETS_RECORDATORIO,
   sincronizarCambioFecha,
@@ -36,7 +37,6 @@ import { SelectorAudiencia } from '@/features/comunicaciones/components/Selector
 import { useDecanatos } from '@/features/identidad/hooks/useDecanatos';
 import { useSesionStore } from '@/features/identidad/store/sesion.store';
 import type { Rol } from '@/features/identidad/types';
-import { ApiError } from '@/shared/api/axios';
 import {
   BotonCircular,
   Card,
@@ -186,11 +186,7 @@ export default function FormularioEventoScreen() {
       }
       router.back();
     } catch (e) {
-      if (e instanceof ApiError) {
-        setErrorServidor(e.message);
-      } else {
-        setErrorServidor('Error de red. Verifica tu conexión.');
-      }
+      setErrorServidor(mensajeErrorEvento(e));
     }
   }
 
@@ -205,7 +201,9 @@ export default function FormularioEventoScreen() {
   if (esEdicion && detalle.isError) {
     return (
       <ThemedView variant="base" style={estilos.centro}>
-        <ThemedText tone="secondary">No se pudo cargar el evento a editar.</ThemedText>
+        <ThemedText tone="secondary">
+          No pudimos cargar la información de este evento. Revisa tu conexión e inténtalo de nuevo.
+        </ThemedText>
       </ThemedView>
     );
   }
@@ -464,7 +462,8 @@ export default function FormularioEventoScreen() {
 
               {usuario?.rol === 'COMUNICADOR' && !usuario.decanato_id ? (
                 <ThemedText variant="caption" style={estilos.errorTexto}>
-                  Tu cuenta no tiene decanato; no puedes crear eventos oficiales.
+                  Tu cuenta aún no tiene un decanato asignado. Contacta a un administrador para
+                  poder publicar eventos oficiales.
                 </ThemedText>
               ) : null}
             </Card>
