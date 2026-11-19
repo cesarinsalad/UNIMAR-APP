@@ -100,6 +100,36 @@ export default function HomeScreen() {
           />
         )}
 
+        {/* ── Agenda de hoy: las clases del día, de agenda ── */}
+        <View style={estilos.seccion}>
+          <SectionHeader
+            title="Tu agenda de hoy"
+            action={
+              <EnlaceSeccion
+                etiqueta="Ver horario"
+                descripcion="Ir a tus materias y horario"
+                onPress={() => router.navigate('/academico')}
+              />
+            }
+          />
+          {materias.isPending ? (
+            <CargandoSeccion />
+          ) : clases.length === 0 ? (
+            <EmptyState
+              title={
+                materias.isError ? 'No se pudo cargar tu horario' : 'No tienes clases hoy'
+              }
+              message={
+                materias.isError
+                  ? 'Revisa tu conexión e intenta de nuevo.'
+                  : 'Disfruta tu día; tu horario aparecerá aquí cuando tengas clases.'
+              }
+            />
+          ) : (
+            <AgendaDia clases={clases} />
+          )}
+        </View>
+
         {/* ── Tus noticias ── */}
         <View style={estilos.seccion}>
           <SectionHeader
@@ -128,36 +158,6 @@ export default function HomeScreen() {
                 <NoticiaCard key={comunicado.id} comunicado={comunicado} />
               ))}
             </ScrollView>
-          )}
-        </View>
-
-        {/* ── Agenda de hoy: las clases del día, de agenda ── */}
-        <View style={estilos.seccion}>
-          <SectionHeader
-            title="Tu agenda de hoy"
-            action={
-              <EnlaceSeccion
-                etiqueta="Ver horario"
-                descripcion="Ir a tus materias y horario"
-                onPress={() => router.navigate('/academico')}
-              />
-            }
-          />
-          {materias.isPending ? (
-            <CargandoSeccion />
-          ) : clases.length === 0 ? (
-            <EmptyState
-              title={
-                materias.isError ? 'No se pudo cargar tu horario' : 'No tienes clases hoy'
-              }
-              message={
-                materias.isError
-                  ? 'Revisa tu conexión e intenta de nuevo.'
-                  : 'Disfruta tu día; tu horario aparecerá aquí cuando tengas clases.'
-              }
-            />
-          ) : (
-            <AgendaDia clases={clases} />
           )}
         </View>
       </ScrollView>
