@@ -35,13 +35,13 @@ import { ApiError } from '@/shared/api/axios';
 import { colors, fontFamily, radius, spacing } from '@/shared/ui';
 import {
   CeldaConMenu,
-  Chip,
   ContextoMenuAbierto,
   EmptyState,
   EstadoCentrado,
   HojaMenuAcciones,
   MenuAcciones,
   ModalConfirmacion,
+  Select,
   SkeletonCard,
   SkeletonGroup,
   TextoError,
@@ -50,6 +50,7 @@ import {
   ThemedView,
   sinAnilloNativo,
   type AccionGestionItem,
+  type ColumnaTabla,
   useEsDesktop,
 } from '@/shared/ui';
 import type { Evento, TipoEvento } from '@/features/calendario/types';
@@ -67,7 +68,7 @@ export interface EventosSeccionProps {
 }
 
 /**
- * Chips de CATEGORÍA OFICIAL del doc (§Vista 3) sobre la taxonomía real del
+ * Filtro de CATEGORÍA OFICIAL del doc (§Vista 3) sobre la taxonomía real del
  * wire: INSTITUCIONAL/FERIADO se recortan server-side (`tipo`); CAMPUS y
  * DECANATO son los OFICIALES separados por audiencia (`decanatoIds` vacío =
  * campus) — server pide tipo=OFICIAL y client refina. `''` = Todas (sin
@@ -77,12 +78,21 @@ export interface EventosSeccionProps {
  */
 type CategoriaSel = '' | 'INSTITUCIONAL' | 'CAMPUS' | 'DECANATO' | 'FERIADO';
 
-const CHIPS_CATEGORIA: { clave: CategoriaSel; etiqueta: string }[] = [
+const CATEGORIAS_EVENTO: { clave: CategoriaSel; etiqueta: string }[] = [
   { clave: '', etiqueta: 'Todas' },
   { clave: 'INSTITUCIONAL', etiqueta: 'Institucional' },
   { clave: 'CAMPUS', etiqueta: 'Campus' },
   { clave: 'DECANATO', etiqueta: 'Decanato' },
   { clave: 'FERIADO', etiqueta: 'Feriado' },
+];
+
+/** Columnas de la tabla desktop; `FilaTabla` las reusa para no desalinear. */
+const COLUMNAS: ColumnaTabla[] = [
+  { titulo: 'Evento', flex: 2 },
+  { titulo: 'Categoría', width: 120 },
+  { titulo: 'Fecha', flex: 1.2 },
+  { titulo: 'Dirigido a', width: 130 },
+  { titulo: '', width: 48, align: 'right' },
 ];
 
 function tipoQueryPara(clave: CategoriaSel): TipoEvento | undefined {
@@ -107,7 +117,7 @@ function paletaEvento(evento: Evento) {
 /**
  * Camino B — listado y gestión de eventos (doc §Vista 3, adaptado):
  * ventana de próximos 90 días, búsqueda server-side (título O lugar),
- * chips de categoría con la paleta institucional, tabla desktop / tarjetas
+ * dropdown de categoría con la paleta institucional, tabla desktop / tarjetas
  * móviles. Los PERSONALES no se gestionan aquí (viven en el tab calendario,
  *dueño).
  */
@@ -289,17 +299,19 @@ export function EventosSeccion({ modo, onModo }: EventosSeccionProps) {
         </View>
       </View>
 
-      {/* Chips de categoría oficial con sus colores institucionales. */}
-      <View style={estilos.filaTipos}>
-        {CHIPS_CATEGORIA.map((chip) => (
-          <Chip
-            key={chip.clave}
-            etiqueta={chip.etiqueta}
-            activa={categoriaSel === chip.clave}
-            onPress={() => setCategoriaSel(chip.clave)}
-            size="sm"
+      {/* Categoría oficial en el mismo dropdown que los filtros de la cola
+          de comunicados: patrón único de filtrado en la consola. */}
+      <View style={estilos.filaFiltros}>
+        <View style={[estilos.selectCategoria, !esDesktop && estilos.selectMovil]}>
+          <Select<CategoriaSel>
+            valor={categoriaSel}
+            opciones={CATEGORIAS_EVENTO.map((c) => ({ valor: c.clave, etiqueta: c.etiqueta }))}
+            onChange={setCategoriaSel}
+            placeholder="Categoría"
+            valorPlaceholder=""
+            titulo="Categoría del evento"
           />
-        ))}
+        </View>
       </View>
 
       {porVentana.isPending ? (
@@ -325,6 +337,9 @@ export function EventosSeccion({ modo, onModo }: EventosSeccionProps) {
               esDesktop ? estilos.contenidoTabla : estilos.contenido,
               { paddingBottom: insets.bottom + spacing.xxl },
             ]}
+            ListHeaderComponent={
+              esDesktop && gestionables.length > 0 ? <CabeceraTabla /> : null
+            }
             ListEmptyComponent={
               conFiltros ? (
                 <EmptyState
@@ -391,6 +406,36 @@ export function EventosSeccion({ modo, onModo }: EventosSeccionProps) {
   );
 }
 
+/** Cabecera de la tabla desktop: replica el layout de `FilaTabla` — los
+ *  datos viven en un bloque `flex: 1` y la celda de 48 del `⋮` es hermana
+ *  suya, para que cada título caiga exactamente sobre su columna. */
+function CabeceraTabla() {
+  const columnasDatos = COLUMNAS.slice(0, -1);
+  const columnaMenu = COLUMNAS[COLUMNAS.length - 1];
+  return (
+    <View style={estilos.cabeceraTabla}>
+      <View style={estilos.cabeceraDatos}>
+        {columnasDatos.map((c, indice) => (
+          <View
+            key={c.titulo || `col-${indice}`}
+            style={{
+              width: c.width,
+              flex: c.width === undefined ? c.flex : undefined,
+              // Eje horizontal (la columna es flex en columna): `align`
+              // mueve los hijos, NO `justifyContent`.
+              alignItems: c.align === 'right' ? 'flex-end' : 'flex-start',
+            }}>
+            <ThemedText variant="caption" tone="tertiary">
+              {c.titulo}
+            </ThemedText>
+          </View>
+        ))}
+      </View>
+      <View style={{ width: columnaMenu?.width ?? 48 }} />
+    </View>
+  );
+}
+
 /** Fila desktop: fila-tranca por naturaleza + menú `⋮` de acciones. */
 function FilaTabla({
   evento,
@@ -420,7 +465,7 @@ function FilaTabla({
           onPress={onAbrir}
           style={estilos.filaContenido}>
           <View style={[estilos.barra, { backgroundColor: colorBarra(evento) }]} />
-          <View style={estilos.colTitulo}>
+          <View style={{ flex: COLUMNAS[0]?.flex ?? 2, gap: 2 }}>
             <ThemedText variant="bodySm" weight="semibold" numberOfLines={2}>
               {evento.titulo}
             </ThemedText>
@@ -433,15 +478,23 @@ function FilaTabla({
               </View>
             ) : null}
           </View>
-          <View style={{ width: 120 }}>
+          <View style={{ width: COLUMNAS[1]?.width ?? 120 }}>
             <BadgeCategoria texto={paleta.nombre} fondo={paleta.bgLight} borde={paleta.border} textoColor={paleta.color} />
           </View>
-          <ThemedText variant="caption" tone="secondary" style={{ flex: 1.2 }} numberOfLines={1}>
+          <ThemedText
+            variant="caption"
+            tone="secondary"
+            style={{ flex: COLUMNAS[2]?.flex ?? 1.2 }}
+            numberOfLines={1}>
             {`${FORMATO_FECHA_CORTO_CON_DIA.format(new Date(evento.inicioAt))} · ${
               evento.diaCompleto ? 'Todo el día' : horaRango(evento)
             }`}
           </ThemedText>
-          <ThemedText variant="caption" tone="secondary" style={{ width: 130 }} numberOfLines={1}>
+          <ThemedText
+            variant="caption"
+            tone="secondary"
+            style={{ width: COLUMNAS[3]?.width ?? 130 }}
+            numberOfLines={1}>
             {evento.tipo === 'OFICIAL' ? etiquetaAudiencia(evento.decanatoIds) : '—'}
           </ThemedText>
         </Pressable>
@@ -598,12 +651,22 @@ const estilos = StyleSheet.create({
     paddingVertical: 0,
     ...sinAnilloNativo,
   },
-  filaTipos: {
+  filaFiltros: {
     flexDirection: 'row',
+    alignItems: 'center',
     flexWrap: 'wrap',
+    gap: spacing.sm,
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.sm,
-    gap: spacing.sm,
+    paddingBottom: spacing.sm,
+  },
+  selectCategoria: { minWidth: 160, maxWidth: 220, flexShrink: 1 },
+  /** En móvil el dropdown ocupa la fila disponible bajo el buscador. */
+  selectMovil: {
+    flexBasis: '48%',
+    flexGrow: 1,
+    flexShrink: 1,
+    minWidth: 0,
   },
   contenido: {
     padding: spacing.lg,
@@ -612,8 +675,25 @@ const estilos = StyleSheet.create({
   },
   contenidoTabla: {
     paddingHorizontal: spacing.lg,
-    paddingTop: spacing.sm,
+    paddingTop: spacing.xs,
     gap: spacing.sm,
+  },
+  cabeceraTabla: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    backgroundColor: colors.bg.canvas,
+    borderRadius: radius.sm,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.sm,
+  },
+  /** Bloque de datos de la cabecera: mismo rol que `filaContenido`. */
+  cabeceraDatos: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
   },
   filaTabla: {
     flexDirection: 'row',
@@ -638,7 +718,6 @@ const estilos = StyleSheet.create({
     borderRadius: radius.pill,
     backgroundColor: colors.brand.primary,
   },
-  colTitulo: { flex: 2, gap: 2 },
   filaMeta: {
     flexDirection: 'row',
     alignItems: 'center',
