@@ -10,8 +10,8 @@ import {
 } from '@/features/calendario/api/eventos.api';
 import {
   ajustarDiaCompleto,
-  audienciaParaEvento,
   finPredeterminado,
+  mensajeErrorEvento,
   nuevaFechaSana,
   PRESETS_RECORDATORIO,
   sincronizarCambioFecha,
@@ -21,14 +21,18 @@ import {
 } from '@/features/calendario/hooks/formulario-evento';
 import { SelectorFecha } from '@/features/calendario/components/SelectorFecha';
 import { SelectorHora } from '@/features/calendario/components/SelectorHora';
+import {
+  audienciaDeCategoria,
+  categoriaDeEvento,
+  categoriasConsola,
+  tipoWireDeCategoria,
+  type CategoriaEventoConsola,
+} from '@/features/calendario/hooks/categorias-consola';
 import { useMutacionEvento } from '@/features/calendario/hooks/useMutacionEvento';
 import { useEventoDetalle } from '@/features/calendario/hooks/useEventoDetalle';
-import { tiposConsola } from '@/features/calendario/hooks/tipos-consola';
-import type { TipoEvento } from '@/features/calendario/types';
 import { SelectorAudiencia } from '@/features/comunicaciones/components/SelectorAudiencia';
 import { useDecanatos } from '@/features/identidad/hooks/useDecanatos';
 import { useSesionStore } from '@/features/identidad/store/sesion.store';
-import { ApiError } from '@/shared/api/axios';
 import {
   Card,
   Select,
@@ -44,16 +48,16 @@ import {
   useEsDesktop,
 } from '@/shared/ui';
 
-const ETIQUETA_TIPO: Record<TipoEvento, string> = {
-  PERSONAL: 'Personal',
-  OFICIAL: 'Oficial',
+const ETIQUETA_CATEGORIA: Record<CategoriaEventoConsola, string> = {
+  CAMPUS: 'Campus',
+  DECANATO: 'Decanato',
   INSTITUCIONAL: 'Institucional',
   FERIADO: 'Feriado',
 };
 
-const PISTA_TIPO: Record<TipoEvento, string> = {
-  PERSONAL: '',
-  OFICIAL: 'Para una audiencia: toda la universidad o decanatos específicos.',
+const PISTA_CATEGORIA: Record<CategoriaEventoConsola, string> = {
+  CAMPUS: 'Visible para toda la universidad, sin audiencia.',
+  DECANATO: 'Para una audiencia: uno o varios decanatos.',
   INSTITUCIONAL: 'Fecha fija del campus; visible para todos, sin audiencia.',
   FERIADO: 'Día no laborable; visible para todos.',
 };
@@ -78,7 +82,7 @@ export function FormularioEvento({
   const detalle = useEventoDetalle(eventoId ?? '', { activada: esEdicion });
   const decanatos = useDecanatos();
 
-  const tipos = tiposConsola(usuario?.rol);
+  const categorias = categoriasConsola(usuario?.rol);
 
   const [titulo, setTitulo] = useState('');
   const [descripcion, setDescripcion] = useState('');
@@ -90,13 +94,26 @@ export function FormularioEvento({
   const [tocado, setTocado] = useState(false);
   const [errorServidor, setErrorServidor] = useState<string | null>(null);
 
-  // Default OFICIAL (primero de tiposConsola); en edición se congela (el
-  // contrato no permite cambiar el tipo).
-  const [tipo, setTipo] = useState<TipoEvento>(() => tipos[0] ?? 'OFICIAL');
+  // Categoría visible del calendario (Campus/Decanato despliegan el OFICIAL
+  // del wire). Default: la primera del rol; en edición se hidrata del evento
+  // y solo puede moverse entre Campus y Decanato (el tipo es inmutable).
+  const [categoria, setCategoria] = useState<CategoriaEventoConsola>(
+    () => categorias[0] ?? 'CAMPUS',
+  );
 
   const [inicio, setInicio] = useState<Date>(() => nuevaFechaSana());
   const [fin, setFin] = useState<Date | null>(() => finPredeterminado(nuevaFechaSana()));
   const hidratadoIdRef = useRef<string | null>(null);
+
+  // El rol puede hidratarse después del primer render: si la categoría
+  // elegida no pertenece al rol, cae a su primera opción (evita que un
+  // COMUNICADOR cree un Campus global).
+  useEffect(() => {
+    if (esEdicion || categorias.length === 0) return;
+    if (!categorias.includes(categoria)) {
+      setCategoria(categorias[0] ?? categoria);
+    }
+  }, [categoria, categorias, esEdicion]);
 
   const crear = useMutacionEvento(crearEvento);
   const editar = useMutacionEvento((patch: Omit<Partial<InputEvento>, 'tipo'>) =>
@@ -110,7 +127,7 @@ export function FormularioEvento({
       setTitulo(evento.titulo);
       setDescripcion(evento.descripcion ?? '');
       setLugar(evento.lugar ?? '');
-      setTipo(evento.tipo);
+      setCategoria(categoriaDeEvento(evento.tipo, evento.decanatoIds));
       setDiaCompleto(evento.diaCompleto);
       setInicio(new Date(evento.inicioAt));
       if (evento.finAt) {
@@ -140,13 +157,23 @@ export function FormularioEvento({
     setFin(nuevoFin);
   }
 
-  function seleccionEfectiva(): number[] | null {
-    if (tipo !== 'OFICIAL') return null;
+  /** Decanatos elegidos (sin la regla del wire): alimenta el selector y el
+   *  error de audiencia obligatoria de la categoría Decanato. `null` = el
+   *  ADMIN aún no eligió (el trigger muestra "Elegir audiencia"). */
+  function decanatosElegidos(): number[] | null {
     if (usuario?.rol === 'COMUNICADOR') {
       return usuario.decanato_id !== null ? [usuario.decanato_id] : null;
     }
-    return seleccion ?? [];
+    return seleccion;
   }
+
+  const esOficial = categoria === 'CAMPUS' || categoria === 'DECANATO';
+  /** La audiencia solo se elige en Decanato; al editar un OFICIAL se ofrece
+   *  también para poder moverlo entre Campus (sin decanatos) y Decanato. */
+  const muestraAudiencia = categoria === 'DECANATO' || (esEdicion && esOficial);
+  /** En creación, Decanato exige al menos un decanato (vacío sería Campus). */
+  const faltaAudiencia =
+    !esEdicion && categoria === 'DECANATO' && (decanatosElegidos()?.length ?? 0) === 0;
 
   async function guardar() {
     setTocado(true);
@@ -158,11 +185,11 @@ export function FormularioEvento({
       inicio,
       fin: conFin ? fin : null,
     });
-    if (tieneErroresEvento(err) || !usuario) return;
+    if (tieneErroresEvento(err) || !usuario || faltaAudiencia) return;
 
-    const audiencia = audienciaParaEvento(
+    const audiencia = audienciaDeCategoria(
       usuario.rol,
-      tipo,
+      categoria,
       usuario.decanato_id,
       seleccion,
     );
@@ -170,7 +197,7 @@ export function FormularioEvento({
     const payload: InputEvento = {
       titulo: titulo.trim(),
       descripcion: descripcion.trim(),
-      tipo,
+      tipo: tipoWireDeCategoria(categoria),
       inicioAt: inicio.toISOString(),
       finAt: conFin ? (fin ?? finPredeterminado(inicio)).toISOString() : null,
       diaCompleto,
@@ -191,11 +218,7 @@ export function FormularioEvento({
       }
       onCerrar();
     } catch (e) {
-      if (e instanceof ApiError) {
-        setErrorServidor(e.message);
-      } else {
-        setErrorServidor('Error de red. Verifica tu conexión.');
-      }
+      setErrorServidor(mensajeErrorEvento(e));
     }
   }
 
@@ -210,7 +233,9 @@ export function FormularioEvento({
   if (esEdicion && detalle.isError) {
     return (
       <ThemedView variant="base" style={estilos.centro}>
-        <ThemedText tone="secondary">No se pudo cargar el evento a editar.</ThemedText>
+        <ThemedText tone="secondary">
+          No pudimos cargar la información de este evento. Revisa tu conexión e inténtalo de nuevo.
+        </ThemedText>
         <ThemedButton title="Volver" variant="secondary" size="sm" onPress={onCerrar} />
       </ThemedView>
     );
@@ -219,7 +244,7 @@ export function FormularioEvento({
   const pendiente = crear.isPending || editar.isPending;
   const decanatoUsuarioNombre =
     (decanatos.data ?? []).find((d) => d.id === usuario?.decanato_id)?.nombre ?? null;
-  const puedeElegirTipo = !esEdicion && tipos.length > 1;
+  const puedeElegirCategoria = !esEdicion && categorias.length > 1;
 
   return (
     <ThemedView variant="base" style={estilos.pane}>
@@ -284,30 +309,32 @@ export function FormularioEvento({
           <Fila esDesktop={esDesktop}>
             <View style={[estilos.celda, estilos.campo]}>
               <ThemedText variant="bodySm" weight="medium" tone="primary">
-                Tipo de evento
+                Categoría del evento
               </ThemedText>
-              {puedeElegirTipo ? (
-                <Select<TipoEvento>
-                  valor={tipo}
-                  opciones={tipos.map((t) => ({
-                    valor: t,
-                    etiqueta: ETIQUETA_TIPO[t],
+              {puedeElegirCategoria ? (
+                <Select<CategoriaEventoConsola>
+                  valor={categoria}
+                  opciones={categorias.map((c) => ({
+                    valor: c,
+                    etiqueta: ETIQUETA_CATEGORIA[c],
                   }))}
-                  onChange={setTipo}
-                  titulo="Tipo de evento"
+                  onChange={setCategoria}
+                  titulo="Categoría del evento"
                 />
               ) : (
                 <SelectTrigger
-                  etiqueta={ETIQUETA_TIPO[tipo]}
+                  etiqueta={ETIQUETA_CATEGORIA[categoria]}
                   disabled
                   onPress={() => undefined}
-                  accessibilityLabel={`Tipo de evento: ${ETIQUETA_TIPO[tipo]}`}
+                  accessibilityLabel={`Categoría del evento: ${ETIQUETA_CATEGORIA[categoria]}`}
                 />
               )}
               <ThemedText variant="caption" tone="secondary">
                 {esEdicion
-                  ? 'El tipo no se puede modificar una vez creado el evento.'
-                  : PISTA_TIPO[tipo]}
+                  ? esOficial
+                    ? 'La categoría se ajusta con la audiencia: sin decanatos es Campus.'
+                    : 'Esta categoría no se puede modificar una vez creado el evento.'
+                  : PISTA_CATEGORIA[categoria]}
               </ThemedText>
             </View>
             <View style={estilos.celda}>
@@ -446,7 +473,7 @@ export function FormularioEvento({
           ) : null}
         </Card>
 
-        {tipo === 'OFICIAL' ? (
+        {muestraAudiencia ? (
           <Card padding="md" style={estilos.tarjeta}>
             <View style={estilos.cabeceraTarjeta}>
               <ThemedText variant="subtitle" weight="semibold">
@@ -475,17 +502,32 @@ export function FormularioEvento({
               </View>
             ) : usuario?.rol === 'ADMIN' ? (
               <SelectorAudiencia
-                seleccionEfectiva={seleccionEfectiva()}
+                seleccionEfectiva={decanatosElegidos()}
                 decanatos={decanatos.data ?? []}
-                onChange={setSeleccion}
+                onChange={(nueva) => {
+                  setSeleccion(nueva);
+                  // Editar un OFICIAL puede moverlo entre Campus y Decanato:
+                  // la categoría sigue a la audiencia elegida.
+                  if (esEdicion) setCategoria(categoriaDeEvento('OFICIAL', nueva));
+                }}
+                // En creación, Decanato no admite "toda la universidad": eso
+                // ya es la categoría Campus.
+                permitirGlobal={esEdicion}
                 disabled={pendiente}
                 descripcion="Elige quién podrá ver este evento."
               />
             ) : null}
 
+            {usuario?.rol === 'ADMIN' && tocado && faltaAudiencia ? (
+              <ThemedText variant="caption" style={estilos.errorTexto}>
+                Elige al menos un decanato o cambia la categoría a Campus.
+              </ThemedText>
+            ) : null}
+
             {usuario?.rol === 'COMUNICADOR' && !usuario.decanato_id ? (
               <ThemedText variant="caption" style={estilos.errorTexto}>
-                Tu cuenta no tiene decanato; no puedes crear eventos oficiales.
+                Tu cuenta aún no tiene un decanato asignado. Contacta a un administrador para poder
+                publicar eventos de decanato.
               </ThemedText>
             ) : null}
           </Card>

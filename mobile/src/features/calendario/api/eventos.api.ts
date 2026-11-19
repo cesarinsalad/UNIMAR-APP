@@ -71,7 +71,9 @@ export async function editarEvento(
     dia_completo: patch.diaCompleto,
     recordatorio_minutos: patch.recordatorioMinutos,
     lugar: patch.lugar,
-    decanato_ids: patch.decanatoIds,
+    // null = "sin audiencia" (institucional/feriado): se omite, el PATCH no
+    // acepta null y omitir deja la audiencia existente intacta.
+    decanato_ids: patch.decanatoIds ?? undefined,
   });
   return data;
 }

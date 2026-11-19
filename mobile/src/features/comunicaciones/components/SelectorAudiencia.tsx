@@ -76,6 +76,11 @@ interface Props {
   disabled?: boolean;
   /** Subtítulo explicativo en la cabecera de la hoja inferior. */
   descripcion?: string;
+  /**
+   * false oculta "Toda la universidad": la categoría Decanato de los eventos
+   * exige al menos un decanato (el alcance global allí es "Campus").
+   */
+  permitirGlobal?: boolean;
 }
 
 /**
@@ -90,6 +95,7 @@ export function SelectorAudiencia({
   onChange,
   disabled = false,
   descripcion = 'Elige quién podrá leer este comunicado.',
+  permitirGlobal = true,
 }: Props) {
   const [abierto, setAbierto] = useState(false);
   const efectiva = seleccionEfectiva ?? [];
@@ -145,15 +151,19 @@ export function SelectorAudiencia({
               </ThemedText>
             </View>
 
-            <FilaOpcion
-              etiqueta="Toda la universidad"
-              icono={GlobeHemisphereWestIcon}
-              activa={globalActiva}
-              disabled={disabled}
-              onPress={() => onChange([])}
-            />
+            {permitirGlobal ? (
+              <>
+                <FilaOpcion
+                  etiqueta="Toda la universidad"
+                  icono={GlobeHemisphereWestIcon}
+                  activa={globalActiva}
+                  disabled={disabled}
+                  onPress={() => onChange([])}
+                />
 
-            <View style={estilos.separador} />
+                <View style={estilos.separador} />
+              </>
+            ) : null}
 
             <ThemedText variant="caption" tone="secondary">
               Decanatos
@@ -172,9 +182,15 @@ export function SelectorAudiencia({
               ))}
             </View>
 
-            <ThemedText variant="caption" tone="secondary" style={estilos.nota}>
-              Sin decanatos seleccionados, se publica para toda la universidad.
-            </ThemedText>
+            {permitirGlobal ? (
+              <ThemedText variant="caption" tone="secondary" style={estilos.nota}>
+                Sin decanatos seleccionados, se publica para toda la universidad.
+              </ThemedText>
+            ) : (
+              <ThemedText variant="caption" tone="secondary" style={estilos.nota}>
+                Elige al menos un decanato para la audiencia.
+              </ThemedText>
+            )}
 
             <ThemedButton
               title="Listo"

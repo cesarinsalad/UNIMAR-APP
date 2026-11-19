@@ -127,15 +127,30 @@ describe('FormularioEvento', () => {
     act(() => arbol.unmount());
   });
 
-  it('ADMIN usa dropdown para Tipo de evento y Audiencia, y oculta Audiencia para Institucional/Feriado', () => {
+  it('ADMIN usa dropdown de categoría y Audiencia solo en Decanato (Institucional/Feriado sin audiencia)', () => {
     const { arbol } = montar(ADMIN);
 
-    expect(boton(arbol, 'Oficial')).toBeDefined();
-    expect(boton(arbol, 'Audiencia: Toda la universidad')).toBeDefined();
+    // Default: Campus (OFICIAL global), sin tarjeta de audiencia.
+    expect(boton(arbol, 'Campus')).toBeDefined();
+    expect(
+      arbol.root.findAll(
+        (nodo) => nodo.props.accessibilityLabel === 'Audiencia: Elegir audiencia',
+      ).length,
+    ).toBe(0);
 
-    // Abre el dropdown de Tipo de evento y elige Institucional.
+    // Cambia a Decanato: aparece el selector de audiencia.
     act(() => {
-      boton(arbol, 'Oficial').props.onPress();
+      boton(arbol, 'Campus').props.onPress();
+    });
+    act(() => {
+      boton(arbol, 'Decanato').props.onPress();
+    });
+
+    expect(boton(arbol, 'Audiencia: Elegir audiencia')).toBeDefined();
+
+    // Institucional y Feriado no piden audiencia.
+    act(() => {
+      boton(arbol, 'Decanato').props.onPress();
     });
     act(() => {
       boton(arbol, 'Institucional').props.onPress();
@@ -143,11 +158,10 @@ describe('FormularioEvento', () => {
 
     expect(
       arbol.root.findAll(
-        (nodo) => nodo.props.accessibilityLabel === 'Audiencia: Toda la universidad',
+        (nodo) => nodo.props.accessibilityLabel === 'Audiencia: Elegir audiencia',
       ).length,
     ).toBe(0);
 
-    // Cambia a Feriado y confirma que Audiencia sigue oculta.
     act(() => {
       boton(arbol, 'Institucional').props.onPress();
     });
@@ -157,22 +171,48 @@ describe('FormularioEvento', () => {
 
     expect(
       arbol.root.findAll(
-        (nodo) => nodo.props.accessibilityLabel === 'Audiencia: Toda la universidad',
+        (nodo) => nodo.props.accessibilityLabel === 'Audiencia: Elegir audiencia',
       ).length,
     ).toBe(0);
     act(() => arbol.unmount());
   });
 
-  it('COMUNICADOR ve el tipo bloqueado en Oficial y el aviso Solo tu decanato', () => {
+  it('ADMIN no guarda un Decanato sin decanatos elegidos', () => {
+    const { arbol } = montar(ADMIN);
+
+    // Título válido para que el único bloqueo sea la audiencia.
+    act(() => {
+      arbol.root
+        .findByProps({ placeholder: 'Ej. Jornada de inscripción' })
+        .props.onChangeText('Jornada de prueba');
+    });
+    act(() => {
+      boton(arbol, 'Campus').props.onPress();
+    });
+    act(() => {
+      boton(arbol, 'Decanato').props.onPress();
+    });
+    act(() => {
+      boton(arbol, 'Guardar evento').props.onPress();
+    });
+
+    expect(mockMutateAsync).not.toHaveBeenCalled();
+    expect(
+      contieneTexto(arbol, 'Elige al menos un decanato o cambia la categoría a Campus.'),
+    ).toBe(true);
+    act(() => arbol.unmount());
+  });
+
+  it('COMUNICADOR ve la categoría bloqueada en Decanato y el aviso Solo tu decanato', () => {
     const { arbol } = montar(COMUNICADOR);
 
-    const triggerTipo = boton(arbol, 'Tipo de evento: Oficial');
-    expect(triggerTipo.props.disabled).toBe(true);
+    const triggerCategoria = boton(arbol, 'Categoría del evento: Decanato');
+    expect(triggerCategoria.props.disabled).toBe(true);
     expect(contieneTexto(arbol, 'Solo tu decanato')).toBe(true);
     expect(contieneTexto(arbol, 'Se publicará en Ingeniería y Afines.')).toBe(true);
     expect(
       arbol.root.findAll(
-        (nodo) => nodo.props.accessibilityLabel === 'Audiencia: Toda la universidad',
+        (nodo) => nodo.props.accessibilityLabel === 'Audiencia: Elegir audiencia',
       ).length,
     ).toBe(0);
     act(() => arbol.unmount());
