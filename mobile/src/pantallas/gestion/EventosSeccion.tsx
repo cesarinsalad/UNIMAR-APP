@@ -26,6 +26,7 @@ import { useMutacionEvento } from '@/features/calendario/hooks/useMutacionEvento
 import { colorBarra, horaRango } from '@/features/calendario/components/TarjetaProximoEvento';
 import { clasificarEventoVisual } from '@/features/calendario/colores-evento';
 import { PALETA_CALENDARIO_UNIMAR } from '@/shared/ui/theme';
+import { useDecanatos } from '@/features/identidad/hooks/useDecanatos';
 import { useSesionStore } from '@/features/identidad/store/sesion.store';
 import { etiquetaAudiencia } from '@/shared/lib/etiquetas';
 import { aplanarPaginas } from '@/shared/lib/paginar';
@@ -125,6 +126,11 @@ export function EventosSeccion({ modo, onModo }: EventosSeccionProps) {
   const insets = useSafeAreaInsets();
   const esDesktop = useEsDesktop();
   const usuario = useSesionStore((s) => s.usuario);
+  const decanatos = useDecanatos();
+  const nombresDecanatos = useMemo(
+    () => new Map((decanatos.data ?? []).map((d) => [d.id, d.nombre])),
+    [decanatos.data],
+  );
 
   const [categoriaSel, setCategoriaSel] = useState<CategoriaSel>('');
   const [textoBusqueda, setTextoBusqueda] = useState('');
@@ -237,6 +243,7 @@ export function EventosSeccion({ modo, onModo }: EventosSeccionProps) {
       return (
         <FilaTabla
           evento={item}
+          nombresDecanatos={nombresDecanatos}
           borrando={borrando}
           acciones={accionesPara(item)}
           menuAbierto={menuAbiertoId === item.id}
@@ -249,6 +256,7 @@ export function EventosSeccion({ modo, onModo }: EventosSeccionProps) {
     return (
       <TarjetaEvento
         evento={item}
+        nombresDecanatos={nombresDecanatos}
         error={errorFila}
         borrando={borrando}
         onAbrir={() => verDetalle(item)}
@@ -439,6 +447,7 @@ function CabeceraTabla() {
 /** Fila desktop: fila-tranca por naturaleza + menú `⋮` de acciones. */
 function FilaTabla({
   evento,
+  nombresDecanatos,
   borrando,
   acciones,
   menuAbierto,
@@ -447,6 +456,7 @@ function FilaTabla({
   onElegir,
 }: {
   evento: Evento;
+  nombresDecanatos: ReadonlyMap<number, string>;
   borrando: boolean;
   acciones: AccionGestionItem[];
   /** El estado del `⋮` lo dueña la sección (eleva la celda abierta). */
@@ -495,7 +505,9 @@ function FilaTabla({
             tone="secondary"
             style={{ width: COLUMNAS[3]?.width ?? 130 }}
             numberOfLines={1}>
-            {evento.tipo === 'OFICIAL' ? etiquetaAudiencia(evento.decanatoIds) : '—'}
+            {evento.tipo === 'OFICIAL'
+              ? etiquetaAudiencia(evento.decanatoIds, nombresDecanatos)
+              : '—'}
           </ThemedText>
         </Pressable>
         <View style={estilos.celdaMenu}>
@@ -537,12 +549,14 @@ function BadgeCategoria({
 /** Card móvil: naturaleza + título + meta (fecha/hora, ubicación, audiencia) + ⋮. */
 function TarjetaEvento({
   evento,
+  nombresDecanatos,
   error,
   borrando,
   onAbrir,
   onMenu,
 }: {
   evento: Evento;
+  nombresDecanatos: ReadonlyMap<number, string>;
   error?: string;
   borrando?: boolean;
   onAbrir: () => void;
@@ -584,7 +598,7 @@ function TarjetaEvento({
             ) : null}
             {evento.tipo === 'OFICIAL' ? (
               <ThemedText variant="caption" tone="tertiary" numberOfLines={1}>
-                {etiquetaAudiencia(evento.decanatoIds)}
+                {etiquetaAudiencia(evento.decanatoIds, nombresDecanatos)}
               </ThemedText>
             ) : null}
           </View>

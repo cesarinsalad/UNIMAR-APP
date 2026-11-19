@@ -207,6 +207,69 @@ describe.skipIf(!RUN_DB_TESTS)('Repo Calendario: listar agenda', () => {
     });
   });
 
+  it('organizadorNombre deriva del creador (decanato del comunicador o UNIMAR para ADMIN)', async () => {
+    await withTx(async (c) => {
+      const tx = c as unknown as DbTx;
+      const u = await seedUsuarios(c);
+      const desdeHora = new Date(Date.now() - 60_000);
+      const hastaHora = new Date(Date.now() + 5 * 60 * 60 * 1000);
+
+      // COMUNICADOR del decanato 5 crea un evento OFICIAL.
+      await setClaims(c, claimsFor(u.com5, 'COMUNICADOR', 5));
+      const evtCom = await c.query<{ id: string }>(
+        "INSERT INTO eventos (titulo, tipo, usuario_id, inicio_at) VALUES ('Taller de Ingeniería', 'OFICIAL', $1, now() + interval '1 hour') RETURNING id",
+        [u.com5],
+      );
+      const evtComId = evtCom.rows[0]!.id;
+      await c.query('INSERT INTO evento_audiencias (evento_id, decanato_id) VALUES ($1, 5)', [
+        evtComId,
+      ]);
+
+      // ADMIN crea un evento OFICIAL dirigido al decanato 5 y otro sin audiencia (global).
+      await setClaims(c, claimsFor(u.admin, 'ADMIN', null));
+      const evtAdminDecanato = await c.query<{ id: string }>(
+        "INSERT INTO eventos (titulo, tipo, usuario_id, inicio_at) VALUES ('Charla Rectoral para Ing', 'OFICIAL', $1, now() + interval '2 hour') RETURNING id",
+        [u.admin],
+      );
+      const evtAdminDecanatoId = evtAdminDecanato.rows[0]!.id;
+      await c.query('INSERT INTO evento_audiencias (evento_id, decanato_id) VALUES ($1, 5)', [
+        evtAdminDecanatoId,
+      ]);
+
+      const evtAdminGlobal = await c.query<{ id: string }>(
+        "INSERT INTO eventos (titulo, tipo, usuario_id, inicio_at) VALUES ('Acto Campus', 'OFICIAL', $1, now() + interval '3 hour') RETURNING id",
+        [u.admin],
+      );
+      const evtAdminGlobalId = evtAdminGlobal.rows[0]!.id;
+
+      // Estudiante del decanato 5 consulta detalle y listado.
+      await setClaims(c, claimsFor(u.est5, 'ESTUDIANTE', 5));
+      const detalleCom = await repo.buscarPorId(tx, evtComId);
+      expect(detalleCom?.organizadorNombre).toBe('Decanato de Ingeniería y Afines');
+
+      const listado = await repo.listar(tx, {
+        desde: desdeHora,
+        hasta: hastaHora,
+        limit: 50,
+        offset: 0,
+        usuarioId: u.est5,
+        decanatoId: 5,
+        incluirOficiales: 'todos',
+      });
+      expect(listado.find((e) => e.id === evtComId)?.organizadorNombre).toBe(
+        'Decanato de Ingeniería y Afines',
+      );
+
+      const detalleAdminDec = await repo.buscarPorId(tx, evtAdminDecanatoId);
+      expect(detalleAdminDec?.decanatoIds).toEqual([5]);
+      expect(detalleAdminDec?.organizadorNombre).toBe('UNIMAR');
+
+      const detalleAdminGlobal = await repo.buscarPorId(tx, evtAdminGlobalId);
+      expect(detalleAdminGlobal?.decanatoIds).toEqual([]);
+      expect(detalleAdminGlobal?.organizadorNombre).toBe('UNIMAR');
+    });
+  });
+
   it('recordatorios: OFICIAL con decanato incluye a toda la audiencia', async () => {
     const ts = Date.now();
 

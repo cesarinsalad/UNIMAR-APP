@@ -17,7 +17,6 @@ import { useParticipacion } from '../hooks/useParticipacion';
 import type { Evento } from '../types';
 import { colorBarra, horaRango } from './TarjetaProximoEvento';
 import { useSesionStore } from '@/features/identidad/store/sesion.store';
-import { etiquetaAudiencia } from '@/shared/lib/etiquetas';
 import { ApiError } from '@/shared/api/axios';
 import {
   BotonCircular,
@@ -40,7 +39,7 @@ export interface HojaEventoProps {
 }
 
 /**
- * Detalle del evento — organizerÚNICO, ahora en HOJA INFERIOR (bottom
+ * Detalle del evento — organizador real, ahora en HOJA INFERIOR (bottom
  * sheet): reemplaza al Documento de /eventos/[id], que quedó como
  * anfitrión transparente reutilizando esta misma hoja. Receta:
  * TarjetaProximoEvento expandida (header día+barra+título+meta) +
@@ -233,7 +232,7 @@ function Documento({
         <View style={estilos.seccion}>
           <SectionHeader title="Organizado por" />
           <ThemedText variant="bodySm" tone="secondary">
-            {etiquetaAudiencia(evento.decanatoIds)}
+            {evento.organizadorNombre || 'UNIMAR'}
           </ThemedText>
         </View>
       ) : null}

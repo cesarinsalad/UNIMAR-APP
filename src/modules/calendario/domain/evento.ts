@@ -37,6 +37,12 @@ export interface Evento {
   recordatorioMinutos: number | null;
   /** Ubicación opcional (aula, sala, edificio). */
   lugar: string | null;
+  /**
+   * Entidad organizadora derivada del creador (`usuario_id`):
+   * `"Decanato de <nombre>"` si el creador pertenece a un decanato y no es ADMIN;
+   * `"UNIMAR"` si el creador es ADMIN o no tiene decanato asociado.
+   */
+  organizadorNombre: string;
   createdAt: Date;
   /** Solo aplica a eventos OFICIALES; `[]` = GLOBAL. */
   decanatoIds: number[];
@@ -65,3 +71,14 @@ export interface CrearEventoInput {
 
 /** No se permite cambiar el tipo de un evento (semánticamente incompatible). */
 export type EditarEventoInput = Partial<Omit<CrearEventoInput, 'tipo'>>;
+
+/**
+ * Formatea la entidad organizadora a partir del nombre del decanato del creador.
+ * Sin decanato (p. ej. ADMIN o sin adscripción) cae a `"UNIMAR"`.
+ * Si el nombre ya comienza con `"Decanato"`, evita duplicar el prefijo.
+ */
+export function formatearOrganizadorEvento(decanatoNombre: string | null | undefined): string {
+  const limpio = decanatoNombre?.trim();
+  if (!limpio) return 'UNIMAR';
+  return /^decanato\b/i.test(limpio) ? limpio : `Decanato de ${limpio}`;
+}

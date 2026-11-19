@@ -12,7 +12,7 @@ import type { EventBus, EventoOficialCreado, TrabajoPostCommit } from '../../../
 import type { Claims } from '../../../shared/security/jwt';
 import { BadRequestError, ForbiddenError, NotFoundError } from '../../../shared/errors';
 import type { IEventoRepository } from '../domain/ports';
-import type { Evento } from '../domain/evento';
+import { formatearOrganizadorEvento, type Evento } from '../domain/evento';
 import { CrearEvento } from './crearEvento';
 import { EditarEvento } from './editarEvento';
 import { EliminarEvento } from './eliminarEvento';
@@ -54,6 +54,7 @@ function makeEvento(overrides: Partial<Evento> = {}): Evento {
     diaCompleto: false,
     recordatorioMinutos: null,
     lugar: null,
+    organizadorNombre: 'UNIMAR',
     createdAt: new Date(),
     decanatoIds: [],
     participo: false,
@@ -708,5 +709,27 @@ describe('AbandonarEvento', () => {
     await expect(uc.ejecutar(makeEstClaims(), 'evt-missing')).rejects.toThrow(
       NotFoundError,
     );
+  });
+});
+
+describe('formatearOrganizadorEvento', () => {
+  it.each([null, undefined, '', '   '])(
+    'sin nombre de decanato (%j) -> "UNIMAR"',
+    (valor) => {
+      expect(formatearOrganizadorEvento(valor)).toBe('UNIMAR');
+    },
+  );
+
+  it('antepone "Decanato de " cuando el nombre no empieza por Decanato', () => {
+    expect(formatearOrganizadorEvento('Ingeniería y Afines')).toBe(
+      'Decanato de Ingeniería y Afines',
+    );
+    expect(formatearOrganizadorEvento('Humanidades, Artes y Educación')).toBe(
+      'Decanato de Humanidades, Artes y Educación',
+    );
+  });
+
+  it('evita duplicar el prefijo cuando ya inicia con "Decanato"', () => {
+    expect(formatearOrganizadorEvento('Decanato de Posgrado')).toBe('Decanato de Posgrado');
   });
 });

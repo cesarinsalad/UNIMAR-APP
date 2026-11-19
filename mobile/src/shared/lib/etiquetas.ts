@@ -5,12 +5,18 @@
  * universidad. Con decanatos listados, solo a ellos. Aplica a comunicados
  * (Paso 3) y eventos OFICIALES (Paso 4).
  *
- * Nota: mientras no exista un catálogo cargable de decanatos se muestran los
- * ids numéricos; el catálogo ya existe en el BFF (GET /decanatos) y el
- * componente es quien le pasa nombres cuando los tiene.
+ * Si se pasa el mapa de nombres del catálogo `GET /decanatos`, resuelve cada
+ * id a su nombre real (con fallback `Decanato N` si falta); sin mapa conserva
+ * el formato numérico `Decanato N` / `Decanatos N, M`.
  */
-export function etiquetaAudiencia(decanatoIds: number[]): string {
+export function etiquetaAudiencia(
+  decanatoIds: number[],
+  nombres?: ReadonlyMap<number, string>,
+): string {
   if (decanatoIds.length === 0) return 'Toda la universidad';
+  if (nombres && nombres.size > 0) {
+    return decanatoIds.map((id) => nombres.get(id) ?? `Decanato ${id}`).join(', ');
+  }
   const ids = decanatoIds.join(', ');
   return decanatoIds.length === 1 ? `Decanato ${ids}` : `Decanatos ${ids}`;
 }

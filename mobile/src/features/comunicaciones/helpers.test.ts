@@ -18,6 +18,31 @@ describe('etiquetaAudiencia', () => {
   it('varios decanatos → plural con comas', () => {
     expect(etiquetaAudiencia([3, 5])).toBe('Decanatos 3, 5');
   });
+
+  describe('con catálogo de nombres', () => {
+    const nombres = new Map<number, string>([
+      [3, 'Ciencias Económicas y Sociales'],
+      [5, 'Ingeniería y Afines'],
+    ]);
+
+    it('[] → "Toda la universidad"', () => {
+      expect(etiquetaAudiencia([], nombres)).toBe('Toda la universidad');
+    });
+
+    it('un decanato presente en el mapa → nombre real', () => {
+      expect(etiquetaAudiencia([5], nombres)).toBe('Ingeniería y Afines');
+    });
+
+    it('varios decanatos → nombres reales unidos por comas', () => {
+      expect(etiquetaAudiencia([3, 5], nombres)).toBe(
+        'Ciencias Económicas y Sociales, Ingeniería y Afines',
+      );
+    });
+
+    it('id ausente en el mapa → fallback "Decanato N"', () => {
+      expect(etiquetaAudiencia([99], nombres)).toBe('Decanato 99');
+    });
+  });
 });
 
 describe('chipEstado', () => {

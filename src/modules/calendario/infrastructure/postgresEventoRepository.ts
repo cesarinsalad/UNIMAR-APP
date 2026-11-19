@@ -1,6 +1,6 @@
 import type { DbTx } from '../../../shared/kernel/db';
 import type { IEventoRepository } from '../domain/ports';
-import type { Evento, TipoEvento } from '../domain/evento';
+import { formatearOrganizadorEvento, type Evento, type TipoEvento } from '../domain/evento';
 
 interface EventoRow {
   id: string;
@@ -13,6 +13,7 @@ interface EventoRow {
   dia_completo: boolean;
   recordatorio_minutos: number | null;
   lugar: string | null;
+  organizador_decanato: string | null;
   created_at: Date;
   decanato_ids: number[];
 }
@@ -29,15 +30,25 @@ function mapRow(row: EventoRow, participo = false): Evento {
     diaCompleto: row.dia_completo,
     recordatorioMinutos: row.recordatorio_minutos,
     lugar: row.lugar,
+    organizadorNombre: formatearOrganizadorEvento(row.organizador_decanato),
     createdAt: row.created_at,
     decanatoIds: row.decanato_ids ?? [],
     participo,
   };
 }
 
+// `organizador_decanato` viene de una subquery escalar contra usuarios/roles/decanatos
+// (tablas de Identidad — misma DB, lectura pura sin cruce de código entre módulos).
+// Subquery en vez de JOIN en el FROM para no alterar el GROUP BY e.id.
 const BASE_SELECT = `
   SELECT
     e.*,
+    (SELECT d.nombre
+       FROM usuarios u
+       JOIN roles r ON r.id = u.rol_id
+       JOIN decanatos d ON d.id = u.decanato_id
+      WHERE u.id = e.usuario_id
+        AND r.nombre <> 'ADMIN') AS organizador_decanato,
     COALESCE(array_agg(ea.decanato_id) FILTER (WHERE ea.decanato_id IS NOT NULL), '{}') AS decanato_ids
   FROM eventos e
   LEFT JOIN evento_audiencias ea ON ea.evento_id = e.id

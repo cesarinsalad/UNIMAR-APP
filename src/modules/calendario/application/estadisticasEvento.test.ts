@@ -44,6 +44,7 @@ function makeEvento(overrides: Partial<Evento> = {}): Evento {
     diaCompleto: false,
     recordatorioMinutos: null,
     lugar: null,
+    organizadorNombre: 'UNIMAR',
     createdAt: new Date(),
     decanatoIds: [],
     participo: false,

@@ -21,6 +21,8 @@ export interface Evento {
   recordatorioMinutos: number | null;
   /** Ubicación opcional (aula, sala, edificio). */
   lugar: string | null;
+  /** Entidad organizadora derivada del creador en el BFF ("Decanato de <nombre>" o "UNIMAR"). */
+  organizadorNombre?: string;
   createdAt: string;
   /** Audiencia (solo OFICIAL); [] = GLOBAL. */
   decanatoIds: number[];
