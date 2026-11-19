@@ -155,15 +155,14 @@ const estilos = StyleSheet.create({
     gap: spacing.lg,
   },
   /** El filtro se alinea con el margen estándar de la lista (el contentContainer
-   *  ya trae el padding horizontal) y ocupa solo lo que mide el campo. */
+   *  ya trae el padding horizontal) y ocupa todo el ancho disponible. */
   filtros: {
     paddingTop: spacing.md,
     paddingBottom: spacing.lg,
   },
   selectCategoria: {
-    alignSelf: 'flex-start',
-    minWidth: 180,
-    maxWidth: 220,
+    width: '100%',
+    alignSelf: 'stretch',
   },
   contenido: {
     paddingHorizontal: spacing.lg,

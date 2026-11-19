@@ -243,6 +243,7 @@ const estilos = StyleSheet.create({
    *  ancho disponible de la pantalla. */
   selectTipo: {
     marginTop: spacing.md,
+    width: '100%',
     alignSelf: 'stretch',
   },
   contenido: {
