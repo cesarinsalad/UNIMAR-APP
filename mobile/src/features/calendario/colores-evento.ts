@@ -1,4 +1,4 @@
-import { PALETA_CALENDARIO_UNIMAR, type TipoEventoCalendario } from '@/shared/ui';
+import { PALETA_CALENDARIO_UNIMAR, type TipoEventoCalendario } from '@/shared/ui/theme';
 import type { Evento } from './types';
 
 /**

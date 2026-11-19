@@ -54,7 +54,13 @@ import {
   type ColumnaTabla,
   useEsDesktop,
 } from '@/shared/ui';
-import type { Evento, TipoEvento } from '@/features/calendario/types';
+import {
+  CATEGORIAS_EVENTO,
+  coincideConCategoria,
+  tipoQueryPara,
+  type CategoriaFiltro,
+} from '@/features/calendario/categorias-evento';
+import type { Evento } from '@/features/calendario/types';
 import { FormularioEvento } from './FormularioEvento';
 
 /** Estado de la sección: lista, creación o edición inline (form propio). */
@@ -68,25 +74,6 @@ export interface EventosSeccionProps {
   onModo: (modo: ModoEventos) => void;
 }
 
-/**
- * Filtro de CATEGORÍA OFICIAL del doc (§Vista 3) sobre la taxonomía real del
- * wire: INSTITUCIONAL/FERIADO se recortan server-side (`tipo`); CAMPUS y
- * DECANATO son los OFICIALES separados por audiencia (`decanatoIds` vacío =
- * campus) — server pide tipo=OFICIAL y client refina. `''` = Todas (sin
- * PERSONAL: la consola jamás los gestiona). La máquina de estados NO aplica
- * a eventos (decisión del overhaul): publican al instante, se editan o se
- * eliminan; ni BORRADOR ni aprobación editorial aquí.
- */
-type CategoriaSel = '' | 'INSTITUCIONAL' | 'CAMPUS' | 'DECANATO' | 'FERIADO';
-
-const CATEGORIAS_EVENTO: { clave: CategoriaSel; etiqueta: string }[] = [
-  { clave: '', etiqueta: 'Todas' },
-  { clave: 'INSTITUCIONAL', etiqueta: 'Institucional' },
-  { clave: 'CAMPUS', etiqueta: 'Campus' },
-  { clave: 'DECANATO', etiqueta: 'Decanato' },
-  { clave: 'FERIADO', etiqueta: 'Feriado' },
-];
-
 /** Columnas de la tabla desktop; `FilaTabla` las reusa para no desalinear. */
 const COLUMNAS: ColumnaTabla[] = [
   { titulo: 'Evento', flex: 2 },
@@ -95,20 +82,6 @@ const COLUMNAS: ColumnaTabla[] = [
   { titulo: 'Dirigido a', width: 130 },
   { titulo: '', width: 48, align: 'right' },
 ];
-
-function tipoQueryPara(clave: CategoriaSel): TipoEvento | undefined {
-  switch (clave) {
-    case 'INSTITUCIONAL':
-      return 'INSTITUCIONAL';
-    case 'FERIADO':
-      return 'FERIADO';
-    case 'CAMPUS':
-    case 'DECANATO':
-      return 'OFICIAL';
-    default:
-      return undefined;
-  }
-}
 
 /** Estado visual derivado (CAMPUS/DECANATO según audiencia; nombre p/ badge). */
 function paletaEvento(evento: Evento) {
@@ -132,7 +105,7 @@ export function EventosSeccion({ modo, onModo }: EventosSeccionProps) {
     [decanatos.data],
   );
 
-  const [categoriaSel, setCategoriaSel] = useState<CategoriaSel>('');
+  const [categoriaSel, setCategoriaSel] = useState<CategoriaFiltro>('');
   const [textoBusqueda, setTextoBusqueda] = useState('');
   const busqueda = useDebouncedValue(textoBusqueda.trim());
 
@@ -147,12 +120,8 @@ export function EventosSeccion({ modo, onModo }: EventosSeccionProps) {
     if (categoriaSel === '') {
       // Las 'Todas' de la consola nunca incluyen personales.
       lista = lista.filter((evento) => evento.tipo !== 'PERSONAL');
-    }
-    if (categoriaSel === 'CAMPUS') {
-      lista = lista.filter((evento) => evento.decanatoIds.length === 0);
-    }
-    if (categoriaSel === 'DECANATO') {
-      lista = lista.filter((evento) => evento.decanatoIds.length > 0);
+    } else {
+      lista = lista.filter((evento) => coincideConCategoria(evento, categoriaSel));
     }
     return lista.filter((evento) =>
       accionesPermitidasEvento({
@@ -311,7 +280,7 @@ export function EventosSeccion({ modo, onModo }: EventosSeccionProps) {
           de comunicados: patrón único de filtrado en la consola. */}
       <View style={estilos.filaFiltros}>
         <View style={[estilos.selectCategoria, !esDesktop && estilos.selectMovil]}>
-          <Select<CategoriaSel>
+          <Select<CategoriaFiltro>
             valor={categoriaSel}
             opciones={CATEGORIAS_EVENTO.map((c) => ({ valor: c.clave, etiqueta: c.etiqueta }))}
             onChange={setCategoriaSel}

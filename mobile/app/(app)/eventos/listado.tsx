@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   FlatList,
   RefreshControl,
@@ -16,12 +16,19 @@ import {
   EmptyState,
   HeaderTab,
   SectionHeader,
+  Select,
   ThemedButton,
   ThemedText,
   ThemedView,
   BotonCircular,
 } from '@/shared/ui';
 import { useEventosListado } from '@/features/calendario/hooks/useEventosListado';
+import {
+  CATEGORIAS_EVENTO,
+  coincideConCategoria,
+  tipoQueryPara,
+  type CategoriaFiltro,
+} from '@/features/calendario/categorias-evento';
 import { HojaEvento } from '@/features/calendario/components/HojaEvento';
 import { TarjetaProximoEvento } from '@/features/calendario/components/TarjetaProximoEvento';
 import type { Evento } from '@/features/calendario/types';
@@ -30,27 +37,52 @@ import type { Evento } from '@/features/calendario/types';
  * Discovery de eventos del campus: OFICIALES visibles por audiencia/RLS +
  * INSTITUCIONALES (fechas fijas), próximos, en orden cronológico. Los
  * PERSONAL quedan fuera (viven en la Agenda del dueño, decisión de
- * privacidad). El tap en un evento abre la hoja inferior de detalle
+ * privacidad). El dropdown de tipo/categoría recorta server-side
+ * (Institucional/Feriado) y refina en cliente los OFICIALES por audiencia
+ * (Campus = global, Decanato = con decanatos), la misma taxonomía de la
+ * consola de gestión. El tap en un evento abre la hoja inferior de detalle
  * (HojaEvento, con CTA de agenda y acciones staff) — el detalle no tiene
  * pantalla propia: la ruta /eventos/[id] es solo el anfitrión transparente
  * de esa hoja para los caminos externos (push, consola de gestión).
  */
 export default function ListadoEventosScreen() {
   const insets = useSafeAreaInsets();
-  const { eventos: porVentana, paginar } = useEventosListado();
+  const [categoria, setCategoria] = useState<CategoriaFiltro>('');
+  const { eventos: porVentana, paginar } = useEventosListado({
+    tipo: tipoQueryPara(categoria),
+  });
   /** Id de la hoja inferior de detalle (null = cerrada). El id persiste
    *  durante la animación de salida para que la hoja no parpadee. */
   const [eventoIdHoja, setEventoIdHoja] = useState<string | null>(null);
 
   // Discovery de CAMPUS: sin PERSONAL del dueño — esos viven en la Agenda
   // (decisión de privacidad; mismo criterio que EventosSeccion/PanelSeccion).
+  // El refinamiento por categoría va después del recorte server-side.
   const eventos = useMemo(
     () =>
       porVentana.data
-        ? aplanarPaginas(porVentana.data.pages).filter((e) => e.tipo !== 'PERSONAL')
+        ? aplanarPaginas(porVentana.data.pages)
+            .filter((e) => e.tipo !== 'PERSONAL')
+            .filter((e) => coincideConCategoria(e, categoria))
         : [],
-    [porVentana.data],
+    [porVentana.data, categoria],
   );
+
+  // Campus/Decanato comparten `tipo=OFICIAL` en el BFF y se separan aquí por
+  // audiencia: si la página traída no tiene coincidencias, se sigue paginando
+  // para no declarar vacío un filtro que sí tiene eventos más adelante.
+  useEffect(() => {
+    if (categoria !== 'CAMPUS' && categoria !== 'DECANATO') return;
+    if (eventos.length > 0) return;
+    if (!porVentana.hasNextPage || porVentana.isFetchingNextPage) return;
+    paginar();
+  }, [
+    categoria,
+    eventos.length,
+    porVentana.hasNextPage,
+    porVentana.isFetchingNextPage,
+    paginar,
+  ]);
 
   // Agrupar por mes para franjas de encabezado (juntos con el día clave).
   const grupos = useMemo(() => agrupar(eventos), [eventos]);
@@ -63,6 +95,16 @@ export default function ListadoEventosScreen() {
             <ArrowLeftIcon size={20} color={colors.brand.primary} weight="bold" />
           </BotonCircular>
           <HeaderTab titulo="Eventos" />
+        </View>
+        <View style={estilos.selectTipo}>
+          <Select<CategoriaFiltro>
+            valor={categoria}
+            opciones={CATEGORIAS_EVENTO.map((c) => ({ valor: c.clave, etiqueta: c.etiqueta }))}
+            onChange={setCategoria}
+            placeholder="Tipo de evento"
+            valorPlaceholder=""
+            titulo="Tipo de evento"
+          />
         </View>
       </View>
 
@@ -104,10 +146,25 @@ export default function ListadoEventosScreen() {
             </View>
           )}
           ListEmptyComponent={
-            <EmptyState
-              title="Sin eventos próximos"
-              message="Cuando la universidad publique eventos para tu audiencia, aparecerán aquí."
-            />
+            categoria === '' ? (
+              <EmptyState
+                title="Sin eventos próximos"
+                message="Cuando la universidad publique eventos para tu audiencia, aparecerán aquí."
+              />
+            ) : (
+              <EmptyState
+                title="Sin eventos de ese tipo"
+                message="No hay eventos de esa categoría en los próximos 90 días."
+                action={
+                  <ThemedButton
+                    title="Ver todas"
+                    variant="tonal"
+                    size="sm"
+                    onPress={() => setCategoria('')}
+                  />
+                }
+              />
+            )
           }
           ListFooterComponent={
             porVentana.isFetchingNextPage ? (
@@ -181,6 +238,12 @@ const estilos = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.lg,
+  },
+  /** Dropdown de tipo: misma piel que los filtros de la consola y a todo el
+   *  ancho disponible de la pantalla. */
+  selectTipo: {
+    marginTop: spacing.md,
+    alignSelf: 'stretch',
   },
   contenido: {
     paddingHorizontal: layout.screenPadding,
