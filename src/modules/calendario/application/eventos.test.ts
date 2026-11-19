@@ -493,11 +493,13 @@ describe('ListarEventos', () => {
       offset: number;
       incluirOficiales: 'todos' | 'agregados';
       usuarioId: string;
+      decanatoId: number | null;
     };
     expect(args.desde).toEqual(desde);
     expect(args.hasta).toEqual(hasta);
     expect(args.incluirOficiales).toBe('todos');
     expect(args.usuarioId).toBe('uuid-est');
+    expect(args.decanatoId).toBe(5);
     expect(args.limit).toBe(20);
     expect(args.offset).toBe(0);
     const argsContar = calls.find((c) => c.method === 'contar')?.args[0] as {
@@ -505,10 +507,12 @@ describe('ListarEventos', () => {
       hasta: Date;
       incluirOficiales: 'todos' | 'agregados';
       usuarioId: string;
+      decanatoId: number | null;
     };
     expect(argsContar.desde).toEqual(desde);
     expect(argsContar.hasta).toEqual(hasta);
     expect(argsContar.usuarioId).toBe('uuid-est');
+    expect(argsContar.decanatoId).toBe(5);
     expect(argsContar.incluirOficiales).toBe('todos');
   });
 });

@@ -114,6 +114,7 @@ export class PostgresEventoRepository implements IEventoRepository {
       limit: number;
       offset: number;
       usuarioId: string;
+      decanatoId: number | null;
       incluirOficiales: 'todos' | 'agregados';
       /** Recorte por naturaleza (consola de gestión). */
       tipo?: TipoEvento;
@@ -142,6 +143,7 @@ export class PostgresEventoRepository implements IEventoRepository {
       desde: Date;
       hasta: Date;
       usuarioId: string;
+      decanatoId: number | null;
       incluirOficiales: 'todos' | 'agregados';
       /** Recorte por naturaleza (consola de gestión). */
       tipo?: TipoEvento;
@@ -164,6 +166,7 @@ export class PostgresEventoRepository implements IEventoRepository {
       desde: Date;
       hasta: Date;
       usuarioId: string;
+      decanatoId: number | null;
       incluirOficiales: 'todos' | 'agregados';
       tipo?: TipoEvento;
       q?: string;
@@ -172,18 +175,30 @@ export class PostgresEventoRepository implements IEventoRepository {
     const params: (Date | string | number)[] = [filtro.desde, filtro.hasta];
     const where: string[] = ['e.inicio_at >= $1', 'e.inicio_at <= $2'];
 
-    // Agenda opt-in: los OFICIALES solo entran si el usuario los agregó
-    // (`evento_participantes`); PERSONAL, INSTITUCIONAL y FERIADO siguen
-    // entrando según los deje RLS.
+    // Agenda: los OFICIALES entran si el usuario los agregó
+    // (`evento_participantes`) o si su decanato está en la audiencia del
+    // evento (evento de decanato = automático y fijo). Los OFICIALES globales
+    // (sin audiencia) siguen siendo opt-in. PERSONAL, INSTITUCIONAL y
+    // FERIADO entran según los deje RLS.
     if (filtro.incluirOficiales === 'agregados') {
       params.push(filtro.usuarioId);
+      const usuarioParam = `$${params.length}`;
+      let audienciaSql = '';
+      if (filtro.decanatoId !== null) {
+        params.push(filtro.decanatoId);
+        audienciaSql = `
+          OR EXISTS (
+            SELECT 1 FROM evento_audiencias ea
+            WHERE ea.evento_id = e.id AND ea.decanato_id = $${params.length}
+          )`;
+      }
       where.push(
         `(
           e.tipo <> 'OFICIAL'
           OR EXISTS (
             SELECT 1 FROM evento_participantes ep
-            WHERE ep.evento_id = e.id AND ep.usuario_id = $${params.length}
-          )
+            WHERE ep.evento_id = e.id AND ep.usuario_id = ${usuarioParam}
+          )${audienciaSql}
         )`,
       );
     }
@@ -347,13 +362,23 @@ export class PostgresEventoRepository implements IEventoRepository {
     if (evento.tipo === 'PERSONAL') {
       return [evento.usuarioId];
     }
-    // OFICIAL: solo participantes de `evento_participantes` (agenda opt-in);
-    // la notificación de "nuevo evento oficial" la maneja el fan-out de
-    // EVENTO_OFICIAL_CREADO.
+    // OFICIAL con audiencia de decanato: participantes explícitos + todos los
+    // usuarios de esos decanatos (la agenda de decanato es automática). El
+    // OFICIAL global sigue siendo opt-in: solo participantes. La notificación
+    // de "nuevo evento oficial" la maneja el fan-out de EVENTO_OFICIAL_CREADO.
     if (evento.tipo === 'OFICIAL') {
+      if (evento.decanatoIds.length === 0) {
+        const r = await tx.query<{ usuario_id: string }>(
+          'SELECT usuario_id FROM evento_participantes WHERE evento_id = $1',
+          [evento.id],
+        );
+        return r.rows.map((row) => row.usuario_id);
+      }
       const r = await tx.query<{ usuario_id: string }>(
-        'SELECT usuario_id FROM evento_participantes WHERE evento_id = $1',
-        [evento.id],
+        `SELECT usuario_id FROM evento_participantes WHERE evento_id = $1
+         UNION
+         SELECT id FROM usuarios WHERE decanato_id = ANY($2::int[])`,
+        [evento.id, evento.decanatoIds],
       );
       return r.rows.map((row) => row.usuario_id);
     }

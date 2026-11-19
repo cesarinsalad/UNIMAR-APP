@@ -33,8 +33,9 @@ export interface FiltroEventos {
   desde: string;
   hasta: string;
   /**
-   * 'agregados': solo PERSONAL propios + OFICIALES que el usuario agregó
-   * a su agenda + INSTITUCIONAL (la tab Agenda). Default 'todos'.
+   * 'agregados': agenda = PERSONAL propios + OFICIALES de mi decanato
+   * (automáticos) + OFICIALES globales que agregué + INSTITUCIONAL/FERIADO
+   * (la tab Agenda). Default 'todos'.
    */
   incluirOficiales?: 'todos' | 'agregados';
   /** Recorte por naturaleza (consola de gestión; PERSONAL no se pide). */

@@ -20,10 +20,10 @@ export interface PaginaEventos {
  *
  * La visibilidad real la decide RLS en la base de datos; este caso de uso
  * solo aplica el filtro de rango, el filtro de agenda (`incluirOficiales =
- * 'agregados'` para la pestaña Agenda: solo tus PERSONAL + OFICIALES
- * agregados + INSTITUCIONAL/FERIADO) y la paginación. Decorar cada evento con
- * `participo` lo hace el repositorio en la misma transacción. El caller
- * (HTTP) es responsable de acotar el rango a un máximo razonable.
+ * 'agregados'` para la pestaña Agenda: solo tus PERSONAL + OFICIALES de tu
+ * decanato o agregados + INSTITUCIONAL/FERIADO) y la paginación. Decorar cada
+ * evento con `participo` lo hace el repositorio en la misma transacción. El
+ * caller (HTTP) es responsable de acotar el rango a un máximo razonable.
  */
 export class ListarEventos {
   constructor(
@@ -51,11 +51,13 @@ export class ListarEventos {
       const items = await this.repo.listar(tx, {
         ...filtro,
         usuarioId: claims.sub,
+        decanatoId: claims.decanato_id,
       });
       const total = await this.repo.contar(tx, {
         desde: filtro.desde,
         hasta: filtro.hasta,
         usuarioId: claims.sub,
+        decanatoId: claims.decanato_id,
         incluirOficiales: filtro.incluirOficiales,
         tipo: filtro.tipo,
         q: filtro.q,

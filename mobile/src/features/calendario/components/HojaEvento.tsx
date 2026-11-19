@@ -10,6 +10,7 @@ import {
 
 import { eliminarEvento } from '../api/eventos.api';
 import { accionesEnHoja } from '../hooks/eventos-permisos';
+import { esDeMiDecanato } from '../hooks/agenda-reglas';
 import { useEventoDetalle } from '../hooks/useEventoDetalle';
 import { useMutacionEvento } from '../hooks/useMutacionEvento';
 import { useParticipacion } from '../hooks/useParticipacion';
@@ -43,8 +44,9 @@ export interface HojaEventoProps {
  * sheet): reemplaza al Documento de /eventos/[id], que quedó como
  * anfitrión transparente reutilizando esta misma hoja. Receta:
  * TarjetaProximoEvento expandida (header día+barra+título+meta) +
- * descripción + organizador + CTA de agenda (OFICIAL) + barra de
- * acciones — que SOLO aparece para eventos PERSONAL del dueño: los tipos
+ * descripción + organizador + CTA de agenda (OFICIAL global; los de mi
+ * decanato ya están en la agenda) + barra de acciones — que SOLO aparece
+ * para eventos PERSONAL del dueño: los tipos
  * de staff se editan/eliminan desde la consola, la hoja los muestra
  * (accionesEnHoja). Los caminos externos — deep-links de push y la
  * consola de gestión — aterrizan en el anfitrión y presentan ESTA hoja.
@@ -132,6 +134,9 @@ function Documento({
 
   const eliminar = useMutacionEvento(() => eliminarEvento(eventoId));
   const participar = useParticipacion();
+  /** OFICIAL con audiencia de mi decanato: ya está en la agenda por regla
+   *  (automático y fijo), así que no se ofrece agregar/quitar. */
+  const autoEnAgenda = esDeMiDecanato(evento, usuario?.decanato_id ?? null);
   const [errorMutacion, setErrorMutacion] = useState<string | null>(null);
   const [confirmarBorrado, setConfirmarBorrado] = useState(false);
 
@@ -233,24 +238,31 @@ function Documento({
         </View>
       ) : null}
 
-      {/* ── Cluster de cierre de la hoja: CTA de agenda + error de
+      {/* ── Cluster de cierre de la hoja: CTA de agenda (OFICIAL global) +
+          nota de agenda automática (OFICIAL de mi decanato) + error de
           mutación — el staff (crud) ya vive en la barra del tope ── */}
       {evento.tipo === 'OFICIAL' || errorMutacion ? (
         <View style={estilos.clusterAcciones}>
           {evento.tipo === 'OFICIAL' ? (
-            <ThemedButton
-              title={evento.participo ? 'Quitar de mi agenda' : 'Agregar a mi agenda'}
-              // Contraste semántico del CTA: acción pendiente = primary
-              // (azul sólido); acción activa/retirable = pill tonal.
-              variant={evento.participo ? 'tonal' : 'primary'}
-              size="md"
-              loading={participar.agregar.isPending || participar.quitar.isPending}
-              onPress={() =>
-                evento.participo
-                  ? participar.quitar.mutate(evento.id)
-                  : participar.agregar.mutate(evento.id)
-              }
-            />
+            autoEnAgenda ? (
+              <ThemedText variant="caption" tone="secondary">
+                Este evento es de tu decanato y ya está en tu agenda.
+              </ThemedText>
+            ) : (
+              <ThemedButton
+                title={evento.participo ? 'Quitar de mi agenda' : 'Agregar a mi agenda'}
+                // Contraste semántico del CTA: acción pendiente = primary
+                // (azul sólido); acción activa/retirable = pill tonal.
+                variant={evento.participo ? 'tonal' : 'primary'}
+                size="md"
+                loading={participar.agregar.isPending || participar.quitar.isPending}
+                onPress={() =>
+                  evento.participo
+                    ? participar.quitar.mutate(evento.id)
+                    : participar.agregar.mutate(evento.id)
+                }
+              />
+            )
           ) : null}
 
           {errorMutacion ? (

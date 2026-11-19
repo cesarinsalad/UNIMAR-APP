@@ -235,7 +235,7 @@ envío real; `mock` lo loguea.
 | Método | Ruta | Rol | Descripción |
 |--------|------|-----|-------------|
 | POST | `/eventos` | todos (PERSONAL), ADMIN/COMUNICADOR (OFICIAL), ADMIN (INSTITUCIONAL/FERIADO) | Body: `titulo`, `descripcion`?, `tipo` (`OFICIAL`\|`PERSONAL`\|`INSTITUCIONAL`\|`FERIADO`), `inicio_at`, `fin_at`?, `dia_completo`?, `recordatorio_minutos`?, `lugar`?, `decanato_ids`? |
-| GET | `/eventos?desde=&hasta=&incluir_oficiales=&limit=&offset=` | todos | Listar en rango (máx. 90 días). **Wire: `{ items, total }`** (count bajo las mismas claims). `incluir_oficiales`: `todos` (default; el discovery) \| `agregados` (agenda: tus PERSONAL + OFICIALES con participar + INSTITUCIONAL/FERIADO). Los eventos traen `participo: boolean`. |
+| GET | `/eventos?desde=&hasta=&incluir_oficiales=&limit=&offset=` | todos | Listar en rango (máx. 90 días). **Wire: `{ items, total }`** (count bajo las mismas claims). `incluir_oficiales`: `todos` (default; el discovery) \| `agregados` (agenda: tus PERSONAL + OFICIALES de tu decanato automáticos + OFICIALES globales con participar + INSTITUCIONAL/FERIADO). Los eventos traen `participo: boolean`. |
 | GET | `/eventos/:id` | todos | Detalle (incluye `participo`) |
 | PATCH | `/eventos/:id` | dueño/ADMIN | Editar (no cambia `tipo`) |
 | DELETE | `/eventos/:id` | dueño/ADMIN | Eliminar |
@@ -245,8 +245,14 @@ envío real; `mock` lo loguea.
 **Reglas de tipo:**
 - `PERSONAL`: lo crea cualquier usuario; solo lo ve su dueño.
 - `OFICIAL`: lo crea ADMIN (cualquier audiencia o global) o COMUNICADOR (solo
-  su decanato). Se ve por audiencia. La agenda lo incluye solo si el usuario
-  agrega ese evento a ella (vi `participar`); su recordatorio va solo a los
+  su decanato). Se ve por audiencia. La agenda distingue dos casos:
+  - **Con audiencia de decanato** (`decanato_ids` no vacío): aparece
+    automáticamente en la agenda de los estudiantes de esos decanatos, sin
+    `participar` y sin opción de quitarlo (es fijo, como un institucional).
+  - **Global** (`decanato_ids: []`): la agenda lo incluye solo si el usuario lo
+    agrega (`participar`).
+  El recordatorio de un OFICIAL con audiencia va a los participantes y a todos
+  los usuarios de los decanatos de la audiencia; el de un global, solo a los
   participantes.
 - `INSTITUCIONAL`: fechas fijas del calendario académico; lo crea solo el
   ADMIN, sin audiencia (siempre global), y aparece en la agenda de todos
@@ -256,7 +262,8 @@ envío real; `mock` lo loguea.
   audiencia) — la diferencia es presentacional: la app lo pinta con su color
   propio (terracota).
 - `recordatorio_minutos`: el job del BFF notifica a los involucrados N minutos
-  antes del inicio. Para OFICIAL, involucrado = participante de agenda.
+  antes del inicio. Para OFICIAL global, involucrado = participante de agenda;
+  para OFICIAL con audiencia de decanato, participante + usuarios del decanato.
 - `lugar` (opcional, ≤120 chars): ubicación del evento (aula, sala, edificio).
   En PATCH, `lugar: null` la limpia. En la respuesta circula como camelCase
   `lugar` junto al resto de la entidad.

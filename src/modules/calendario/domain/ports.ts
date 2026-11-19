@@ -41,7 +41,15 @@ export interface IEventoRepository {
       offset: number;
       /** Participaciones del claim (para decorar `participo`). */
       usuarioId: string;
-      /** 'agregados': excluye los OFICIALES que el usuario no agregó. */
+      /**
+       * Decanato del claim: con `agregados`, los OFICIALES con audiencia que
+       * lo incluye entran automáticamente a la agenda (sin `evento_participantes`).
+       */
+      decanatoId: number | null;
+      /**
+       * 'agregados': agenda = PERSONAL + OFICIALES de mi decanato (automático)
+       * + OFICIALES globales que agregué + INSTITUCIONAL/FERIADO.
+       */
       incluirOficiales: 'todos' | 'agregados';
       /** Recorte por naturaleza (consola de gestión). */
       tipo?: TipoEvento;
@@ -61,6 +69,7 @@ export interface IEventoRepository {
       desde: Date;
       hasta: Date;
       usuarioId: string;
+      decanatoId: number | null;
       incluirOficiales: 'todos' | 'agregados';
       /** Recorte por naturaleza (consola de gestión). */
       tipo?: TipoEvento;
@@ -116,11 +125,13 @@ export interface IEventoRepository {
 
   /**
    * Resuelve los ids de usuario destinatarios de un evento a efectos de
-   * recordatorio. PERSONALES: solo el dueño. OFICIALES: únicamente los
-   * usuarios que lo agregaron a su agenda (`evento_participantes`) — desde
-   * que la agenda es opt-in, el recordatorio la sigue. INSTITUCIONALES y
-   * FERIADO: audiencia GLOBAL = todos los usuarios. En INSTITUCIONAL/FERIADO
-   * el creador se excluye para no duplicar con el fan-out inicial.
+   * recordatorio. PERSONALES: solo el dueño. OFICIALES con audiencia de
+   * decanato: participantes + todos los usuarios de esos decanatos (la
+   * agenda de decanato es automática). OFICIALES globales: únicamente los
+   * usuarios que lo agregaron a su agenda (`evento_participantes`).
+   * INSTITUCIONALES y FERIADO: audiencia GLOBAL = todos los usuarios. En
+   * INSTITUCIONAL/FERIADO el creador se excluye para no duplicar con el
+   * fan-out inicial.
    */
   destinatariosDeEvento(tx: DbTx, evento: Evento): Promise<string[]>;
 

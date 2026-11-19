@@ -16,9 +16,9 @@ export interface FiltrosEventosListado {
 /**
  * Discovery de eventos del campus: OFICIALES visibles por RLS (audiencia o
  * global) + INSTITUCIONALES, en los próximos 90 días, paginados por offset.
- * Va con `incluirOficiales='todos'`: aquí se verán todos, incluidos los
- * que el usuario todavía no agregó (discovery ≠ agenda). La consola de
- * gestión pasa filtros (`tipo`/`q`) que el BFF aplica server-side; sin
+ * Va con `incluirOficiales='todos'`: aquí se ven todos, incluidos los
+ * globales que el usuario todavía no agregó (discovery ≠ agenda). La consola
+ * de gestión pasa filtros (`tipo`/`q`) que el BFF aplica server-side; sin
  * filtros es el mismo discovery del tab calendario.
  */
 export function useEventosListado(filtros: FiltrosEventosListado = {}) {

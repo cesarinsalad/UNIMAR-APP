@@ -12,9 +12,9 @@ export const PAGE_SIZE_EVENTOS = 20;
  * de mes es una query nueva y el cache por mes se conserva al navegar
  * ‹ ›. El rango obligatorio del contrato (~31 días) empata con la ventana.
  *
- * La agenda es opt-in: `incluirOficiales='agregados'` (por defecto) pide
- * solo tus PERSONAL + los OFICIALES que agregaste a tu agenda (`participar`)
- * + los INSTITUCIONAL. ('todos' = también los oficiales visibles que no
+ * La agenda es: tus PERSONAL + los OFICIALES de tu decanato (automáticos) +
+ * los OFICIALES globales que agregaste a tu agenda (`participar`) +
+ * los INSTITUCIONAL/FERIADO. ('todos' = también los oficiales visibles que no
  * agregaste — pantalla de descubrimiento.)
  */
 export function useAgenda(
