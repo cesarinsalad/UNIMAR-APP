@@ -58,7 +58,7 @@ function makeComunicado(overrides: Partial<Comunicado> = {}): Comunicado {
     expiraAt: null,
     imagenPath: null,
     imagenPie: null,
-    categoria: null,
+    categoria: 'OTROS',
     autorNombre: 'Autor',
     createdAt: new Date(),
     updatedAt: new Date(),

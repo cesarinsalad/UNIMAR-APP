@@ -12,8 +12,29 @@ export type Estado = (typeof ESTADOS)[number];
 /** Estados en los que se pueden agregar, editar o eliminar adjuntos. */
 export const ESTADOS_EDITABLES: Estado[] = ['BORRADOR', 'PUBLICADO'];
 
-/** Categoría editorial del comunicado (nullable: sin categoría). */
-export const CATEGORIAS = ['ACADEMICO', 'EVENTO', 'INSTITUCIONAL'] as const;
+/**
+ * Categoría editorial del comunicado (nullable: sin categoría).
+ *
+ * Catálogo definitivo de 12 temáticas. Las claves son ASCII y estables en el
+ * wire; las etiquetas visibles (con acentos y espacios) viven en el cliente
+ * (`mobile/src/features/comunicaciones/categorias.ts`) y deben mantenerse en
+ * el mismo orden. El CHECK de la tabla `comunicados` espeja esta lista
+ * (migración 20261119120000_comunicados_categorias_definitivas).
+ */
+export const CATEGORIAS = [
+  'DECANATOS',
+  'EXTENSION',
+  'CULTURA',
+  'POSTGRADO',
+  'DEPORTE',
+  'RELIGION',
+  'PRENSA',
+  'FERIAS_EXPOSICIONES',
+  'CONFERENCIAS_TALLERES',
+  'PROMOCIONES_GRADO',
+  'INSCRIPCIONES',
+  'OTROS',
+] as const;
 export type Categoria = (typeof CATEGORIAS)[number];
 
 export interface Comunicado {
@@ -32,8 +53,8 @@ export interface Comunicado {
   imagenPath: string | null;
   /** Pie/caption de la portada (≤200 chars). null = sin pie. */
   imagenPie: string | null;
-  /** Categoría editorial; null = sin categoría (los chips no la muestran). */
-  categoria: Categoria | null;
+  /** Categoría editorial (obligatoria desde 20261119; la UI la muestra en el feed). */
+  categoria: Categoria;
   /** Nombre para mostrar del autor (JOIN usuarios en el repo). */
   autorNombre: string;
   createdAt: Date;
@@ -67,9 +88,10 @@ export interface CrearComunicadoInput {
   titulo: string;
   cuerpo: string;
   decanatoIds: number[];
+  /** Categoría editorial obligatoria (catálogo de 12). */
+  categoria: Categoria;
   programadoPara?: string | null;
   expiraAt?: string | null;
-  categoria?: string | null;
 }
 
 /** Input para editar: todos los campos son opcionales, mínimo uno. */

@@ -35,6 +35,10 @@ import {
 } from '@/features/comunicaciones/api/comunicados.api';
 import { ModalRechazo } from '@/features/comunicaciones/components/ModalRechazo';
 import { esDevuelto, visibleEnColaGestion } from '@/features/comunicaciones/helpers';
+import {
+  CATEGORIAS_COMUNICADO,
+  type CategoriaComunicado,
+} from '@/features/comunicaciones/categorias';
 import { useMisComunicados, totalDeCola } from '@/features/comunicaciones/hooks/useMisComunicados';
 import { useTransicionComunicado } from '@/features/comunicaciones/hooks/useMutacionComunicado';
 import { accionesPermitidas } from '@/features/comunicaciones/hooks/accionesPermitidas';
@@ -84,11 +88,9 @@ const CHIPS: { clave: EstadoCola; etiqueta: string }[] = [
   { clave: 'ARCHIVADO', etiqueta: 'Archivados' },
 ];
 
-const CATEGORIAS_COLA: { valor: string; etiqueta: string }[] = [
+const CATEGORIAS_COLA: { valor: CategoriaComunicado | ''; etiqueta: string }[] = [
   { valor: '', etiqueta: 'Todas' },
-  { valor: 'ACADEMICO', etiqueta: 'Académico' },
-  { valor: 'EVENTO', etiqueta: 'Eventos' },
-  { valor: 'INSTITUCIONAL', etiqueta: 'Institucional' },
+  ...CATEGORIAS_COMUNICADO,
 ];
 
 const COLUMNAS: ColumnaTabla[] = [
@@ -140,7 +142,7 @@ export function ComunicadosSeccion({ estado, onEstado }: ComunicadosSeccionProps
 
   const [textoBusqueda, setTextoBusqueda] = useState('');
   const busqueda = useDebouncedValue(textoBusqueda.trim());
-  const [categoria, setCategoria] = useState('');
+  const [categoria, setCategoria] = useState<CategoriaComunicado | ''>('');
   const [decanatoFiltro, setDecanatoFiltro] = useState<number | null>(null);
 
   // 'DEVUELTO' baja a BORRADOR en la query y se afina en cliente.
@@ -350,7 +352,7 @@ export function ComunicadosSeccion({ estado, onEstado }: ComunicadosSeccionProps
           />
         </View>
         <View style={[estilos.selectCategoria, !esDesktop && estilos.selectMovil]}>
-          <Select<string>
+          <Select<CategoriaComunicado | ''>
             valor={categoria}
             opciones={CATEGORIAS_COLA.map((c) => ({ valor: c.valor, etiqueta: c.etiqueta }))}
             onChange={setCategoria}

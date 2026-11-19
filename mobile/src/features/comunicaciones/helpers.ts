@@ -1,17 +1,21 @@
+import { etiquetaAudiencia } from '@/shared/lib/etiquetas';
+
+import { etiquetaCategoriaComunicado } from './categorias';
+import type { EstadoComunicado } from './types';
+
 /**
  * Presentación de la audiencia de un comunicado.
  *
  * Regla de dominio (contrato §5): `decanatoIds: []` significa GLOBAL —
  * dirigido a toda la universidad. Con decanatos listados, solo a ellos.
  */
-export { etiquetaAudiencia } from '@/shared/lib/etiquetas';
+export { etiquetaAudiencia };
 
 /**
  * Chip de estado, solo visible si el comunicado no está PUBLICADO (decisión
  * de diseño del 3b: un chip PUBLICADO en el feed público sería ruido).
  * Devuelve null para indicar "no renderizar chip".
  */
-import type { EstadoComunicado } from './types';
 
 export function chipEstado(estado: EstadoComunicado): string | null {
   switch (estado) {
@@ -51,25 +55,13 @@ export function visibleEnColaGestion(
 }
 
 
-/** Etiquetas de categoría editorial (wire snake, muestra Title Case). */
-const ETIQUETAS_CATEGORIA: Record<string, string> = {
-  ACADEMICO: 'Académico',
-  EVENTO: 'Eventos',
-  INSTITUCIONAL: 'Institucional',
-};
-
 /**
- * Etiqueta del chip de categoría de una noticia: su `categoria` si tiene;
- * si no, la etiqueta de audiencia (Decanato N / Toda la universidad).
+ * Etiqueta del eyebrow de categoría de una noticia. La categoría es
+ * obligatoria en el modelo (migración 20261119), así que NO se cae a la
+ * audiencia: si llegara una clave desconocida se usa el genérico.
  */
-import { etiquetaAudiencia } from '@/shared/lib/etiquetas';
-
-export function etiquetaCategoria(comunicado: {
-  categoria: string | null;
-  decanatoIds: number[];
-}): string {
-  if (!comunicado.categoria) return etiquetaAudiencia(comunicado.decanatoIds);
-  return ETIQUETAS_CATEGORIA[comunicado.categoria] ?? 'Comunicado';
+export function etiquetaCategoria(comunicado: { categoria: string }): string {
+  return etiquetaCategoriaComunicado(comunicado.categoria) ?? 'Comunicado';
 }
 
 export type EstadoCargaPortada = 'imagen' | 'cargando' | 'vacia';

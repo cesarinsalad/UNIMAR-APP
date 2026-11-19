@@ -41,7 +41,7 @@ function mapRow(row: ComunicadoRow): Comunicado {
     // undefined rompería el gate `!== null` del cliente y las puertas lógicas.
     imagenPath: row.imagen_path ?? null,
     imagenPie: row.imagen_pie ?? null,
-    categoria: (row.categoria as Comunicado['categoria']) ?? null,
+    categoria: row.categoria as Comunicado['categoria'],
     autorNombre: row.autor_nombre,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -150,7 +150,7 @@ export class PostgresComunicadoRepository implements IComunicadoRepository {
       autorId: string;
       programadoPara: string | null;
       expiraAt: string | null;
-      categoria: string | null;
+      categoria: string;
     },
   ): Promise<Comunicado> {
     const insert = await tx.query<{ id: string }>(
@@ -246,7 +246,7 @@ export class PostgresComunicadoRepository implements IComunicadoRepository {
       cuerpo?: string;
       programadoPara?: string | null;
       expiraAt?: string | null;
-      categoria?: string | null;
+      categoria?: string;
       decanatoIds?: number[];
       motivoRechazo?: string | null;
     },

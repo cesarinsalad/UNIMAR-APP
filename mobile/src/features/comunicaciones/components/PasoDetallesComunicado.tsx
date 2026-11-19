@@ -6,6 +6,7 @@ import {
 } from 'phosphor-react-native';
 
 import { Card } from '@/shared/ui/Card';
+import { Select } from '@/shared/ui/Select';
 import { Skeleton, SkeletonGroup } from '@/shared/ui/Skeleton';
 import { ThemedButton } from '@/shared/ui/ThemedButton';
 import { ThemedText } from '@/shared/ui/ThemedText';
@@ -14,6 +15,7 @@ import { colors, layout, radius, spacing } from '@/shared/ui/theme';
 import { SeccionAdjuntosPaso, type ArchivoAdjuntoCola } from './SeccionAdjuntosPaso';
 import { SelectorAudiencia } from './SelectorAudiencia';
 import { fuenteImagen, type ArchivoAdjunto } from '../api/adjuntos.api';
+import { CATEGORIAS_COMUNICADO, type CategoriaComunicado } from '../categorias';
 import type { Adjunto } from '../types';
 
 interface Decanato {
@@ -36,6 +38,11 @@ interface Props {
   decanatos: readonly Decanato[];
   onCambiarAudiencia: (seleccion: number[]) => void;
   errorAudiencia?: string | null;
+
+  /** Categoría editorial del comunicado (obligatoria al guardar). */
+  categoria: CategoriaComunicado | null;
+  onCambiarCategoria: (categoria: CategoriaComunicado | null) => void;
+  errorCategoria?: string | null;
 
   adjuntosExistentes: readonly Adjunto[];
   adjuntosNuevos: readonly ArchivoAdjuntoCola[];
@@ -70,6 +77,9 @@ export function PasoDetallesComunicado({
   decanatos,
   onCambiarAudiencia,
   errorAudiencia,
+  categoria,
+  onCambiarCategoria,
+  errorCategoria,
   adjuntosExistentes,
   adjuntosNuevos,
   adjuntosPorEliminar,
@@ -226,6 +236,31 @@ export function PasoDetallesComunicado({
         {rol === 'ADMIN' && seleccion === null && !errorAudiencia ? (
           <ThemedText variant="caption" tone="secondary">
             Elige una audiencia para continuar.
+          </ThemedText>
+        ) : null}
+      </Card>
+
+      <Card padding="md" style={estilos.tarjeta}>
+        <View style={estilos.cabeceraTarjeta}>
+          <ThemedText variant="subtitle" weight="semibold">
+            Categoría
+          </ThemedText>
+          <ThemedText variant="caption" tone="secondary">
+            Cómo se clasifica en el feed
+          </ThemedText>
+        </View>
+        <Select<CategoriaComunicado | null>
+          valor={categoria}
+          opciones={[...CATEGORIAS_COMUNICADO]}
+          onChange={onCambiarCategoria}
+          placeholder="Elige una categoría"
+          valorPlaceholder={null}
+          titulo="Categoría del comunicado"
+          disabled={!editable}
+        />
+        {errorCategoria ? (
+          <ThemedText variant="caption" style={estilos.error}>
+            {errorCategoria}
           </ThemedText>
         ) : null}
       </Card>

@@ -23,6 +23,10 @@ import {
   BotonCircular,
 } from '@/shared/ui';
 import { useComunicadosFeed } from '@/features/comunicaciones/hooks/useComunicadosFeed';
+import {
+  CATEGORIAS_COMUNICADO,
+  type CategoriaComunicado,
+} from '@/features/comunicaciones/categorias';
 import { NoticiaCompacta } from '@/features/comunicaciones/components/NoticiaCompacta';
 import type { Comunicado } from '@/features/comunicaciones/types';
 
@@ -33,8 +37,10 @@ import type { Comunicado } from '@/features/comunicaciones/types';
  */
 export default function ListadoNoticiasScreen() {
   const insets = useSafeAreaInsets();
-  const params = useLocalSearchParams<{ categoria?: string }>();
-  const [categoria, setCategoria] = useState<string | null>(params.categoria ?? null);
+  const params = useLocalSearchParams<{ categoria?: CategoriaComunicado }>();
+  const [categoria, setCategoria] = useState<CategoriaComunicado | null>(
+    params.categoria ?? null,
+  );
 
   const feed = useComunicadosFeed(categoria);
   const noticias = useMemo(
@@ -42,7 +48,7 @@ export default function ListadoNoticiasScreen() {
     [feed.data],
   );
 
-  function cambiarCategoria(nueva: string | null) {
+  function cambiarCategoria(nueva: CategoriaComunicado | null) {
     setCategoria(nueva);
   }
 
@@ -86,9 +92,12 @@ export default function ListadoNoticiasScreen() {
           ListHeaderComponent={
             <View style={estilos.filtros}>
               <View style={estilos.selectCategoria}>
-                <Select<string | null>
+                <Select<CategoriaComunicado | null>
                   valor={categoria}
-                  opciones={CATEGORIAS}
+                  opciones={[
+                    { valor: null, etiqueta: 'Todas' },
+                    ...CATEGORIAS_COMUNICADO,
+                  ]}
                   onChange={cambiarCategoria}
                   placeholder="Categoría"
                   valorPlaceholder={null}
@@ -126,15 +135,6 @@ export default function ListadoNoticiasScreen() {
     </ThemedView>
   );
 }
-
-/** Opciones del wire (mismas claves que el filtro de la consola). `null` =
- *  sin filtro: el trigger muestra el placeholder "Categoría". */
-const CATEGORIAS: { valor: string | null; etiqueta: string }[] = [
-  { valor: null, etiqueta: 'Todas' },
-  { valor: 'ACADEMICO', etiqueta: 'Académico' },
-  { valor: 'EVENTO', etiqueta: 'Eventos' },
-  { valor: 'INSTITUCIONAL', etiqueta: 'Institucional' },
-];
 
 const estilos = StyleSheet.create({
   pantalla: {

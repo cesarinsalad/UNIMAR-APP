@@ -1,3 +1,5 @@
+import type { CategoriaComunicado } from './categorias';
+
 /**
  * Espejo del wire real de /comunicados (camelCase, fechas ISO-string).
  * Ver migración comunicaciones_base + comunicadosRoutes: la capa HTTP del BFF
@@ -27,8 +29,8 @@ export interface Comunicado {
   imagenPath: string | null;
   /** Pie/caption de la portada (≤200 chars) — detalle. */
   imagenPie: string | null;
-  /** Categoría editorial; null = sin categoría (chips del feed). */
-  categoria: string | null;
+  /** Categoría editorial obligatoria (catálogo de 12). */
+  categoria: CategoriaComunicado;
   /** Nombre para mostrar del autor (el BFF junta con usuarios). */
   autorNombre: string;
   createdAt: string;

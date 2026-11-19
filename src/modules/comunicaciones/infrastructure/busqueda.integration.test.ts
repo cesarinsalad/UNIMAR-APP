@@ -66,9 +66,9 @@ describe.skipIf(!RUN_DB_TESTS)('Repo Comunicados: búsqueda q', () => {
       await tx.query(
         `INSERT INTO comunicados (titulo, cuerpo, autor_id, estado, publicado_at, categoria)
          VALUES
-         ('Recital de Jazz ZebraQuiz 2026', 'cuerpo', $1, 'PUBLICADO', now(), 'EVENTO'),
-         ('Liga de eSports ZebraQuiz cierra la fase', 'cuerpo', $1, 'PUBLICADO', now(), 'ACADEMICO'),
-         ('Biblioteca abre 24 horas', 'cuerpo', $1, 'PUBLICADO', now(), 'INSTITUCIONAL')`,
+         ('Recital de Jazz ZebraQuiz 2026', 'cuerpo', $1, 'PUBLICADO', now(), 'CULTURA'),
+         ('Liga de eSports ZebraQuiz cierra la fase', 'cuerpo', $1, 'PUBLICADO', now(), 'CONFERENCIAS_TALLERES'),
+         ('Biblioteca abre 24 horas', 'cuerpo', $1, 'PUBLICADO', now(), 'PRENSA')`,
         [autorId],
       );
 
@@ -80,7 +80,7 @@ describe.skipIf(!RUN_DB_TESTS)('Repo Comunicados: búsqueda q', () => {
       expect(titulos.some((t) => t.includes('biblioteca abre'))).toBe(false);
 
       // q + categoria combinados
-      const combinado = await repo.listar(tx, { q: 'ZEBRAQUIZ', categoria: 'ACADEMICO', limit: 50, offset: 0 });
+      const combinado = await repo.listar(tx, { q: 'ZEBRAQUIZ', categoria: 'CONFERENCIAS_TALLERES', limit: 50, offset: 0 });
       expect(combinado.map((c2) => c2.titulo)).toEqual(
         expect.arrayContaining([expect.stringContaining('Liga de eSports')]),
       );
@@ -102,7 +102,7 @@ describe.skipIf(!RUN_DB_TESTS)('Repo Comunicados: búsqueda q', () => {
       await tx.query(
         `INSERT INTO comunicados (titulo, cuerpo, autor_id, estado, publicado_at, categoria)
          VALUES
-         ('Anuncio académico', 'El sello variado aparece en el cuerpo ${ts}', $1, 'PUBLICADO', now(), 'ACADEMICO')`,
+         ('Anuncio académico', 'El sello variado aparece en el cuerpo ${ts}', $1, 'PUBLICADO', now(), 'CONFERENCIAS_TALLERES')`,
         [autorId],
       );
 
@@ -126,9 +126,9 @@ describe.skipIf(!RUN_DB_TESTS)('Repo Comunicados: búsqueda q', () => {
       await tx.query(
         `INSERT INTO comunicados (titulo, cuerpo, autor_id, estado, publicado_at, categoria)
          VALUES
-         ('ZebraQuiz A', 'cuerpo', $1, 'PUBLICADO', now(), 'EVENTO'),
-         ('ZebraQuiz B', 'cuerpo', $1, 'PUBLICADO', now(), 'EVENTO'),
-         ('Sin marca', 'cuerpo', $1, 'PUBLICADO', now(), 'EVENTO')`,
+         ('ZebraQuiz A', 'cuerpo', $1, 'PUBLICADO', now(), 'FERIAS_EXPOSICIONES'),
+         ('ZebraQuiz B', 'cuerpo', $1, 'PUBLICADO', now(), 'FERIAS_EXPOSICIONES'),
+         ('Sin marca', 'cuerpo', $1, 'PUBLICADO', now(), 'FERIAS_EXPOSICIONES')`,
         [autorId],
       );
 
@@ -154,10 +154,10 @@ describe.skipIf(!RUN_DB_TESTS)('Repo Comunicados: búsqueda q', () => {
       await setClaims(c, claimsFor(autorId, 'ADMIN', null));
 
       await tx.query(
-        `INSERT INTO comunicados (titulo, cuerpo, autor_id, estado, publicado_at)
+        `INSERT INTO comunicados (titulo, cuerpo, autor_id, estado, publicado_at, categoria)
          VALUES
-         ('Pendiente uno', 'cuerpo', $1, 'PENDIENTE', now()),
-         ('Pendiente dos', 'cuerpo', $1, 'PENDIENTE', now())`,
+         ('Pendiente uno', 'cuerpo', $1, 'PENDIENTE', now(), 'OTROS'),
+         ('Pendiente dos', 'cuerpo', $1, 'PENDIENTE', now(), 'OTROS')`,
         [autorId],
       );
 

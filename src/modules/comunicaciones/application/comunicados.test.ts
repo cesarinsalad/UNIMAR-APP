@@ -61,7 +61,7 @@ function makeComunicado(overrides: Partial<Comunicado> = {}): Comunicado {
     expiraAt: null,
     imagenPath: null,
     imagenPie: null,
-    categoria: null,
+    categoria: 'OTROS',
     autorNombre: 'Autor',
     createdAt: new Date(),
     updatedAt: new Date(),
@@ -163,6 +163,7 @@ describe('CrearComunicado', () => {
       titulo: 't',
       cuerpo: 'c',
       decanatoIds: [5],
+      categoria: 'OTROS',
     });
     expect(result.id).toBe('com-new');
     expect(calls.some((c) => c.method === 'crear')).toBe(true);
@@ -177,6 +178,7 @@ describe('CrearComunicado', () => {
         titulo: 't',
         cuerpo: 'c',
         decanatoIds: [3],
+        categoria: 'OTROS',
       }),
     ).rejects.toThrow(BadRequestError);
   });
@@ -189,6 +191,7 @@ describe('CrearComunicado', () => {
         titulo: 't',
         cuerpo: 'c',
         decanatoIds: [],
+        categoria: 'OTROS',
       }),
     ).rejects.toThrow(BadRequestError);
   });
@@ -201,6 +204,7 @@ describe('CrearComunicado', () => {
         titulo: 't',
         cuerpo: 'c',
         decanatoIds: [5, 3],
+        categoria: 'OTROS',
       }),
     ).rejects.toThrow(BadRequestError);
   });
@@ -212,6 +216,7 @@ describe('CrearComunicado', () => {
       titulo: 'global',
       cuerpo: 'c',
       decanatoIds: [],
+      categoria: 'OTROS',
     });
     expect(calls.some((c) => c.method === 'crear')).toBe(true);
   });
@@ -224,6 +229,7 @@ describe('CrearComunicado', () => {
         titulo: 't',
         cuerpo: 'c',
         decanatoIds: [3],
+        categoria: 'OTROS',
       }),
     ).resolves.toBeDefined();
   });
@@ -236,6 +242,7 @@ describe('CrearComunicado', () => {
         titulo: 't',
         cuerpo: 'c',
         decanatoIds: [5],
+        categoria: 'OTROS',
       }),
     ).rejects.toThrow(ForbiddenError);
   });

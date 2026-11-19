@@ -63,7 +63,7 @@ describe.skipIf(!RUN_DB_TESTS)('Repo Comunicados: alcance de gestión', () => {
 
   async function crearPublicado(c: PoolClient, titulo: string, autorId: string): Promise<void> {
     await c.query(
-      "INSERT INTO comunicados (titulo, cuerpo, autor_id, estado, publicado_at) VALUES ($1, 'cuerpo', $2, 'PUBLICADO', now())",
+      "INSERT INTO comunicados (titulo, cuerpo, autor_id, estado, publicado_at, categoria) VALUES ($1, 'cuerpo', $2, 'PUBLICADO', now(), 'OTROS')",
       [titulo, autorId],
     );
   }
@@ -119,18 +119,18 @@ describe.skipIf(!RUN_DB_TESTS)('Repo Comunicados: alcance de gestión', () => {
 
       await setClaims(c, com5, 'COMUNICADOR', 5);
       await c.query(
-        "INSERT INTO comunicados (titulo, cuerpo, autor_id, estado) VALUES ($1, 'cuerpo', $2, 'BORRADOR')",
+        "INSERT INTO comunicados (titulo, cuerpo, autor_id, estado, categoria) VALUES ($1, 'cuerpo', $2, 'BORRADOR', 'OTROS')",
         [`${marker} borrador ajeno`, com5],
       );
       await c.query(
-        "INSERT INTO comunicados (titulo, cuerpo, autor_id, estado) VALUES ($1, 'cuerpo', $2, 'PENDIENTE')",
+        "INSERT INTO comunicados (titulo, cuerpo, autor_id, estado, categoria) VALUES ($1, 'cuerpo', $2, 'PENDIENTE', 'OTROS')",
         [`${marker} pendiente ajeno`, com5],
       );
       await crearPublicado(c, `${marker} publicado ajeno`, com5);
 
       await setClaims(c, admin, 'ADMIN', null);
       await c.query(
-        "INSERT INTO comunicados (titulo, cuerpo, autor_id, estado) VALUES ($1, 'cuerpo', $2, 'BORRADOR')",
+        "INSERT INTO comunicados (titulo, cuerpo, autor_id, estado, categoria) VALUES ($1, 'cuerpo', $2, 'BORRADOR', 'OTROS')",
         [`${marker} borrador propio`, admin],
       );
 

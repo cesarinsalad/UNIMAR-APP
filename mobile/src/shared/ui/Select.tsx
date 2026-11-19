@@ -32,6 +32,8 @@ export interface SelectProps<T extends string | number | null> {
   /** Fuerza el buscador; por defecto aparece con más de 7 opciones. */
   buscable?: boolean;
   placeholderBusqueda?: string;
+  /** Bloquea el trigger (formularios en guardado). */
+  disabled?: boolean;
 }
 
 function normalizar(texto: string): string {
@@ -103,6 +105,7 @@ export function Select<T extends string | number | null>({
   titulo,
   buscable,
   placeholderBusqueda = 'Buscar…',
+  disabled = false,
 }: SelectProps<T>) {
   const [abierto, setAbierto] = useState(false);
   const [busqueda, setBusqueda] = useState('');
@@ -117,6 +120,7 @@ export function Select<T extends string | number | null>({
   }, [busqueda, mostrarBuscador, opciones]);
 
   function abrir() {
+    if (disabled) return;
     setBusqueda('');
     setAbierto(true);
   }
@@ -126,6 +130,7 @@ export function Select<T extends string | number | null>({
       <SelectTrigger
         etiqueta={mostrarPlaceholder ? placeholder : actual?.etiqueta ?? placeholder}
         placeholder={mostrarPlaceholder}
+        disabled={disabled}
         onPress={abrir}
       />
 

@@ -2,6 +2,7 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 
 import { siguienteOffsetConTotal } from '@/shared/lib/paginar';
 import { listarComunicados } from '../api/comunicados.api';
+import type { CategoriaComunicado } from '../categorias';
 
 /** Tamaño de página del feed (default del contrato: 20). */
 export const PAGE_SIZE_COMUNICADOS = 20;
@@ -14,7 +15,7 @@ export const PAGE_SIZE_COMUNICADOS = 20;
  * El wire trae {items,total}: paginación con fin exacto.
  */
 export function useComunicadosFeed(
-  categoria: string | null = null,
+  categoria: CategoriaComunicado | null = null,
   q: string | null = null,
 ) {
   return useInfiniteQuery({

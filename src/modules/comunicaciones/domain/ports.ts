@@ -1,6 +1,6 @@
 import type { DbTx } from '../../../shared/kernel/db';
 import type { Adjunto, CrearAdjuntoInput } from './adjunto';
-import type { AlcanceComunicado, Comunicado, Estado } from './comunicado';
+import type { AlcanceComunicado, Categoria, Comunicado, Estado } from './comunicado';
 
 /**
  * Filtros compartidos por `listar` y `contar` (el total y los items nunca
@@ -41,7 +41,7 @@ export interface IComunicadoRepository {
       autorId: string;
       programadoPara: string | null;
       expiraAt: string | null;
-      categoria: string | null;
+      categoria: Categoria;
     },
   ): Promise<Comunicado>;
 
@@ -80,7 +80,7 @@ export interface IComunicadoRepository {
       cuerpo?: string;
       programadoPara?: string | null;
       expiraAt?: string | null;
-      categoria?: string | null;
+      categoria?: Categoria;
       decanatoIds?: number[];
       motivoRechazo?: string | null;
     },

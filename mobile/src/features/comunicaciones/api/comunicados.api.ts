@@ -1,10 +1,11 @@
 import { api } from '@/shared/api/axios';
 import type { PaginaRemota } from '@/shared/lib/paginar';
+import type { CategoriaComunicado } from '../categorias';
 import type { Comunicado, EstadoComunicado } from '../types';
 
 export interface FiltroComunicados {
   estado?: EstadoComunicado;
-  categoria?: string;
+  categoria?: CategoriaComunicado;
   /** Búsqueda textual: título O cuerpo (el BFF aplica ILIKE). */
   q?: string;
   /** Alcance de un decanato (selector del ADMIN en gestión). */
@@ -74,6 +75,8 @@ export interface InputComunicado {
   cuerpo: string;
   /** [] = GLOBAL (toda la universidad), solo válido para ADMIN. */
   decanatoIds: number[];
+  /** Categoría editorial obligatoria. */
+  categoria: CategoriaComunicado;
 }
 
 /** POST /comunicados (201). Zod cámara: decanato_ids en snake_case. */
@@ -82,6 +85,7 @@ export async function crearComunicado(input: InputComunicado): Promise<Comunicad
     titulo: input.titulo,
     cuerpo: input.cuerpo,
     decanato_ids: input.decanatoIds,
+    categoria: input.categoria,
   });
   return data;
 }
@@ -95,6 +99,7 @@ export async function editarComunicado(
     titulo: patch.titulo,
     cuerpo: patch.cuerpo,
     decanato_ids: patch.decanatoIds,
+    categoria: patch.categoria,
   });
   return data;
 }

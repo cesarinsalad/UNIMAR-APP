@@ -53,6 +53,8 @@ function montar(
     decanatoUsuario: null,
     decanatos: DECANATOS,
     onCambiarAudiencia: jest.fn(),
+    categoria: null,
+    onCambiarCategoria: jest.fn(),
     adjuntosExistentes: [],
     adjuntosNuevos: [],
     adjuntosPorEliminar: [],
@@ -162,6 +164,16 @@ describe('PasoDetallesComunicado', () => {
       contieneTexto(arbol, 'Elige toda la universidad o al menos un decanato.'),
     ).toBe(true);
     expect(contieneTexto(arbol, 'Permite el acceso a las fotos.')).toBe(true);
+    act(() => arbol.unmount());
+  });
+
+  it('muestra el selector de categoría y aplica la elegida', () => {
+    const { arbol, props } = montar();
+
+    // La hoja inferior está mockeada y expone sus opciones directamente.
+    act(() => boton(arbol, 'Cultura').props.onPress());
+
+    expect(props.onCambiarCategoria).toHaveBeenCalledWith('CULTURA');
     act(() => arbol.unmount());
   });
 

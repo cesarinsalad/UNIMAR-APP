@@ -56,7 +56,7 @@ describe.skipIf(!RUN_DB_TESTS)('Repo Comunicados: alcance agregado', () => {
     programadoPara: string | null = null,
   ): Promise<string> {
     const result = await c.query<{ id: string }>(
-      "INSERT INTO comunicados (titulo, cuerpo, autor_id, estado, publicado_at, programado_para) VALUES ($1, 'cuerpo', $2, 'PUBLICADO', now(), $3) RETURNING id",
+      "INSERT INTO comunicados (titulo, cuerpo, autor_id, estado, publicado_at, programado_para, categoria) VALUES ($1, 'cuerpo', $2, 'PUBLICADO', now(), $3, 'OTROS') RETURNING id",
       [titulo, autorId, programadoPara],
     );
     const id = result.rows[0]!.id;

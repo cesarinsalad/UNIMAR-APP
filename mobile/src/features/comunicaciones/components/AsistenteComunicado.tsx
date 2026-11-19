@@ -33,6 +33,7 @@ import { useSesionStore } from '@/features/identidad/store/sesion.store';
 import { ApiError } from '@/shared/api/axios';
 import { ModalConfirmacion } from '@/shared/ui/ModalConfirmacion';
 import { colors, spacing } from '@/shared/ui/theme';
+import { etiquetaCategoriaComunicado, type CategoriaComunicado } from '../categorias';
 import type { Adjunto, Comunicado } from '../types';
 import { CLAVES_COMUNICADOS } from '../hooks/queryKeys';
 
@@ -69,6 +70,9 @@ export function AsistenteComunicado({ id, datosIniciales }: Props) {
   const sesion = useHistorialEditor(datosIniciales?.cuerpo ?? '');
   const [seleccion, setSeleccion] = useState<number[] | null>(
     datosIniciales?.decanatoIds ?? null,
+  );
+  const [categoria, setCategoria] = useState<CategoriaComunicado | null>(
+    datosIniciales?.categoria ?? null,
   );
   const [errorServidor, setErrorServidor] = useState<string | null>(null);
   const [errorPortada, setErrorPortada] = useState<string | null>(null);
@@ -119,6 +123,7 @@ export function AsistenteComunicado({ id, datosIniciales }: Props) {
   }, [seleccion, usuario]);
 
   const errores = validarFormularioComunicado({ titulo, cuerpo: sesion.valor });
+  const faltaCategoria = categoria === null;
   const adminSinElegir =
     usuario?.rol === 'ADMIN' && seleccionEfectiva === null && !esEdicion;
   const comunicadorSinDecanato =
@@ -128,11 +133,13 @@ export function AsistenteComunicado({ id, datosIniciales }: Props) {
     titulo: datosIniciales?.titulo ?? '',
     cuerpo: datosIniciales?.cuerpo ?? '',
     seleccion: serializarSeleccion(datosIniciales?.decanatoIds ?? null),
+    categoria: datosIniciales?.categoria ?? null,
   });
   const dirty =
     titulo !== inicialRef.current.titulo ||
     sesion.valor !== inicialRef.current.cuerpo ||
     serializarSeleccion(seleccion) !== inicialRef.current.seleccion ||
+    categoria !== inicialRef.current.categoria ||
     portadaLocal !== null ||
     quitarPortadaActual ||
     adjuntosNuevos.length > 0 ||
@@ -265,7 +272,7 @@ export function AsistenteComunicado({ id, datosIniciales }: Props) {
         setPaso(1);
         return;
       }
-      if (adminSinElegir || comunicadorSinDecanato) return;
+      if (adminSinElegir || comunicadorSinDecanato || faltaCategoria) return;
       setPaso(3);
     }
   }
@@ -295,7 +302,7 @@ export function AsistenteComunicado({ id, datosIniciales }: Props) {
       setPaso(errores.titulo || errores.cuerpo ? 1 : 2);
       return;
     }
-    if (adminSinElegir || comunicadorSinDecanato) {
+    if (adminSinElegir || comunicadorSinDecanato || faltaCategoria) {
       setGuardandoTodo(false);
       setPaso(2);
       return;
@@ -320,12 +327,14 @@ export function AsistenteComunicado({ id, datosIniciales }: Props) {
               titulo: titulo.trim(),
               cuerpo: sesion.valor,
               decanatoIds: audiencia,
+              categoria,
             },
           })
         : await crear.mutateAsync({
             titulo: titulo.trim(),
             cuerpo: sesion.valor,
             decanatoIds: audiencia,
+            categoria,
           });
 
       entidadGuardada = true;
@@ -462,6 +471,8 @@ export function AsistenteComunicado({ id, datosIniciales }: Props) {
             )
             .join(', ');
 
+  const categoriaEtiqueta = etiquetaCategoriaComunicado(categoria);
+
   const adjuntosExistentes = adjuntosGuardados.data ?? [];
   const adjuntosVisibles = adjuntosExistentes.filter(
     (adjunto) =>
@@ -507,6 +518,11 @@ export function AsistenteComunicado({ id, datosIniciales }: Props) {
           ? 'Elige toda la universidad o al menos un decanato.'
           : null
       }
+      categoria={categoria}
+      onCambiarCategoria={setCategoria}
+      errorCategoria={
+        tocadoDetalles && faltaCategoria ? 'Elige una categoría para continuar.' : null
+      }
       adjuntosExistentes={adjuntosExistentes}
       adjuntosNuevos={adjuntosNuevos}
       adjuntosPorEliminar={adjuntosPorEliminar}
@@ -527,17 +543,20 @@ export function AsistenteComunicado({ id, datosIniciales }: Props) {
       cuerpo={sesion.valor}
       portadaUri={portadaUri}
       audiencia={audiencia}
+      categoria={categoriaEtiqueta}
       adjuntos={nombresAdjuntos}
       autorNombre={usuario.nombre}
       esEdicion={esEdicion}
       guardando={ocupado}
-      guardarDeshabilitado={adminSinElegir || comunicadorSinDecanato}
+      guardarDeshabilitado={adminSinElegir || comunicadorSinDecanato || faltaCategoria}
       motivoDeshabilitado={
         comunicadorSinDecanato
           ? 'Tu cuenta no tiene decanato asignado.'
           : adminSinElegir
             ? 'Elige una audiencia en Detalles.'
-            : null
+            : faltaCategoria
+              ? 'Elige una categoría en Detalles.'
+              : null
       }
       errorServidor={errorServidor}
       onGuardar={() => void guardar()}

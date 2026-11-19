@@ -54,7 +54,7 @@ const COMUNICADO: Comunicado = {
   expiraAt: null,
   imagenPath: 'com-1/portada.jpg',
   imagenPie: null,
-  categoria: 'INSTITUCIONAL',
+  categoria: 'CULTURA',
   autorNombre: 'Ana Administradora',
   createdAt: '2026-11-16T10:00:00.000Z',
   updatedAt: '2026-11-16T10:00:00.000Z',

@@ -22,7 +22,7 @@ export const crearComunicadoSchema = z.object({
   decanato_ids: z.array(z.number().int().positive()).default([]),
   programado_para: isoDateTime.optional(),
   expira_at: isoDateTime.optional(),
-  categoria: z.enum(CATEGORIAS).optional(),
+  categoria: z.enum(CATEGORIAS),
 });
 
 export const editarComunicadoSchema = z
@@ -32,7 +32,7 @@ export const editarComunicadoSchema = z
     decanato_ids: z.array(z.number().int().positive()).optional(),
     programado_para: isoDateTime.optional(),
     expira_at: isoDateTime.optional(),
-    categoria: z.enum(CATEGORIAS).nullable().optional(),
+    categoria: z.enum(CATEGORIAS).optional(),
   })
   .refine((data) => Object.keys(data).length > 0, {
     message: 'Se requiere al menos un campo para editar',

@@ -148,7 +148,7 @@ enviarlo en el header `Authorization` de los demás requests.
 #### Comunicados — CRUD y ciclo de vida
 | Método | Ruta | Rol | Descripción |
 |--------|------|-----|-------------|
-| POST | `/comunicados` | COMUNICADOR | Crear (body: `titulo`, `cuerpo` [Markdown], `decanato_ids`[], `programado_para`?, `expira_at`?) |
+| POST | `/comunicados` | COMUNICADOR | Crear (body: `titulo`, `cuerpo` [Markdown], `decanato_ids`[], **`categoria`** [obligatoria], `programado_para`?, `expira_at`?) |
 | GET | `/comunicados?estado=&categoria=&q=&decanato_id=&gestion=&limit=&offset=` | todos | Listar visibles. **Wire: `{ items, total }`** — el total viene del count bajo las mismas claims (RLS), paginación con fin exacto. `q` busca por título **o cuerpo** (ILIKE, máx 100 chars). `gestion=true` acota al COMUNICADOR a autores de su decanato; el ADMIN conserva la cola global. `limit` 1-100 (default 20). |
 | GET | `/comunicados/conteos` | COMUNICADOR | Resumen del Panel bajo RLS — `{ BORRADOR, PENDIENTE, PUBLICADO, ARCHIVADO, tasaLecturaPromedio30d, publicacionesAnalizadas, recientes[] }`. La tasa y los `recientes` agregan publicados de los últimos 30 días; la función SQL aplica el alcance del rol sin exponer lectores individuales. |
 | GET | `/comunicados/:id` | todos | Detalle (registra lectura si no eres autor) |
@@ -161,6 +161,24 @@ enviarlo en el header `Authorization` de los demás requests.
 | POST | `/comunicados/:id/desarchivar` | autor/ADMIN | ARCHIVADO → BORRADOR (limpia `aprobadoPor`/`publicadoAt`) |
 | DELETE | `/comunicados/:id` | autor/ADMIN | Borrado **lógico** desde cualquier estado (`deleted_at`) → `204`. Deja de aparecer en listados, feed, conteos y dashboard; adjuntos/portada se conservan. |
 | GET | `/comunicados/:id/estadisticas` | autor/ADMIN | `{ lecturas: number }` |
+
+**Categorías editoriales** (`categoria`, **obligatoria** — el wire usa
+estas 12 claves ASCII; la UI muestra la etiqueta):
+
+| Clave | Etiqueta |
+|-------|----------|
+| `DECANATOS` | Decanatos |
+| `EXTENSION` | Extensión |
+| `CULTURA` | Cultura |
+| `POSTGRADO` | Postgrado |
+| `DEPORTE` | Deporte |
+| `RELIGION` | Religión |
+| `PRENSA` | Prensa |
+| `FERIAS_EXPOSICIONES` | Ferias y Exposiciones |
+| `CONFERENCIAS_TALLERES` | Conferencias y Talleres |
+| `PROMOCIONES_GRADO` | Promociones de Grado |
+| `INSCRIPCIONES` | Inscripciones |
+| `OTROS` | Otros |
 
 #### Portada (imagen de la tarjeta)
 | Método | Ruta | Rol | Descripción |

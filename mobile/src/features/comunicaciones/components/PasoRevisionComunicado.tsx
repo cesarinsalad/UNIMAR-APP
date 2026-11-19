@@ -13,6 +13,8 @@ interface Props {
   cuerpo: string;
   portadaUri: string | null;
   audiencia: string;
+  /** Etiqueta de la categoría editorial (null = sin categoría). */
+  categoria?: string | null;
   /** Nombres de los adjuntos que quedarán tras guardar. */
   adjuntos?: readonly string[];
   autorNombre: string;
@@ -30,6 +32,7 @@ export function PasoRevisionComunicado({
   cuerpo,
   portadaUri,
   audiencia,
+  categoria = null,
   adjuntos = [],
   autorNombre,
   esEdicion,
@@ -57,7 +60,7 @@ export function PasoRevisionComunicado({
           {tituloVisible}
         </ThemedText>
         <ThemedText variant="caption" tone="secondary">
-          {autorNombre.length > 0 ? `${autorNombre} · ${audiencia}` : audiencia}
+          {[autorNombre, audiencia, categoria].filter(Boolean).join(' · ')}
         </ThemedText>
         {cuerpo.trim().length > 0 ? (
           <CuerpoMarkdown cuerpo={cuerpo} />

@@ -29,7 +29,7 @@ export function EtiquetaCategoria({
   peso = 'light',
   color = 'primario',
 }: {
-  comunicado: Pick<Comunicado, 'categoria' | 'decanatoIds'>;
+  comunicado: Pick<Comunicado, 'categoria'>;
   mayusculas?: boolean;
   sobreImagen?: boolean;
   peso?: Peso;

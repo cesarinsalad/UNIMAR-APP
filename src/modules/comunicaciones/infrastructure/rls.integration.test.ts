@@ -119,7 +119,7 @@ describe.skipIf(!RUN_DB_TESTS)('RLS Comunicaciones (ABAC)', () => {
 
     // BORRADOR del comunicador de decanato 5
     const borrador5 = await client.query<{ id: string }>(
-      'INSERT INTO comunicados (titulo, cuerpo, autor_id, estado) VALUES ($1, $2, $3, $4) RETURNING id',
+      'INSERT INTO comunicados (titulo, cuerpo, autor_id, estado, categoria) VALUES ($1, $2, $3, $4, \'OTROS\') RETURNING id',
       ['Borrador 5', 'c', u.com5, 'BORRADOR'],
     );
     await client.query(
@@ -129,7 +129,7 @@ describe.skipIf(!RUN_DB_TESTS)('RLS Comunicaciones (ABAC)', () => {
 
     // PUBLICADO del comunicador de decanato 5 con audiencia [5]
     const publicado5 = await client.query<{ id: string }>(
-      'INSERT INTO comunicados (titulo, cuerpo, autor_id, estado) VALUES ($1, $2, $3, $4) RETURNING id',
+      'INSERT INTO comunicados (titulo, cuerpo, autor_id, estado, categoria) VALUES ($1, $2, $3, $4, \'OTROS\') RETURNING id',
       ['Publicado 5', 'c', u.com5, 'PUBLICADO'],
     );
     await client.query(
@@ -140,7 +140,7 @@ describe.skipIf(!RUN_DB_TESTS)('RLS Comunicaciones (ABAC)', () => {
     // PUBLICADO del comunicador de decanato 3 con audiencia [3]
     await setClaims(client, claimsFor(u.com3, 'COMUNICADOR', 3, 'COM3'));
     const publicado3 = await client.query<{ id: string }>(
-      'INSERT INTO comunicados (titulo, cuerpo, autor_id, estado) VALUES ($1, $2, $3, $4) RETURNING id',
+      'INSERT INTO comunicados (titulo, cuerpo, autor_id, estado, categoria) VALUES ($1, $2, $3, $4, \'OTROS\') RETURNING id',
       ['Publicado 3', 'c', u.com3, 'PUBLICADO'],
     );
     await client.query(
@@ -151,7 +151,7 @@ describe.skipIf(!RUN_DB_TESTS)('RLS Comunicaciones (ABAC)', () => {
     // PUBLICADO GLOBAL (sin audiencias) - como ADMIN porque comunicador no puede crear GLOBAL
     await setClaims(client, claimsFor(u.adminId, 'ADMIN', null, 'Admin'));
     const publicadoGlobal = await client.query<{ id: string }>(
-      'INSERT INTO comunicados (titulo, cuerpo, autor_id, estado) VALUES ($1, $2, $3, $4) RETURNING id',
+      'INSERT INTO comunicados (titulo, cuerpo, autor_id, estado, categoria) VALUES ($1, $2, $3, $4, \'OTROS\') RETURNING id',
       ['Global', 'c', u.adminId, 'PUBLICADO'],
     );
 
@@ -238,7 +238,7 @@ describe.skipIf(!RUN_DB_TESTS)('RLS Comunicaciones (ABAC)', () => {
         await setClaims(c, claimsFor(u.com5, 'COMUNICADOR', 5, 'COM5'));
 
         const result = await c.query<{ id: string }>(
-          "INSERT INTO comunicados (titulo, cuerpo, autor_id, estado) VALUES ('t', 'c', $1, 'BORRADOR') RETURNING id",
+          "INSERT INTO comunicados (titulo, cuerpo, autor_id, estado, categoria) VALUES ('t', 'c', $1, 'BORRADOR', 'OTROS') RETURNING id",
           [u.com5],
         );
         expect(result.rows[0]!.id).toBeDefined();
@@ -252,7 +252,7 @@ describe.skipIf(!RUN_DB_TESTS)('RLS Comunicaciones (ABAC)', () => {
 
         await expect(
           c.query(
-            "INSERT INTO comunicados (titulo, cuerpo, autor_id, estado) VALUES ('t', 'c', $1, 'BORRADOR')",
+            "INSERT INTO comunicados (titulo, cuerpo, autor_id, estado, categoria) VALUES ('t', 'c', $1, 'BORRADOR', 'OTROS')",
             [u.adminId],
           ),
         ).rejects.toMatchObject({ code: '42501' });
@@ -266,7 +266,7 @@ describe.skipIf(!RUN_DB_TESTS)('RLS Comunicaciones (ABAC)', () => {
 
         await expect(
           c.query(
-            "INSERT INTO comunicados (titulo, cuerpo, autor_id, estado) VALUES ('t', 'c', $1, 'BORRADOR')",
+            "INSERT INTO comunicados (titulo, cuerpo, autor_id, estado, categoria) VALUES ('t', 'c', $1, 'BORRADOR', 'OTROS')",
             [u.est5],
           ),
         ).rejects.toMatchObject({ code: '42501' });

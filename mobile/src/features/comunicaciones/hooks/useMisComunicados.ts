@@ -4,6 +4,7 @@ import { siguienteOffsetConTotal, totalDePaginas } from '@/shared/lib/paginar';
 import { listarComunicados } from '../api/comunicados.api';
 import { CLAVES_COMUNICADOS } from './queryKeys';
 import { PAGE_SIZE_COMUNICADOS } from './useComunicadosFeed';
+import type { CategoriaComunicado } from '../categorias';
 import type { EstadoComunicado } from '../types';
 
 /**
@@ -18,7 +19,7 @@ import type { EstadoComunicado } from '../types';
  */
 export function useMisComunicados(
   estado: EstadoComunicado | null,
-  filtro: { q?: string; categoria?: string; decanatoId?: number } = {},
+  filtro: { q?: string; categoria?: CategoriaComunicado; decanatoId?: number } = {},
 ) {
   const query = useInfiniteQuery({
     queryKey: [
