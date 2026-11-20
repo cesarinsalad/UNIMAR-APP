@@ -1,6 +1,13 @@
 import type { DbTx } from '../../../shared/kernel/db';
+import type { ISuscriptoresRecordatorioCuotas } from '../../../shared/kernel/recordatorioCuotas';
 import { NotFoundError, UnauthorizedError } from '../../../shared/errors';
-import type { IUsuarioRepository, PerfilUniversitario, Usuario } from '../domain/ports';
+import type {
+  IPreferenciasRepository,
+  IUsuarioRepository,
+  PerfilUniversitario,
+  PreferenciasUsuario,
+  Usuario,
+} from '../domain/ports';
 
 interface UsuarioRow {
   id: string;
@@ -20,7 +27,9 @@ interface UsuarioRow {
  * no tiene por qué conocer los roles internos de la app, así que un login no
  * puede "bajar" ni "subir" de rol a nadie.
  */
-export class PostgresUsuarioRepository implements IUsuarioRepository {
+export class PostgresUsuarioRepository
+  implements IUsuarioRepository, IPreferenciasRepository, ISuscriptoresRecordatorioCuotas
+{
   async upsertDesdePerfil(tx: DbTx, perfil: PerfilUniversitario): Promise<Usuario> {
     const result = await tx.query<UsuarioRow>(
       `
@@ -91,5 +100,54 @@ export class PostgresUsuarioRepository implements IUsuarioRepository {
       throw new NotFoundError(`No existe un usuario local con cédula ${cedula}`);
     }
     return row.id;
+  }
+
+  async obtenerPreferencias(tx: DbTx, usuarioId: string): Promise<PreferenciasUsuario> {
+    const result = await tx.query<{ recordatorio_cuotas: boolean }>(
+      `SELECT COALESCE((preferencias -> 'recordatorio_cuotas') = 'true'::jsonb, false) AS recordatorio_cuotas
+         FROM usuarios
+        WHERE id = $1`,
+      [usuarioId],
+    );
+    const row = result.rows[0];
+    if (!row) {
+      throw new UnauthorizedError('Sesión inválida: el usuario del token ya no existe');
+    }
+    return { recordatorioCuotas: row.recordatorio_cuotas };
+  }
+
+  async actualizarRecordatorioCuotas(
+    tx: DbTx,
+    usuarioId: string,
+    activo: boolean,
+  ): Promise<PreferenciasUsuario> {
+    const result = await tx.query<{ recordatorio_cuotas: boolean }>(
+      `UPDATE usuarios
+          SET preferencias = jsonb_set(
+                COALESCE(preferencias, '{}'::jsonb),
+                '{recordatorio_cuotas}',
+                to_jsonb($2::boolean),
+                true
+              )
+        WHERE id = $1
+       RETURNING COALESCE((preferencias -> 'recordatorio_cuotas') = 'true'::jsonb, false) AS recordatorio_cuotas`,
+      [usuarioId, activo],
+    );
+    const row = result.rows[0];
+    if (!row) {
+      throw new UnauthorizedError('Sesión inválida: el usuario del token ya no existe');
+    }
+    return { recordatorioCuotas: row.recordatorio_cuotas };
+  }
+
+  async listarEstudiantesConRecordatorioCuotas(tx: DbTx): Promise<string[]> {
+    const result = await tx.query<{ id: string }>(
+      `SELECT u.id
+         FROM usuarios u
+         JOIN roles r ON r.id = u.rol_id
+        WHERE r.nombre = 'ESTUDIANTE'
+          AND (u.preferencias -> 'recordatorio_cuotas') = 'true'::jsonb`,
+    );
+    return result.rows.map((row) => row.id);
   }
 }

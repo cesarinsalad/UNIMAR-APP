@@ -100,4 +100,78 @@ describe.skipIf(!RUN_DB_TESTS)('PostgresUsuarioRepository (ABAC)', () => {
       expect(cedulaDeVuelta).toBe(cedulaOriginal);
     });
   });
+
+  it('obtenerPreferencias: devuelve false por defecto y UnauthorizedError si sub no existe', async () => {
+    const repo = new PostgresUsuarioRepository();
+    await withTx(async (c) => {
+      const id = await seedUsuario(c, 'V-2222222');
+      await expect(repo.obtenerPreferencias(c, id)).resolves.toEqual({
+        recordatorioCuotas: false,
+      });
+      await expect(
+        repo.obtenerPreferencias(c, '00000000-0000-0000-0000-000000000000'),
+      ).rejects.toThrow(UnauthorizedError);
+    });
+  });
+
+  it('actualizarRecordatorioCuotas: alterna el flag preservando otras claves en preferencias', async () => {
+    const repo = new PostgresUsuarioRepository();
+    await withTx(async (c) => {
+      const id = await seedUsuario(c, 'V-3333333');
+      await c.query(
+        `UPDATE usuarios SET preferencias = '{"tema":"claro"}'::jsonb WHERE id = $1`,
+        [id],
+      );
+
+      await expect(repo.actualizarRecordatorioCuotas(c, id, true)).resolves.toEqual({
+        recordatorioCuotas: true,
+      });
+      await expect(repo.obtenerPreferencias(c, id)).resolves.toEqual({
+        recordatorioCuotas: true,
+      });
+
+      const prefs = await c.query<{ preferencias: Record<string, unknown> }>(
+        'SELECT preferencias FROM usuarios WHERE id = $1',
+        [id],
+      );
+      expect(prefs.rows[0]!.preferencias).toEqual({
+        tema: 'claro',
+        recordatorio_cuotas: true,
+      });
+
+      await expect(repo.actualizarRecordatorioCuotas(c, id, false)).resolves.toEqual({
+        recordatorioCuotas: false,
+      });
+    });
+  });
+
+  it('listarEstudiantesConRecordatorioCuotas: solo incluye ESTUDIANTE con flag true', async () => {
+    const repo = new PostgresUsuarioRepository();
+    await withTx(async (c) => {
+      const ts = Date.now();
+      const estOn = await seedUsuario(c, `V-${ts}-1`);
+      const estOff = await seedUsuario(c, `V-${ts}-2`);
+      const admin = await c.query<{ id: string }>(
+        `INSERT INTO usuarios (cedula, nombre, email, rol_id, preferencias)
+         VALUES ($1, 'Admin', $2, (SELECT id FROM roles WHERE nombre='ADMIN'), '{"recordatorio_cuotas":true}'::jsonb)
+         RETURNING id`,
+        [`V-${ts}-A`, `admin-pref-${ts}@test.ve`],
+      );
+      const com = await c.query<{ id: string }>(
+        `INSERT INTO usuarios (cedula, nombre, email, rol_id, decanato_id, preferencias)
+         VALUES ($1, 'Com', $2, (SELECT id FROM roles WHERE nombre='COMUNICADOR'), 5, '{"recordatorio_cuotas":true}'::jsonb)
+         RETURNING id`,
+        [`V-${ts}-C`, `com-pref-${ts}@test.ve`],
+      );
+
+      await repo.actualizarRecordatorioCuotas(c, estOn, true);
+      await repo.actualizarRecordatorioCuotas(c, estOff, false);
+
+      const suscritos = await repo.listarEstudiantesConRecordatorioCuotas(c);
+      expect(suscritos).toContain(estOn);
+      expect(suscritos).not.toContain(estOff);
+      expect(suscritos).not.toContain(admin.rows[0]!.id);
+      expect(suscritos).not.toContain(com.rows[0]!.id);
+    });
+  });
 });

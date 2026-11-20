@@ -104,6 +104,8 @@ evento_recordatorios_enviados(evento_id, hito, usuario_id, enviado_at)
 
 notificaciones(id, usuario_id → usuarios, tipo, titulo, cuerpo,
                referencia_id, leida bool, created_at)
+cuota_recordatorios_enviados(usuario_id → usuarios, periodo, enviado_at)
+                                                          -- idempotencia mensual del recordatorio de cuotas (solo sistema)
 ```
 
 Notas de modelado:
@@ -138,6 +140,7 @@ Notas de modelado:
   COMUNICADOR que lo creó.
 - `evento_audiencias INSERT`: ADMIN sin límite; COMUNICADOR solo su decanato.
 - `evento_recordatorios_enviados`: solo en modo sistema (sin claims).
+- `cuota_recordatorios_enviados`: solo en modo sistema (sin claims).
 - `notificaciones`, `comunicado_lecturas`, `dispositivos`: solo filas propias.
 - **`dispositivos` — excepción controlada de elevación:** la reasignación de un
   `push_token` al usuario activo (caso "mismo dispositivo físico, nuevo login")

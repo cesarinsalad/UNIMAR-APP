@@ -10,7 +10,10 @@ import {
   PostgresUsuarioRepository,
   PostgresDecanatoRepository,
   ListarDecanatos,
+  ObtenerPreferencias,
+  ActualizarPreferencias,
   decanatosRouter,
+  preferenciasRouter,
 } from './modules/identidad';
 import {
   BUCKET_ADJUNTOS,
@@ -35,9 +38,10 @@ import {
 const pool = new Pool({ connectionString: env.DATABASE_URL });
 const uow = new UnitOfWork(pool);
 const jwtService = new JwtService(env.JWT_SECRET, env.JWT_EXPIRES_IN);
+const usuarioRepo = new PostgresUsuarioRepository();
 const authService = new AuthService(
   new MockUniversityAuthService(),
-  new PostgresUsuarioRepository(),
+  usuarioRepo,
   jwtService,
   uow,
 );
@@ -66,6 +70,7 @@ const notificacionesModule = createNotificacionesModule({
   pushService,
   notificacionRepo,
   dispositivoRepo,
+  suscriptoresCuotas: usuarioRepo,
 });
 // Las suscripciones se hacen aquí, en el composition root, para evitar
 // acoplar el módulo de Notificaciones a una instancia concreta de bus.
@@ -108,7 +113,6 @@ const calendarioModule = createCalendarioModule({
 // según `UNIMAR_API_URL`. El wrapper de caché se aplica al servicio
 // elegido. El `usuarioRepo` de Identidad satisface los dos puertos del
 // shared kernel (`ICedulaResolver` + `IUsuarioIdResolver`).
-const usuarioRepo = new PostgresUsuarioRepository();
 const academicBase = env.UNIMAR_API_URL
   ? new ApiUniversityAcademicService({
       baseUrl: env.UNIMAR_API_URL,
@@ -132,12 +136,19 @@ const listarDecanatos = new ListarDecanatos(
   new PostgresDecanatoRepository(),
   uow,
 );
+const obtenerPreferencias = new ObtenerPreferencias(usuarioRepo, uow);
+const actualizarPreferencias = new ActualizarPreferencias(usuarioRepo, uow);
 
 const app = createApp({
   authService,
   jwtService,
   uow,
   decanatosRouter: decanatosRouter({ jwtService, listar: listarDecanatos }),
+  preferenciasRouter: preferenciasRouter({
+    jwtService,
+    obtener: obtenerPreferencias,
+    actualizar: actualizarPreferencias,
+  }),
   comunicacionesRouter: comunicacionesModule.router,
   notificacionesRouter: notificacionesModule.router,
   calendarioRouter: calendarioModule.router,
@@ -149,13 +160,15 @@ const server = app.listen(env.PORT, () => {
   console.log(`[server] UNIMARapp BFF corriendo en http://localhost:${env.PORT} (${env.NODE_ENV})`);
 });
 
-// Inicia el job de recordatorios (Paso 4 — Calendario).
+// Inicia los jobs en background (recordatorios de calendario + recordatorio mensual de cuotas).
 calendarioModule.recordatoriosJob.iniciar();
+notificacionesModule.recordatorioCuotasJob.iniciar();
 
 // ─── Shutdown gracioso ───
 const shutdown = async (signal: string) => {
   console.log(`[server] ${signal} recibido. Cerrando conexiones...`);
   calendarioModule.recordatoriosJob.detener();
+  notificacionesModule.recordatorioCuotasJob.detener();
   server.close(async () => {
     await pool.end();
     process.exit(0);

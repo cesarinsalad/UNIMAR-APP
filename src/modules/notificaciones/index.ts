@@ -15,6 +15,7 @@
  * del servidor, no aquí, para no acoplar el módulo a un bus concreto.
  */
 import { Router } from 'express';
+import type { ISuscriptoresRecordatorioCuotas } from '../../shared/kernel/recordatorioCuotas';
 import type { UnitOfWork } from '../../shared/kernel/unitOfWork';
 import type { IJwtService } from '../../shared/security/jwt';
 import { RegistrarDispositivo } from './application/registrarDispositivo';
@@ -29,8 +30,10 @@ import { FanOutComunicadoPublicado } from './application/fanOutComunicadoPublica
 import { FanOutComunicadoRechazado } from './application/fanOutComunicadoRechazado';
 import { FanOutEventoOficialCreado } from './application/fanOutEventoOficialCreado';
 import { FanOutNotaPublicada } from './application/fanOutNotaPublicada';
+import { RecordatorioCuotasJob } from './application/recordatorioCuotasJob';
 import { PostgresNotificacionRepository } from './infrastructure/postgresNotificacionRepository';
 import { PostgresDispositivoRepository } from './infrastructure/postgresDispositivoRepository';
+import { PostgresRecordatorioCuotasRepository } from './infrastructure/postgresRecordatorioCuotasRepository';
 import { ExpoPushService, MockPushService } from './infrastructure/pushServices';
 import { dispositivosRoutes } from './http/dispositivosRoutes';
 import { notificacionesRoutes } from './http/notificacionesRoutes';
@@ -38,6 +41,7 @@ import type {
   INotificacionRepository,
   IDispositivoRepository,
   IPushService,
+  IRecordatorioCuotasRepository,
 } from './domain/ports';
 
 export interface NotificacionesModuleDeps {
@@ -53,6 +57,8 @@ export interface NotificacionesModuleDeps {
    */
   notificacionRepo?: INotificacionRepository;
   dispositivoRepo?: IDispositivoRepository;
+  suscriptoresCuotas?: ISuscriptoresRecordatorioCuotas;
+  recordatorioCuotasRepo?: IRecordatorioCuotasRepository;
 }
 
 export interface NotificacionesModule {
@@ -61,6 +67,7 @@ export interface NotificacionesModule {
   fanOutRechazado: FanOutComunicadoRechazado;
   fanOutEventoOficialCreado: FanOutEventoOficialCreado;
   fanOutNotaPublicada: FanOutNotaPublicada;
+  recordatorioCuotasJob: RecordatorioCuotasJob;
 }
 
 /**
@@ -79,6 +86,9 @@ export function createNotificacionesModule(
 ): NotificacionesModule {
   const notificacionRepo = deps.notificacionRepo ?? new PostgresNotificacionRepository();
   const dispositivoRepo = deps.dispositivoRepo ?? new PostgresDispositivoRepository();
+  const recordatorioCuotasRepo =
+    deps.recordatorioCuotasRepo ?? new PostgresRecordatorioCuotasRepository();
+  const suscriptoresCuotas = deps.suscriptoresCuotas ?? createNoopSuscriptoresCuotas();
 
   const registrar = new RegistrarDispositivo(dispositivoRepo, deps.uow);
   const listarDispositivos = new ListarDispositivos(dispositivoRepo, deps.uow);
@@ -137,12 +147,28 @@ export function createNotificacionesModule(
     }),
   );
 
+  const recordatorioCuotasJob = new RecordatorioCuotasJob(
+    suscriptoresCuotas,
+    recordatorioCuotasRepo,
+    notificacionRepo,
+    dispositivoRepo,
+    deps.pushService,
+    deps.uow,
+  );
+
   return {
     router,
     fanOutPublicado,
     fanOutRechazado,
     fanOutEventoOficialCreado,
     fanOutNotaPublicada,
+    recordatorioCuotasJob,
+  };
+}
+
+function createNoopSuscriptoresCuotas(): ISuscriptoresRecordatorioCuotas {
+  return {
+    listarEstudiantesConRecordatorioCuotas: async () => [],
   };
 }
 

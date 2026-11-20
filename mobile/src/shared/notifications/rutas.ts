@@ -14,7 +14,11 @@ export function rutaParaNotificacion(
   tipo: string | undefined,
   referenciaId: string | null | undefined,
 ): string | null {
-  if (!tipo || !referenciaId) return null;
+  if (!tipo) return null;
+  if (tipo === 'CUOTA_RECORDATORIO') {
+    return '/perfil/recordatorio-cuotas';
+  }
+  if (!referenciaId) return null;
   switch (tipo) {
     case 'COMUNICADO_PUBLICADO':
     case 'COMUNICADO_RECHAZADO':

@@ -65,5 +65,10 @@ export interface IDispositivoRepository extends IProveedorTokens {
   eliminar(tx: DbTx, id: string): Promise<boolean>;
 }
 
+export interface IRecordatorioCuotasRepository {
+  filtrarYaEnviados(tx: DbTx, periodo: string, usuarioIds: string[]): Promise<string[]>;
+  marcarEnviados(tx: DbTx, periodo: string, usuarioIds: string[]): Promise<void>;
+}
+
 /** Re-export del shared kernel para mantener compatibilidad con imports previos. */
 export type { IPushService, PushMensaje } from '../../../shared/kernel/notificacion';

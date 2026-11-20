@@ -21,14 +21,19 @@ export interface SesionActiva {
   usuario: Usuario;
 }
 
+export interface PreferenciasUsuario {
+  recordatorioCuotas: boolean;
+}
+
 export interface PushDataPayload {
   tipo:
     | 'COMUNICADO_PUBLICADO'
     | 'COMUNICADO_RECHAZADO'
     | 'EVENTO_OFICIAL_CREADO'
     | 'EVENTO_RECORDATORIO'
-    | 'NOTA_PUBLICADA';
-  referencia_id: string;
+    | 'NOTA_PUBLICADA'
+    | 'CUOTA_RECORDATORIO';
+  referencia_id?: string | null;
 }
 
 export type { JwtClaims } from '@/shared/lib/jwt';

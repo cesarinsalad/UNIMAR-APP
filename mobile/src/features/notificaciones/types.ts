@@ -3,7 +3,8 @@ export type TipoNotificacion =
   | 'COMUNICADO_RECHAZADO'
   | 'EVENTO_OFICIAL_CREADO'
   | 'EVENTO_RECORDATORIO'
-  | 'NOTA_PUBLICADA';
+  | 'NOTA_PUBLICADA'
+  | 'CUOTA_RECORDATORIO';
 
 export const TIPOS_NOTIFICACION: readonly TipoNotificacion[] = [
   'COMUNICADO_PUBLICADO',
@@ -11,6 +12,7 @@ export const TIPOS_NOTIFICACION: readonly TipoNotificacion[] = [
   'EVENTO_OFICIAL_CREADO',
   'EVENTO_RECORDATORIO',
   'NOTA_PUBLICADA',
+  'CUOTA_RECORDATORIO',
 ] as const;
 
 /**

@@ -8,6 +8,7 @@ import {
   CaretRightIcon,
   FingerprintIcon,
   QrCodeIcon,
+  ReceiptIcon,
   SignOutIcon,
   SquaresFourIcon,
 } from 'phosphor-react-native';
@@ -15,6 +16,8 @@ import {
 import { api } from '@/shared/api/axios';
 import { aRomano, etiquetaEstatus, formatoCedula } from '@/features/identidad/carnet-helpers';
 import { usePermisos } from '@/features/identidad/hooks/usePermisos';
+import { usePreferencias } from '@/features/identidad/hooks/usePreferencias';
+import { descripcionRecordatorioCuotas } from '@/features/identidad/recordatorio-cuotas';
 import { useRegistrarDispositivo } from '@/features/notificaciones/hooks/useRegistrarDispositivo';
 import {
   useSesionStore,
@@ -165,11 +168,12 @@ function TarjetaIdentidad({
   );
 }
 
-/** Accesos según rol: pénsum para estudiantes y consola para el staff. */
+/** Accesos según rol: pénsum y recordatorios para estudiantes, consola para el staff. */
 function TarjetaAccesos() {
   const usuario = useSesionStore((s) => s.usuario);
   const permisos = usePermisos();
   const esEstudiante = usuario?.rol === 'ESTUDIANTE';
+  const preferencias = usePreferencias(esEstudiante);
 
   if (!esEstudiante && !permisos.puedeCrearComunicado) return null;
 
@@ -178,12 +182,21 @@ function TarjetaAccesos() {
       <SectionHeader title="Accesos" />
       <Card padding="zero" paddingV="xs">
         {esEstudiante ? (
-          <FilaIcono
-            titulo="Pensum académico"
-            descripcion="Materias y prerrequisitos de tu carrera"
-            icono={<BookBookmarkIcon size={20} color={colors.brand.primary} weight="duotone" />}
-            onPress={() => router.push('/academico/pensum')}
-          />
+          <>
+            <FilaIcono
+              titulo="Pensum académico"
+              descripcion="Materias y prerrequisitos de tu carrera"
+              icono={<BookBookmarkIcon size={20} color={colors.brand.primary} weight="duotone" />}
+              onPress={() => router.push('/academico/pensum')}
+            />
+            <SeparadorFino />
+            <FilaIcono
+              titulo="Recordatorios de Cuotas"
+              descripcion={descripcionRecordatorioCuotas(preferencias.data?.recordatorioCuotas)}
+              icono={<ReceiptIcon size={20} color={colors.brand.primary} weight="duotone" />}
+              onPress={() => router.push('/perfil/recordatorio-cuotas' as never)}
+            />
+          </>
         ) : null}
         {esEstudiante && permisos.puedeCrearComunicado ? <SeparadorFino /> : null}
         {permisos.puedeCrearComunicado ? (

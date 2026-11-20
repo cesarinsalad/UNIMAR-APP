@@ -12,6 +12,7 @@ export const TIPOS_NOTIFICACION = [
   'EVENTO_OFICIAL_CREADO',
   'EVENTO_RECORDATORIO',
   'NOTA_PUBLICADA',
+  'CUOTA_RECORDATORIO',
 ] as const;
 
 export type TipoNotificacion = (typeof TIPOS_NOTIFICACION)[number];

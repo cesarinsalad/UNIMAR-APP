@@ -141,6 +141,12 @@ enviarlo en el header `Authorization` de los demás requests.
 
 (Todas las contraseñas: `unimar123`)
 
+#### Preferencias de usuario
+| Método | Ruta | Rol | Descripción |
+|--------|------|-----|-------------|
+| GET | `/preferencias` | todos | Devuelve `{ recordatorioCuotas: boolean }` del usuario autenticado. |
+| PATCH | `/preferencias` | ESTUDIANTE | Body: `{ recordatorio_cuotas: boolean }`. Actualiza la preferencia y devuelve `{ recordatorioCuotas: boolean }`. |
+
 ---
 
 ### 3.2 Comunicaciones
@@ -242,6 +248,7 @@ universidad). Con decanatos = solo esos. Un COMUNICADOR solo puede publicar a
 | `EVENTO_OFICIAL_CREADO` | Un evento oficial fue creado en tu audiencia |
 | `EVENTO_RECORDATORIO` | Un evento que te importa comienza pronto |
 | `NOTA_PUBLICADA` | Un profesor subió una nota (Académico) |
+| `CUOTA_RECORDATORIO` | Recordatorio mensual de pago de cuota (día 15, 9:00 a. m. VET) |
 
 El `push_token` debe ser un **Expo Push Token** (formato `ExpoPushToken[...]`),
 obtenido con `expo-notifications` en el cliente. `PUSH_PROVIDER=expo` activa el

@@ -124,6 +124,17 @@ describe.skipIf(!RUN_DB_TESTS)('RLS Notificaciones (ABAC)', () => {
         expect(result.rowCount).toBe(1);
       });
     });
+
+    it('acepta tipo CUOTA_RECORDATORIO con referencia_id NULL', async () => {
+      await withTx(async (c) => {
+        const u = await seedUsuarios(c);
+        const result = await c.query(
+          "INSERT INTO notificaciones (usuario_id, tipo, titulo, cuerpo, referencia_id) VALUES ($1, 'CUOTA_RECORDATORIO', 'Recordatorio de pago de cuota', 'c', NULL)",
+          [u.est5],
+        );
+        expect(result.rowCount).toBe(1);
+      });
+    });
   });
 
   // ──────────────────────────────────────────────────────────
@@ -430,6 +441,74 @@ describe.skipIf(!RUN_DB_TESTS)('RLS Notificaciones (ABAC)', () => {
         await c.query('DELETE FROM dispositivos WHERE id = $1', [devId]);
         await c.query('DELETE FROM usuarios WHERE id = $1', [userId]);
         await c.query('RESET request.jwt.claims');
+        c.release();
+      }
+    });
+  });
+
+  // ──────────────────────────────────────────────────────────
+  // cuota_recordatorios_enviados: solo sistema
+  // ──────────────────────────────────────────────────────────
+  describe('cuota_recordatorios_enviados (solo sistema)', () => {
+    it('bajo claims (incluyendo ADMIN): SELECT devuelve 0 filas (fail-closed)', async () => {
+      await withTx(async (c) => {
+        const u = await seedUsuarios(c);
+        await setClaims(c, claimsFor(u.adminId, 'ADMIN', null, 'Admin'));
+
+        const select = await c.query<{ n: number }>(
+          'SELECT count(*)::int AS n FROM cuota_recordatorios_enviados',
+        );
+        expect(select.rows[0]!.n).toBe(0);
+      });
+    });
+
+    it('bajo claims (incluyendo ADMIN): INSERT falla con 42501', async () => {
+      await withTx(async (c) => {
+        const u = await seedUsuarios(c);
+        await setClaims(c, claimsFor(u.adminId, 'ADMIN', null, 'Admin'));
+
+        await expect(
+          c.query(
+            "INSERT INTO cuota_recordatorios_enviados (usuario_id, periodo) VALUES ($1, '2026-11')",
+            [u.est5],
+          ),
+        ).rejects.toMatchObject({ code: '42501' });
+      });
+    });
+
+    it('en modo sistema: INSERT y SELECT funcionan', async () => {
+      const ts = Date.now();
+      const c = await pool.connect();
+      let userId!: string;
+      try {
+        await c.query('BEGIN');
+        const u = await c.query<{ id: string }>(
+          "INSERT INTO usuarios (cedula, nombre, email, rol_id, decanato_id) VALUES ($1, 'CUOTA', $2, (SELECT id FROM roles WHERE nombre='ESTUDIANTE'), 5) RETURNING id",
+          [`TEST-${ts}-CUOTA`, `cuota-${ts}@test.ve`],
+        );
+        userId = u.rows[0]!.id;
+        await c.query('COMMIT');
+      } catch (e) {
+        await c.query('ROLLBACK');
+        c.release();
+        throw e;
+      }
+
+      const sys = await pool.connect();
+      try {
+        await sys.query(
+          "INSERT INTO cuota_recordatorios_enviados (usuario_id, periodo) VALUES ($1, '2026-11')",
+          [userId],
+        );
+        const r = await sys.query<{ periodo: string }>(
+          'SELECT periodo FROM cuota_recordatorios_enviados WHERE usuario_id = $1',
+          [userId],
+        );
+        expect(r.rows).toEqual([{ periodo: '2026-11' }]);
+      } finally {
+        await sys.query('DELETE FROM cuota_recordatorios_enviados WHERE usuario_id = $1', [userId]);
+        await sys.query('DELETE FROM usuarios WHERE id = $1', [userId]);
+        sys.release();
         c.release();
       }
     });

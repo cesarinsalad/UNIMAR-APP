@@ -38,6 +38,19 @@ export interface Usuario {
   preferencias: Record<string, unknown>;
 }
 
+export interface PreferenciasUsuario {
+  recordatorioCuotas: boolean;
+}
+
+export interface IPreferenciasRepository {
+  obtenerPreferencias(tx: DbTx, usuarioId: string): Promise<PreferenciasUsuario>;
+  actualizarRecordatorioCuotas(
+    tx: DbTx,
+    usuarioId: string,
+    activo: boolean,
+  ): Promise<PreferenciasUsuario>;
+}
+
 /**
  * Extiende dos puertos del shared kernel:
  *  - `ICedulaResolver`: UUID interno → cédula institucional.

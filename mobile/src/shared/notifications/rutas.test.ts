@@ -11,6 +11,11 @@ describe('rutaParaNotificacion', () => {
     expect(rutaParaNotificacion(tipo, 'abc-123')).toBe(esperada);
   });
 
+  it('CUOTA_RECORDATORIO navega sin requerir referencia_id', () => {
+    expect(rutaParaNotificacion('CUOTA_RECORDATORIO', null)).toBe('/perfil/recordatorio-cuotas');
+    expect(rutaParaNotificacion('CUOTA_RECORDATORIO', undefined)).toBe('/perfil/recordatorio-cuotas');
+  });
+
   it('tipo desconocido no navega', () => {
     expect(rutaParaNotificacion('TIPO_FANTASMA', 'abc-123')).toBeNull();
     expect(rutaParaNotificacion(undefined, 'abc-123')).toBeNull();

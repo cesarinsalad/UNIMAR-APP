@@ -7,6 +7,7 @@ import {
   GraduationCapIcon,
   MegaphoneIcon,
   ProhibitIcon,
+  ReceiptIcon,
 } from 'phosphor-react-native';
 
 import {
@@ -43,6 +44,7 @@ const TIPOS: Record<TipoNotificacion, PresentacionTipo> = {
   EVENTO_OFICIAL_CREADO: { etiqueta: 'Evento oficial', Icono: CalendarPlusIcon },
   EVENTO_RECORDATORIO: { etiqueta: 'Recordatorio', Icono: BellRingingIcon },
   NOTA_PUBLICADA: { etiqueta: 'Nota publicada', Icono: GraduationCapIcon },
+  CUOTA_RECORDATORIO: { etiqueta: 'Recordatorio de cuota', Icono: ReceiptIcon },
 };
 
 interface Props {
