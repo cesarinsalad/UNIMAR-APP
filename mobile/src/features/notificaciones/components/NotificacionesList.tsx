@@ -26,6 +26,14 @@ import { aplanarPaginas, useNotificaciones } from '../hooks/useNotificaciones';
 import { agruparPorDia, type GrupoDia } from '../grupos';
 import { NotificacionFila } from './NotificacionFila';
 
+export interface NotificacionesListProps {
+  onAbrir: (notificacion: Notificacion) => void;
+  modoSeleccion?: boolean;
+  seleccionadas?: ReadonlySet<string>;
+  onAlternarSeleccion?: (id: string) => void;
+  onIniciarSeleccion?: (id: string) => void;
+}
+
 /**
  * Bandeja como registro cronológico: un documento blanco por día (Hoy /
  * Ayer / fecha) con filas hairline dentro. La agrupación por día es el eje
@@ -34,9 +42,11 @@ import { NotificacionFila } from './NotificacionFila';
  */
 export function NotificacionesList({
   onAbrir,
-}: {
-  onAbrir: (notificacion: Notificacion) => void;
-}) {
+  modoSeleccion = false,
+  seleccionadas,
+  onAlternarSeleccion,
+  onIniciarSeleccion,
+}: NotificacionesListProps) {
   const query = useNotificaciones();
   const insets = useSafeAreaInsets();
 
@@ -45,6 +55,10 @@ export function NotificacionesList({
     [query.data],
   );
   const grupos = useMemo(() => agruparPorDia(notificaciones), [notificaciones]);
+  const extraData = useMemo(
+    () => ({ modoSeleccion, seleccionadas }),
+    [modoSeleccion, seleccionadas],
+  );
 
   if (query.isPending) {
     return <CargandoBandeja />;
@@ -84,14 +98,22 @@ export function NotificacionesList({
   return (
     <FlatList
       data={grupos}
+      extraData={extraData}
       keyExtractor={(grupo) => grupo.clave}
       renderItem={({ item }) => (
-        <SeccionDia grupo={item} onAbrir={onAbrir} />
+        <SeccionDia
+          grupo={item}
+          onAbrir={onAbrir}
+          modoSeleccion={modoSeleccion}
+          seleccionadas={seleccionadas}
+          onAlternarSeleccion={onAlternarSeleccion}
+          onIniciarSeleccion={onIniciarSeleccion}
+        />
       )}
       contentContainerStyle={[
         estilos.contenido,
         vacia && estilos.contenidoCentrado,
-        { paddingBottom: insets.bottom + spacing.xxl },
+        { paddingBottom: modoSeleccion ? spacing.xl : insets.bottom + spacing.xxl },
       ]}
       ItemSeparatorComponent={SeparadorGrupo}
       ListEmptyComponent={<BandejaVacia />}
@@ -106,12 +128,14 @@ export function NotificacionesList({
       onEndReachedThreshold={0.35}
       showsVerticalScrollIndicator={false}
       refreshControl={
-        <RefreshControl
-          refreshing={query.isRefetching}
-          onRefresh={() => void query.refetch()}
-          colors={[colors.brand.primary]}
-          tintColor={colors.brand.primary}
-        />
+        modoSeleccion ? undefined : (
+          <RefreshControl
+            refreshing={query.isRefetching}
+            onRefresh={() => void query.refetch()}
+            colors={[colors.brand.primary]}
+            tintColor={colors.brand.primary}
+          />
+        )
       }
     />
   );
@@ -121,9 +145,17 @@ export function NotificacionesList({
 function SeccionDia({
   grupo,
   onAbrir,
+  modoSeleccion,
+  seleccionadas,
+  onAlternarSeleccion,
+  onIniciarSeleccion,
 }: {
   grupo: GrupoDia;
   onAbrir: (notificacion: Notificacion) => void;
+  modoSeleccion: boolean;
+  seleccionadas?: ReadonlySet<string>;
+  onAlternarSeleccion?: (id: string) => void;
+  onIniciarSeleccion?: (id: string) => void;
 }) {
   return (
     <View style={estilos.grupo}>
@@ -137,6 +169,10 @@ function SeccionDia({
             <NotificacionFila
               notificacion={notificacion}
               onAbrir={onAbrir}
+              modoSeleccion={modoSeleccion}
+              seleccionada={Boolean(seleccionadas?.has(notificacion.id))}
+              onAlternarSeleccion={onAlternarSeleccion}
+              onIniciarSeleccion={onIniciarSeleccion}
             />
           </Fragment>
         ))}

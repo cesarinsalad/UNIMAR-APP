@@ -20,6 +20,7 @@ import { ListarNotificaciones } from './listarNotificaciones';
 import { ContarNotificacionesNoLeidas } from './contarNotificacionesNoLeidas';
 import { MarcarNotificacionLeida } from './marcarNotificacionLeida';
 import { MarcarTodasLeidas } from './marcarTodasLeidas';
+import { EliminarNotificaciones } from './eliminarNotificaciones';
 
 const fakeTx = {} as DbTx;
 
@@ -105,31 +106,44 @@ function makeDispositivoRepo(initial: Dispositivo | null = makeDispositivo()) {
   return { repo, calls };
 }
 
-function makeNotificacionRepo(initial: Notificacion | null = makeNotificacion()) {
+function makeNotificacionRepo(
+  initial: Notificacion | Notificacion[] | null = makeNotificacion(),
+) {
   const calls: RepoCall[] = [];
-  let store = initial;
+  let store: Notificacion[] = initial === null ? [] : Array.isArray(initial) ? [...initial] : [initial];
   const repo: INotificacionRepository = {
     listar: async (tx, filtro) => {
       calls.push({ method: 'listar', args: [filtro] });
-      return store ? [store] : [];
+      return [...store];
     },
     contarNoLeidas: async (_tx) => {
       calls.push({ method: 'contarNoLeidas', args: [] });
-      return store && !store.leida ? 1 : 0;
+      return store.filter((n) => !n.leida).length;
     },
     marcarLeida: async (tx, id) => {
       calls.push({ method: 'marcarLeida', args: [id] });
-      if (store?.id !== id) return null;
-      store = { ...store, leida: true };
-      return store;
+      const idx = store.findIndex((n) => n.id === id);
+      if (idx === -1) return null;
+      const actualizada = { ...store[idx]!, leida: true };
+      store[idx] = actualizada;
+      return actualizada;
     },
     marcarTodasLeidas: async (_tx) => {
       calls.push({ method: 'marcarTodasLeidas', args: [] });
-      if (store && !store.leida) {
-        store = { ...store, leida: true };
-        return 1;
-      }
-      return 0;
+      let actualizadas = 0;
+      store = store.map((n) => {
+        if (n.leida) return n;
+        actualizadas += 1;
+        return { ...n, leida: true };
+      });
+      return actualizadas;
+    },
+    eliminarPorIds: async (_tx, ids) => {
+      calls.push({ method: 'eliminarPorIds', args: [ids] });
+      const objetivo = new Set(ids);
+      const antes = store.length;
+      store = store.filter((n) => !objetivo.has(n.id));
+      return antes - store.length;
     },
     crearMasivo: async (tx, input) => {
       calls.push({ method: 'crearMasivo', args: [input] });
@@ -259,5 +273,55 @@ describe('MarcarTodasLeidas', () => {
     const { repo } = makeNotificacionRepo(makeNotificacion({ leida: true }));
     const uc = new MarcarTodasLeidas(repo, makeUnitOfWork());
     await expect(uc.ejecutar(makeClaims())).resolves.toEqual({ actualizadas: 0 });
+  });
+});
+
+describe('EliminarNotificaciones', () => {
+  it('elimina bajo uow.runAs y devuelve { eliminadas }', async () => {
+    const uow = makeUnitOfWork();
+    const { repo, calls } = makeNotificacionRepo([
+      makeNotificacion({ id: 'n-1' }),
+      makeNotificacion({ id: 'n-2' }),
+      makeNotificacion({ id: 'n-3' }),
+    ]);
+    const uc = new EliminarNotificaciones(repo, uow);
+
+    const resultado = await uc.ejecutar(makeClaims('uuid-user'), ['n-1', 'n-3']);
+
+    expect(resultado).toEqual({ eliminadas: 2 });
+    expect(uow._calls).toHaveLength(1);
+    expect(uow._calls[0]?.method).toBe('runAs');
+    expect(calls.find((c) => c.method === 'eliminarPorIds')?.args[0]).toEqual(['n-1', 'n-3']);
+  });
+
+  it('deduplica IDs repetidos antes de llamar al repositorio', async () => {
+    const { repo, calls } = makeNotificacionRepo([makeNotificacion({ id: 'n-1' })]);
+    const uc = new EliminarNotificaciones(repo, makeUnitOfWork());
+
+    const resultado = await uc.ejecutar(makeClaims(), ['n-1', 'n-1']);
+
+    expect(resultado).toEqual({ eliminadas: 1 });
+    expect(calls.find((c) => c.method === 'eliminarPorIds')?.args[0]).toEqual(['n-1']);
+  });
+
+  it('lista vacía devuelve { eliminadas: 0 } sin abrir transacción', async () => {
+    const uow = makeUnitOfWork();
+    const { repo, calls } = makeNotificacionRepo();
+    const uc = new EliminarNotificaciones(repo, uow);
+
+    const resultado = await uc.ejecutar(makeClaims(), []);
+
+    expect(resultado).toEqual({ eliminadas: 0 });
+    expect(uow._calls).toHaveLength(0);
+    expect(calls).toHaveLength(0);
+  });
+
+  it('IDs inexistentes o ajenos devuelven { eliminadas: 0 } de forma idempotente', async () => {
+    const { repo } = makeNotificacionRepo([makeNotificacion({ id: 'n-1' })]);
+    const uc = new EliminarNotificaciones(repo, makeUnitOfWork());
+
+    await expect(uc.ejecutar(makeClaims(), ['ajena-1', 'inexistente-2'])).resolves.toEqual({
+      eliminadas: 0,
+    });
   });
 });

@@ -1,0 +1,115 @@
+import { StyleSheet } from 'react-native';
+import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
+
+import { colors } from '@/shared/ui/theme';
+import type { Notificacion } from '../types';
+import { NotificacionFila } from './NotificacionFila';
+
+jest.mock('react-native-reanimated', () => ({
+  __esModule: true,
+  default: { View: () => null },
+  useReducedMotion: () => true,
+}));
+
+// El barrel de shared/ui arrastra Select → HojaInferior (TrueSheet ESM que
+// Jest no transforma).
+jest.mock('@/shared/ui/HojaInferior', () => ({
+  HojaInferior: () => null,
+}));
+
+function makeNotificacion(overrides: Partial<Notificacion> = {}): Notificacion {
+  return {
+    id: 'n-1',
+    usuarioId: 'u-1',
+    tipo: 'COMUNICADO_PUBLICADO',
+    titulo: 'Nuevo comunicado',
+    cuerpo: 'Resumen del comunicado',
+    referenciaId: 'com-1',
+    leida: false,
+    createdAt: '2026-11-20T12:00:00.000Z',
+    ...overrides,
+  };
+}
+
+function montar(
+  overrides: Partial<Parameters<typeof NotificacionFila>[0]> = {},
+): {
+  arbol: ReactTestRenderer;
+  props: Parameters<typeof NotificacionFila>[0];
+} {
+  const props: Parameters<typeof NotificacionFila>[0] = {
+    notificacion: makeNotificacion(),
+    onAbrir: jest.fn(),
+    ...overrides,
+  };
+  let arbol!: ReactTestRenderer;
+  act(() => {
+    arbol = create(<NotificacionFila {...props} />);
+  });
+  return { arbol, props };
+}
+
+function buscarFila(arbol: ReactTestRenderer): ReactTestInstance {
+  return arbol.root.find(
+    (n) =>
+      typeof n.props.onPress === 'function' &&
+      (n.props.accessibilityRole === 'button' || n.props.accessibilityRole === 'checkbox'),
+  );
+}
+
+describe('NotificacionFila', () => {
+  it('en modo normal abre la notificación al tocar y activa selección con pulsación larga', () => {
+    const onIniciarSeleccion = jest.fn();
+    const { arbol, props } = montar({ onIniciarSeleccion });
+    const fila = buscarFila(arbol);
+
+    expect(fila.props.accessibilityRole).toBe('button');
+
+    act(() => {
+      fila.props.onPress();
+    });
+    expect(props.onAbrir).toHaveBeenCalledWith(props.notificacion);
+
+    act(() => {
+      fila.props.onLongPress();
+    });
+    expect(onIniciarSeleccion).toHaveBeenCalledWith(props.notificacion.id);
+  });
+
+  it('en modo selección sin marcar alterna la selección y no llama a onAbrir', () => {
+    const onAlternarSeleccion = jest.fn();
+    const { arbol, props } = montar({
+      modoSeleccion: true,
+      seleccionada: false,
+      onAlternarSeleccion,
+    });
+    const fila = buscarFila(arbol);
+
+    expect(fila.props.accessibilityRole).toBe('checkbox');
+    expect(fila.props.accessibilityState).toEqual({ checked: false });
+    expect(fila.props.onLongPress).toBeUndefined();
+
+    act(() => {
+      fila.props.onPress();
+    });
+    expect(onAlternarSeleccion).toHaveBeenCalledWith(props.notificacion.id);
+    expect(props.onAbrir).not.toHaveBeenCalled();
+  });
+
+  it('en modo selección marcada refleja checked=true y fondo surfaceBlue', () => {
+    const { arbol } = montar({
+      modoSeleccion: true,
+      seleccionada: true,
+      onAlternarSeleccion: jest.fn(),
+    });
+    const fila = buscarFila(arbol);
+
+    expect(fila.props.accessibilityRole).toBe('checkbox');
+    expect(fila.props.accessibilityState).toEqual({ checked: true });
+
+    const estilo = StyleSheet.flatten(
+      typeof fila.props.style === 'function' ? fila.props.style({ pressed: false }) : fila.props.style,
+    );
+    expect(estilo.backgroundColor).toBe(colors.brand.surfaceBlue);
+  });
+});

@@ -26,3 +26,15 @@ export const listarNotificacionesQuerySchema = z.object({
 });
 
 export const uuidParamSchema = z.string().uuid('ID inválido');
+
+export const MAX_ELIMINAR_NOTIFICACIONES = 100;
+
+export const eliminarNotificacionesSchema = z.object({
+  ids: z
+    .array(uuidParamSchema)
+    .min(1, 'Debes seleccionar al menos una notificación')
+    .max(
+      MAX_ELIMINAR_NOTIFICACIONES,
+      `Máximo ${MAX_ELIMINAR_NOTIFICACIONES} notificaciones por solicitud`,
+    ),
+});

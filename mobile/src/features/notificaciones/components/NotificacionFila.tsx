@@ -2,6 +2,8 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import {
   BellRingingIcon,
   CalendarPlusIcon,
+  CheckCircleIcon,
+  CircleIcon,
   GraduationCapIcon,
   MegaphoneIcon,
   ProhibitIcon,
@@ -47,6 +49,10 @@ interface Props {
   notificacion: Notificacion;
   /** La pantalla decide qué hacer al tocar (marcar leída + deep-link). */
   onAbrir: (notificacion: Notificacion) => void;
+  modoSeleccion?: boolean;
+  seleccionada?: boolean;
+  onAlternarSeleccion?: (id: string) => void;
+  onIniciarSeleccion?: (id: string) => void;
 }
 
 /**
@@ -55,18 +61,56 @@ interface Props {
  * clasificación al pie del bloque; el titular manda. Sin lectura = punto
  * naranja sobre el icono (el mismo lenguaje de la campana) + peso semibold.
  */
-export function NotificacionFila({ notificacion, onAbrir }: Props) {
+export function NotificacionFila({
+  notificacion,
+  onAbrir,
+  modoSeleccion = false,
+  seleccionada = false,
+  onAlternarSeleccion,
+  onIniciarSeleccion,
+}: Props) {
   const noLeida = !notificacion.leida;
   const { etiqueta, Icono, alerta } = TIPOS[notificacion.tipo];
   const hora = horaNotificacion(notificacion.createdAt);
 
+  function manejarPress() {
+    if (modoSeleccion) {
+      onAlternarSeleccion?.(notificacion.id);
+      return;
+    }
+    onAbrir(notificacion);
+  }
+
   return (
     <Pressable
-      onPress={() => onAbrir(notificacion)}
-      accessibilityRole="button"
+      onPress={manejarPress}
+      onLongPress={
+        !modoSeleccion && onIniciarSeleccion
+          ? () => onIniciarSeleccion(notificacion.id)
+          : undefined
+      }
+      accessibilityRole={modoSeleccion ? 'checkbox' : 'button'}
+      accessibilityState={modoSeleccion ? { checked: seleccionada } : undefined}
       accessibilityLabel={`${etiqueta}${noLeida ? ', sin leer' : ''}. ${notificacion.titulo}. ${notificacion.cuerpo}`}
       android_ripple={{ color: colors.brand.surfaceBlue }}
-      style={({ pressed }) => [estilos.fila, pressed && estilos.presionada]}>
+      style={({ pressed }) => [
+        estilos.fila,
+        modoSeleccion && seleccionada && estilos.seleccionada,
+        pressed && estilos.presionada,
+      ]}>
+      {modoSeleccion ? (
+        <View
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          style={estilos.selector}>
+          {seleccionada ? (
+            <CheckCircleIcon size={22} color={colors.brand.primary} weight="fill" />
+          ) : (
+            <CircleIcon size={22} color={colors.border.strong} weight="regular" />
+          )}
+        </View>
+      ) : null}
+
       <View
         accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants"
@@ -83,7 +127,14 @@ export function NotificacionFila({ notificacion, onAbrir }: Props) {
           }
           weight="regular"
         />
-        {noLeida ? <View style={estilos.punto} /> : null}
+        {noLeida ? (
+          <View
+            style={[
+              estilos.punto,
+              modoSeleccion && seleccionada && estilos.puntoSeleccionado,
+            ]}
+          />
+        ) : null}
       </View>
 
       <View style={estilos.textos}>
@@ -117,8 +168,15 @@ const estilos = StyleSheet.create({
     paddingVertical: spacing.sm,
     backgroundColor: colors.bg.surface,
   },
+  seleccionada: {
+    backgroundColor: colors.brand.surfaceBlue,
+  },
   presionada: {
     backgroundColor: colors.bg.canvas,
+  },
+  selector: {
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   tile: {
     width: TAM_TILE,
@@ -140,6 +198,9 @@ const estilos = StyleSheet.create({
     backgroundColor: colors.accent.urgent,
     borderWidth: 2,
     borderColor: colors.bg.surface,
+  },
+  puntoSeleccionado: {
+    borderColor: colors.brand.surfaceBlue,
   },
   textos: {
     flex: 1,

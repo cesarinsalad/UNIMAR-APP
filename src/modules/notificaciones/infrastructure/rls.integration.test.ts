@@ -234,6 +234,40 @@ describe.skipIf(!RUN_DB_TESTS)('RLS Notificaciones (ABAC)', () => {
         expect(result.rowCount).toBe(0);
       });
     });
+
+    it('borrado en lote solo elimina filas propias y deja intactas las ajenas', async () => {
+      await withTx(async (c) => {
+        const u = await seedUsuarios(c);
+        await setClaims(c, claimsFor(u.est5, 'ESTUDIANTE', 5, 'EST5'));
+        const own1 = await c.query<{ id: string }>(
+          "INSERT INTO notificaciones (usuario_id, tipo, titulo, cuerpo, referencia_id) VALUES ($1, 'COMUNICADO_PUBLICADO', 't1', 'c1', NULL) RETURNING id",
+          [u.est5],
+        );
+        const own2 = await c.query<{ id: string }>(
+          "INSERT INTO notificaciones (usuario_id, tipo, titulo, cuerpo, referencia_id) VALUES ($1, 'COMUNICADO_PUBLICADO', 't2', 'c2', NULL) RETURNING id",
+          [u.est5],
+        );
+
+        await setClaims(c, claimsFor(u.est3, 'ESTUDIANTE', 3, 'EST3'));
+        const foreign = await c.query<{ id: string }>(
+          "INSERT INTO notificaciones (usuario_id, tipo, titulo, cuerpo, referencia_id) VALUES ($1, 'COMUNICADO_PUBLICADO', 't3', 'c3', NULL) RETURNING id",
+          [u.est3],
+        );
+
+        await setClaims(c, claimsFor(u.est5, 'ESTUDIANTE', 5, 'EST5'));
+        const deleted = await c.query('DELETE FROM notificaciones WHERE id = ANY($1::uuid[])', [
+          [own1.rows[0]!.id, own2.rows[0]!.id, foreign.rows[0]!.id],
+        ]);
+        expect(deleted.rowCount).toBe(2);
+
+        await setClaims(c, claimsFor(u.est3, 'ESTUDIANTE', 3, 'EST3'));
+        const restante = await c.query<{ id: string }>(
+          'SELECT id FROM notificaciones WHERE id = $1',
+          [foreign.rows[0]!.id],
+        );
+        expect(restante.rows).toHaveLength(1);
+      });
+    });
   });
 
   // ──────────────────────────────────────────────────────────

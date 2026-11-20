@@ -231,6 +231,7 @@ universidad). Con decanatos = solo esos. Un COMUNICADOR solo puede publicar a
 | GET | `/notificaciones/no-leidas` | `{ total: number }` |
 | POST | `/notificaciones/:id/leer` | Marcar leída |
 | POST | `/notificaciones/leer-todas` | Marcar todas leídas |
+| POST | `/notificaciones/eliminar` | Eliminar notificaciones seleccionadas. Body: `{ ids: string[] }` (1–100 UUIDs). Respuesta: `{ eliminadas: number }`. |
 
 **Tipos de notificación** (campo `tipo`):
 

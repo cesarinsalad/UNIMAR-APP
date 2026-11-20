@@ -35,6 +35,9 @@ export interface INotificacionRepository extends INotificadorInApp {
 
   /** Cantidad de notificaciones marcadas como leídas en la operación. */
   marcarTodasLeidas(tx: DbTx): Promise<number>;
+
+  /** Cantidad de notificaciones propias eliminadas (RLS filtra filas ajenas). */
+  eliminarPorIds(tx: DbTx, ids: string[]): Promise<number>;
 }
 
 /**

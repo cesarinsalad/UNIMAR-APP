@@ -24,3 +24,29 @@ export function marcarTodasEnPaginas(paginas: Notificacion[][]): Notificacion[][
 export function decrementarTotal(actual: number | undefined): { total: number } {
   return { total: Math.max(0, (actual ?? 0) - 1) };
 }
+
+export function eliminarEnPaginas(
+  paginas: Notificacion[][],
+  ids: ReadonlySet<string>,
+): Notificacion[][] {
+  return paginas.map((pagina) => pagina.filter((n) => !ids.has(n.id)));
+}
+
+export function contarNoLeidasEnIds(
+  paginas: Notificacion[][],
+  ids: ReadonlySet<string>,
+): number {
+  let total = 0;
+  for (const pagina of paginas) {
+    for (const n of pagina) {
+      if (ids.has(n.id) && !n.leida) {
+        total += 1;
+      }
+    }
+  }
+  return total;
+}
+
+export function restarTotal(actual: number | undefined, cantidad: number): { total: number } {
+  return { total: Math.max(0, (actual ?? 0) - Math.max(0, cantidad)) };
+}

@@ -1,15 +1,29 @@
-import { ActivityIndicator, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, BackHandler, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
-import { ArrowLeftIcon, CheckIcon } from 'phosphor-react-native';
+import { ArrowLeftIcon, CheckIcon, TrashIcon, XIcon } from 'phosphor-react-native';
 
-import { colors, radius, spacing, touchTarget, typography } from '@/shared/ui';
-import { BotonCircular, ThemedText, ThemedView } from '@/shared/ui';
+import {
+  BotonCircular,
+  ModalConfirmacion,
+  ThemedText,
+  ThemedView,
+  colors,
+  radius,
+  spacing,
+  touchTarget,
+  typography,
+} from '@/shared/ui';
+import { ApiError } from '@/shared/api/axios';
 import { rutaParaNotificacion } from '@/shared/notifications';
 import { volverA } from '@/shared/lib/navegacion';
 import { useNoLeidas } from '@/features/notificaciones/hooks/useNoLeidas';
 import { useMarcarLeida } from '@/features/notificaciones/hooks/useMarcarLeida';
 import { useMarcarTodasLeidas } from '@/features/notificaciones/hooks/useMarcarTodasLeidas';
+import { useEliminarNotificaciones } from '@/features/notificaciones/hooks/useEliminarNotificaciones';
+import { aplanarPaginas, useNotificaciones } from '@/features/notificaciones/hooks/useNotificaciones';
 import { NotificacionesList } from '@/features/notificaciones/components/NotificacionesList';
+import { BarraEliminarNotificaciones } from '@/features/notificaciones/components/BarraEliminarNotificaciones';
 import type { Notificacion } from '@/features/notificaciones/types';
 
 /**
@@ -27,10 +41,56 @@ const ORIGEN_BANDEJA: Parameters<typeof volverA>[0] =
   Platform.OS === 'web' ? '/gestion' : '/';
 
 export default function NotificacionesScreen() {
+  const bandeja = useNotificaciones();
   const noLeidas = useNoLeidas();
   const marcarLeida = useMarcarLeida();
   const marcarTodas = useMarcarTodasLeidas();
+  const eliminar = useEliminarNotificaciones();
   const total = noLeidas.data?.total ?? 0;
+
+  const [modoSeleccion, setModoSeleccion] = useState(false);
+  const [seleccionadas, setSeleccionadas] = useState<Set<string>>(() => new Set());
+  const [confirmarBorrado, setConfirmarBorrado] = useState(false);
+  const [errorEliminacion, setErrorEliminacion] = useState<string | null>(null);
+
+  const notificaciones = useMemo(
+    () => aplanarPaginas(bandeja.data?.pages),
+    [bandeja.data],
+  );
+  const hayNotificaciones = notificaciones.length > 0;
+  const idsSeleccionados = useMemo(
+    () => notificaciones.filter((n) => seleccionadas.has(n.id)).map((n) => n.id),
+    [notificaciones, seleccionadas],
+  );
+  const cantidadSeleccionada = idsSeleccionados.length;
+  const todasSeleccionadas =
+    hayNotificaciones && cantidadSeleccionada === notificaciones.length;
+
+  useEffect(() => {
+    if (modoSeleccion && !hayNotificaciones && !bandeja.isPending && !eliminar.isPending) {
+      setModoSeleccion(false);
+      setConfirmarBorrado(false);
+      setErrorEliminacion(null);
+      setSeleccionadas(new Set());
+    }
+  }, [modoSeleccion, hayNotificaciones, bandeja.isPending, eliminar.isPending]);
+
+  useEffect(() => {
+    if (!modoSeleccion || Platform.OS === 'web') return;
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (eliminar.isPending) return true;
+      if (confirmarBorrado) {
+        setConfirmarBorrado(false);
+        return true;
+      }
+      setModoSeleccion(false);
+      setConfirmarBorrado(false);
+      setErrorEliminacion(null);
+      setSeleccionadas(new Set());
+      return true;
+    });
+    return () => subscription.remove();
+  }, [modoSeleccion, confirmarBorrado, eliminar.isPending]);
 
   function volver() {
     volverA(ORIGEN_BANDEJA);
@@ -46,20 +106,112 @@ export default function NotificacionesScreen() {
     }
   }
 
+  function entrarModoSeleccion() {
+    setModoSeleccion(true);
+    setSeleccionadas(new Set());
+    setErrorEliminacion(null);
+  }
+
+  function iniciarSeleccionCon(id: string) {
+    setModoSeleccion(true);
+    setSeleccionadas(new Set([id]));
+    setErrorEliminacion(null);
+  }
+
+  function salirModoSeleccion() {
+    if (eliminar.isPending) return;
+    setModoSeleccion(false);
+    setConfirmarBorrado(false);
+    setErrorEliminacion(null);
+    setSeleccionadas(new Set());
+  }
+
+  function alternarSeleccion(id: string) {
+    if (eliminar.isPending) return;
+    setErrorEliminacion(null);
+    setSeleccionadas((actual) => {
+      const siguiente = new Set(actual);
+      if (siguiente.has(id)) {
+        siguiente.delete(id);
+      } else {
+        siguiente.add(id);
+      }
+      return siguiente;
+    });
+  }
+
+  function alternarSeleccionarTodas() {
+    if (eliminar.isPending) return;
+    setErrorEliminacion(null);
+    if (todasSeleccionadas) {
+      setSeleccionadas(new Set());
+      return;
+    }
+    setSeleccionadas(new Set(notificaciones.map((n) => n.id)));
+  }
+
+  function pedirBorrado() {
+    if (cantidadSeleccionada === 0 || eliminar.isPending) return;
+    setErrorEliminacion(null);
+    setConfirmarBorrado(true);
+  }
+
+  async function ejecutarEliminacion() {
+    if (idsSeleccionados.length === 0 || eliminar.isPending) return;
+    setErrorEliminacion(null);
+    try {
+      await eliminar.mutateAsync(idsSeleccionados);
+      setConfirmarBorrado(false);
+      setModoSeleccion(false);
+      setSeleccionadas(new Set());
+    } catch (e) {
+      setConfirmarBorrado(false);
+      if (e instanceof ApiError) {
+        setErrorEliminacion(e.message);
+      } else {
+        setErrorEliminacion('No se pudieron eliminar las notificaciones. Verifica tu conexión.');
+      }
+    }
+  }
+
   return (
     <ThemedView variant="base" style={styles.pantalla}>
       {/* Fila de control bajo la BarraInstitucional (el inset superior la
           administra ella; aquí no se vuelve a sumar). */}
       <View style={styles.filaControl}>
-        <BotonCircular label="Volver" onPress={volver}>
-          <ArrowLeftIcon size={20} color={colors.brand.primary} weight="bold" />
-        </BotonCircular>
-        {total > 0 ? (
-          <AccionMarcarTodo
-            pendiente={marcarTodas.isPending}
-            onPress={() => marcarTodas.mutate()}
-          />
-        ) : null}
+        {modoSeleccion ? (
+          <>
+            <BotonCircular label="Cancelar selección" onPress={salirModoSeleccion}>
+              <XIcon size={20} color={colors.text.primary} weight="bold" />
+            </BotonCircular>
+            <AccionSeleccionarTodo
+              todasSeleccionadas={todasSeleccionadas}
+              deshabilitado={eliminar.isPending || !hayNotificaciones}
+              onPress={alternarSeleccionarTodas}
+            />
+          </>
+        ) : (
+          <>
+            <BotonCircular label="Volver" onPress={volver}>
+              <ArrowLeftIcon size={20} color={colors.brand.primary} weight="bold" />
+            </BotonCircular>
+            <View style={styles.accionesDerecha}>
+              {total > 0 ? (
+                <AccionMarcarTodo
+                  pendiente={marcarTodas.isPending}
+                  onPress={() => marcarTodas.mutate()}
+                />
+              ) : null}
+              {hayNotificaciones ? (
+                <BotonCircular
+                  label="Eliminar notificaciones"
+                  onPress={entrarModoSeleccion}>
+                  <TrashIcon size={20} color={colors.status.danger} weight="bold" />
+                </BotonCircular>
+              ) : null}
+            </View>
+          </>
+        )}
       </View>
 
       <View style={styles.bloqueTitulo}>
@@ -67,21 +219,73 @@ export default function NotificacionesScreen() {
           Notificaciones
         </ThemedText>
         <View style={styles.resumen}>
-          {!noLeidas.isPending && total > 0 ? (
-            <View style={styles.puntoResumen} />
-          ) : null}
-          {!noLeidas.isPending ? (
+          {modoSeleccion ? (
             <ThemedText
               variant="bodySm"
-              weight={total > 0 ? 'medium' : 'regular'}
-              tone="secondary">
-              {total > 0 ? `${total} sin leer` : 'Todo leído'}
+              weight={cantidadSeleccionada > 0 ? 'medium' : 'regular'}
+              tone={cantidadSeleccionada > 0 ? undefined : 'secondary'}
+              style={cantidadSeleccionada > 0 ? styles.accionTexto : undefined}>
+              {cantidadSeleccionada === 0
+                ? 'Toca las notificaciones que deseas eliminar'
+                : cantidadSeleccionada === 1
+                  ? '1 seleccionada'
+                  : `${cantidadSeleccionada} seleccionadas`}
             </ThemedText>
-          ) : null}
+          ) : (
+            <>
+              {!noLeidas.isPending && total > 0 ? (
+                <View style={styles.puntoResumen} />
+              ) : null}
+              {!noLeidas.isPending ? (
+                <ThemedText
+                  variant="bodySm"
+                  weight={total > 0 ? 'medium' : 'regular'}
+                  tone="secondary">
+                  {total > 0 ? `${total} sin leer` : 'Todo leído'}
+                </ThemedText>
+              ) : null}
+            </>
+          )}
         </View>
       </View>
 
-      <NotificacionesList onAbrir={abrir} />
+      <NotificacionesList
+        onAbrir={abrir}
+        modoSeleccion={modoSeleccion}
+        seleccionadas={seleccionadas}
+        onAlternarSeleccion={alternarSeleccion}
+        onIniciarSeleccion={iniciarSeleccionCon}
+      />
+
+      {modoSeleccion && hayNotificaciones ? (
+        <BarraEliminarNotificaciones
+          cantidad={cantidadSeleccionada}
+          pendiente={eliminar.isPending}
+          error={errorEliminacion}
+          onEliminar={pedirBorrado}
+        />
+      ) : null}
+
+      <ModalConfirmacion
+        visible={confirmarBorrado}
+        titulo={
+          cantidadSeleccionada === 1
+            ? 'Eliminar notificación'
+            : `Eliminar ${cantidadSeleccionada} notificaciones`
+        }
+        mensaje={
+          cantidadSeleccionada === 1
+            ? 'Esta notificación se eliminará permanentemente de tu bandeja.'
+            : `Las ${cantidadSeleccionada} notificaciones seleccionadas se eliminarán permanentemente de tu bandeja.`
+        }
+        textoConfirmar="Eliminar"
+        destructive
+        cargando={eliminar.isPending}
+        onConfirmar={() => void ejecutarEliminacion()}
+        onCancelar={() => {
+          if (!eliminar.isPending) setConfirmarBorrado(false);
+        }}
+      />
     </ThemedView>
   );
 }
@@ -119,6 +323,36 @@ function AccionMarcarTodo({
   );
 }
 
+function AccionSeleccionarTodo({
+  todasSeleccionadas,
+  deshabilitado,
+  onPress,
+}: {
+  todasSeleccionadas: boolean;
+  deshabilitado: boolean;
+  onPress: () => void;
+}) {
+  const etiqueta = todasSeleccionadas ? 'Deseleccionar todo' : 'Seleccionar todo';
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={etiqueta}
+      accessibilityState={{ disabled: deshabilitado }}
+      disabled={deshabilitado}
+      hitSlop={8}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.accion,
+        pressed && styles.accionPresionada,
+        deshabilitado && styles.accionDeshabilitada,
+      ]}>
+      <ThemedText variant="bodySm" weight="semibold" style={styles.accionTexto}>
+        {etiqueta}
+      </ThemedText>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
   pantalla: {
     flex: 1,
@@ -132,6 +366,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.md,
   },
+  accionesDerecha: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+  },
   accion: {
     minHeight: touchTarget.min,
     flexDirection: 'row',
@@ -140,6 +379,9 @@ const styles = StyleSheet.create({
   },
   accionPresionada: {
     opacity: 0.6,
+  },
+  accionDeshabilitada: {
+    opacity: 0.4,
   },
   accionTexto: {
     color: colors.brand.primary,

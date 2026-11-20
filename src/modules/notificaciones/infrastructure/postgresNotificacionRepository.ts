@@ -76,6 +76,15 @@ export class PostgresNotificacionRepository implements INotificacionRepository {
     return result.rowCount ?? 0;
   }
 
+  async eliminarPorIds(tx: DbTx, ids: string[]): Promise<number> {
+    if (ids.length === 0) return 0;
+    const result = await tx.query(
+      'DELETE FROM notificaciones WHERE id = ANY($1::uuid[])',
+      [ids],
+    );
+    return result.rowCount ?? 0;
+  }
+
   async crearMasivo(
     tx: DbTx,
     input: {

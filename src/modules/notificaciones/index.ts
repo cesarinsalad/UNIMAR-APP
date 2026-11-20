@@ -24,6 +24,7 @@ import { ListarNotificaciones } from './application/listarNotificaciones';
 import { ContarNotificacionesNoLeidas } from './application/contarNotificacionesNoLeidas';
 import { MarcarNotificacionLeida } from './application/marcarNotificacionLeida';
 import { MarcarTodasLeidas } from './application/marcarTodasLeidas';
+import { EliminarNotificaciones } from './application/eliminarNotificaciones';
 import { FanOutComunicadoPublicado } from './application/fanOutComunicadoPublicado';
 import { FanOutComunicadoRechazado } from './application/fanOutComunicadoRechazado';
 import { FanOutEventoOficialCreado } from './application/fanOutEventoOficialCreado';
@@ -87,6 +88,7 @@ export function createNotificacionesModule(
   const contarNoLeidas = new ContarNotificacionesNoLeidas(notificacionRepo, deps.uow);
   const marcarLeida = new MarcarNotificacionLeida(notificacionRepo, deps.uow);
   const marcarTodasLeidas = new MarcarTodasLeidas(notificacionRepo, deps.uow);
+  const eliminarNotificaciones = new EliminarNotificaciones(notificacionRepo, deps.uow);
 
   const fanOutPublicado = new FanOutComunicadoPublicado(
     notificacionRepo,
@@ -131,6 +133,7 @@ export function createNotificacionesModule(
       contarNoLeidas,
       marcarLeida,
       marcarTodasLeidas,
+      eliminar: eliminarNotificaciones,
     }),
   );
 

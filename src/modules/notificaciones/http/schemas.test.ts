@@ -6,7 +6,11 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { listarNotificacionesQuerySchema } from './schemas';
+import {
+  eliminarNotificacionesSchema,
+  listarNotificacionesQuerySchema,
+  MAX_ELIMINAR_NOTIFICACIONES,
+} from './schemas';
 
 const base = { limit: '20', offset: '0' };
 
@@ -63,5 +67,37 @@ describe('listarNotificacionesQuerySchema.paginación', () => {
     { limit: '20.5', offset: '0' }, // no entero
   ])('$jso → BAD_REQUEST', (query) => {
     expect(() => listarNotificacionesQuerySchema.parse(query)).toThrow();
+  });
+});
+
+describe('eliminarNotificacionesSchema', () => {
+  const UUID_1 = '11111111-1111-4111-8111-111111111111';
+  const UUID_2 = '22222222-2222-4222-8222-222222222222';
+
+  it('acepta un UUID válido', () => {
+    const result = eliminarNotificacionesSchema.parse({ ids: [UUID_1] });
+    expect(result.ids).toEqual([UUID_1]);
+  });
+
+  it('acepta múltiples UUIDs válidos', () => {
+    const result = eliminarNotificacionesSchema.parse({ ids: [UUID_1, UUID_2] });
+    expect(result.ids).toEqual([UUID_1, UUID_2]);
+  });
+
+  it('rechaza lista vacía', () => {
+    expect(() => eliminarNotificacionesSchema.parse({ ids: [] })).toThrow();
+  });
+
+  it('rechaza body sin campo ids', () => {
+    expect(() => eliminarNotificacionesSchema.parse({})).toThrow();
+  });
+
+  it('rechaza UUID inválido', () => {
+    expect(() => eliminarNotificacionesSchema.parse({ ids: ['no-es-uuid'] })).toThrow();
+  });
+
+  it(`rechaza más de ${MAX_ELIMINAR_NOTIFICACIONES} notificaciones`, () => {
+    const demasiados = Array.from({ length: MAX_ELIMINAR_NOTIFICACIONES + 1 }, () => UUID_1);
+    expect(() => eliminarNotificacionesSchema.parse({ ids: demasiados })).toThrow();
   });
 });

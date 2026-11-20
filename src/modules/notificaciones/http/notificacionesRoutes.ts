@@ -7,7 +7,12 @@ import type { ListarNotificaciones } from '../application/listarNotificaciones';
 import type { ContarNotificacionesNoLeidas } from '../application/contarNotificacionesNoLeidas';
 import type { MarcarNotificacionLeida } from '../application/marcarNotificacionLeida';
 import type { MarcarTodasLeidas } from '../application/marcarTodasLeidas';
-import { listarNotificacionesQuerySchema, uuidParamSchema } from './schemas';
+import type { EliminarNotificaciones } from '../application/eliminarNotificaciones';
+import {
+  eliminarNotificacionesSchema,
+  listarNotificacionesQuerySchema,
+  uuidParamSchema,
+} from './schemas';
 
 // Capa HTTP del componente Notificaciones (endpoints de /notificaciones).
 // Bandeja in-app del usuario autenticado. RLS garantiza que solo vea sus
@@ -36,6 +41,7 @@ export interface NotificacionesRoutesDeps {
   contarNoLeidas: ContarNotificacionesNoLeidas;
   marcarLeida: MarcarNotificacionLeida;
   marcarTodasLeidas: MarcarTodasLeidas;
+  eliminar: EliminarNotificaciones;
 }
 
 export function notificacionesRoutes(deps: NotificacionesRoutesDeps): Router {
@@ -77,6 +83,15 @@ export function notificacionesRoutes(deps: NotificacionesRoutesDeps): Router {
     '/leer-todas',
     asyncHandler(async (req, res) => {
       const result = await deps.marcarTodasLeidas.ejecutar(requireAuth(req)!);
+      res.json({ data: result });
+    }),
+  );
+
+  router.post(
+    '/eliminar',
+    asyncHandler(async (req, res) => {
+      const body = parseBody(eliminarNotificacionesSchema, req.body);
+      const result = await deps.eliminar.ejecutar(requireAuth(req)!, body.ids);
       res.json({ data: result });
     }),
   );
