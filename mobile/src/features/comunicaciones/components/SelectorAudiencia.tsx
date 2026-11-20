@@ -3,10 +3,12 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import {
   BooksIcon,
   BuildingsIcon,
+  CertificateIcon,
   ChartLineUpIcon,
   CheckIcon,
   GearSixIcon,
   GlobeHemisphereWestIcon,
+  HandshakeIcon,
   PaletteIcon,
   ScalesIcon,
 } from 'phosphor-react-native';
@@ -62,6 +64,8 @@ export function iconoDeDecanato(nombre: string): Icono {
     return ScalesIcon;
   }
   if (clave.includes('ingenieria')) return GearSixIcon;
+  if (clave.includes('postgrado')) return CertificateIcon;
+  if (clave.includes('extension')) return HandshakeIcon;
   return BuildingsIcon;
 }
 

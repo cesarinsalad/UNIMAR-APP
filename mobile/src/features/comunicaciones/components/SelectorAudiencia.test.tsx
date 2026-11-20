@@ -2,8 +2,10 @@ import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import {
   BooksIcon,
   BuildingsIcon,
+  CertificateIcon,
   ChartLineUpIcon,
   GearSixIcon,
+  HandshakeIcon,
   PaletteIcon,
   ScalesIcon,
 } from 'phosphor-react-native';
@@ -90,7 +92,9 @@ describe('SelectorAudiencia', () => {
     expect(iconoDeDecanato('Ciencias Económicas y Sociales')).toBe(ChartLineUpIcon);
     expect(iconoDeDecanato('Ciencias Jurídicas y Políticas')).toBe(ScalesIcon);
     expect(iconoDeDecanato('INGENIERÍA Y AFINES')).toBe(GearSixIcon);
-    expect(iconoDeDecanato('Decanato de Posgrado')).toBe(BuildingsIcon);
+    expect(iconoDeDecanato('Postgrado')).toBe(CertificateIcon);
+    expect(iconoDeDecanato('Decanato de Extensión')).toBe(HandshakeIcon);
+    expect(iconoDeDecanato('Decanato de Ciencias del Mar')).toBe(BuildingsIcon);
   });
 
   it('sin elegir muestra el placeholder y ninguna opción marcada', () => {

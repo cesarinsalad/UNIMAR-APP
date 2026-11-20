@@ -1,11 +1,17 @@
 INSERT INTO roles (nombre) VALUES ('ESTUDIANTE'), ('COMUNICADOR'), ('ADMIN');
 
+-- Catálogo espejo del que fija la migración 20261119140000 (ids canónicos).
+-- Postgrado y Extensión van al final para no desplazar al decanato 5
+-- (Ingeniería y Afines), referenciado abajo y en las pruebas RLS.
 INSERT INTO decanatos (nombre) VALUES
   ('Estudios Generales'),         -- placeholders: ajustar a los reales de UNIMAR
   ('Humanidades, Artes y Educación'),
   ('Ciencias Económicas y Sociales'),
   ('Ciencias Jurídicas y Políticas'),
-  ('Ingeniería y Afines');
+  ('Ingeniería y Afines'),
+  ('Postgrado'),
+  ('Extensión')
+ON CONFLICT (nombre) DO NOTHING;
 
 -- Los roles no-estudiante se pre-aprovisionan: la API de UNIMAR no conoce
 -- los roles de la app; el upsert de login NUNCA sobrescribe el rol.
@@ -172,7 +178,7 @@ INSERT INTO eventos (titulo, descripcion, tipo, usuario_id, inicio_at, fin_at, d
 
 -- Lecturas demo para el diagnóstico de alcance del dashboard.
 -- La audiencia objetivo se calcula sobre los estudiantes registrados:
--- 61 en total (60 demo + César) y 13 en el decanato 5.
+-- 85 en total (84 demo + César) y 13 en el decanato 5.
 INSERT INTO comunicado_lecturas (comunicado_id, usuario_id)
 SELECT c.id, u.id
 FROM comunicados c
