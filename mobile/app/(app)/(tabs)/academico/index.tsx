@@ -1,41 +1,50 @@
-import { useMemo } from 'react';
-import {
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  View,
-} from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { colors, layout, spacing } from '@/shared/ui';
-import {
-  CargandoSeccion,
-  EmptyState,
-  HeaderTab,
-  SectionHeader,
-  ThemedButton,
-  ThemedText,
-  ThemedView,
-} from '@/shared/ui';
+import { HeaderTab, ThemedView } from '@/shared/ui';
 import {
   agruparHistoriasPorAno,
   particionarMaterias,
 } from '@/features/academico/helpers';
 import { useMaterias } from '@/features/academico/hooks/useMaterias';
-import { AcordeonAno } from '@/features/academico/components/AcordeonAno';
-import { MateriaActualCard } from '@/features/academico/components/MateriaActualCard';
-import { LeyendaActivo } from '@/features/academico/components/LeyendaActivo';
+import {
+  SelectorSeccionClases,
+  seccionClasesDesdeParam,
+  type SeccionClases,
+} from '@/features/academico/components/SelectorSeccionClases';
+import { SeccionHorario } from '@/features/academico/components/SeccionHorario';
+import { SeccionNotas } from '@/features/academico/components/SeccionNotas';
+import { SeccionCalculadora } from '@/features/academico/components/SeccionCalculadora';
 
 /**
- * Tab Clases (mock aprobado): header con campana, materias en curso como
- * filas de registro (nombre, profesor, horario) + historial académico
- * indexado por año —acordeón anidado: cabecera presionable con badge azul
- * sello que despliega los trimestres de ese año (la receta de la casa
- * para anclas temporales)—. La agrupación es local (helpers puros): una
- * sola query, sin refetch.
+ * Tab Clases: shell de 3 secciones intercambiables (Horario · Notas ·
+ * Calculadora) bajo el HeaderTab y un selector superior segmentado.
+ * Una sola query de materias alimenta Horario y Notas.
  */
 export default function AcademicoScreen() {
   const insets = useSafeAreaInsets();
+  const router = useRouter();
+  const { seccion: seccionParam } = useLocalSearchParams<{ seccion?: string }>();
+  const [seccion, setSeccion] = useState<SeccionClases>(() =>
+    seccionClasesDesdeParam(seccionParam ? String(seccionParam) : undefined),
+  );
+
+  useEffect(() => {
+    if (seccionParam) {
+      setSeccion(seccionClasesDesdeParam(String(seccionParam)));
+    }
+  }, [seccionParam]);
+
+  // Sincroniza la URL con la sección activa: así "Ver horario" desde Inicio
+  // fuerza Horario incluso si la tab Clases ya estaba montada en otra sección.
+  function seleccionarSeccion(nueva: SeccionClases) {
+    setSeccion(nueva);
+    router.setParams({ seccion: nueva });
+  }
+
   const materias = useMaterias();
 
   const particion = useMemo(
@@ -47,109 +56,42 @@ export default function AcademicoScreen() {
     [particion.historicas],
   );
 
-  if (materias.isPending) {
-    return (
-      <EstadoCentrado>
-        <CargandoSeccion />
-      </EstadoCentrado>
-    );
-  }
-
-  if (materias.isError) {
-    return (
-      <EstadoCentrado gap>
-        <ThemedText tone="secondary">
-          No se pudieron cargar tus clases.
-        </ThemedText>
-        <ThemedButton
-          title="Reintentar"
-          variant="tonal"
-          size="sm"
-          onPress={() => void materias.refetch()}
-        />
-      </EstadoCentrado>
-    );
-  }
+  const paddingBottom = insets.bottom + layout.bottomTabInset + spacing.lg;
+  const refrescar = () => {
+    void materias.refetch();
+  };
 
   return (
     <ThemedView variant="base" style={estilos.pantalla}>
-      <ScrollView
-        contentContainerStyle={[
-          estilos.scroll,
-          {
-            paddingTop: spacing.lg,
-            paddingBottom: insets.bottom + layout.bottomTabInset,
-          },
-        ]}
-        showsVerticalScrollIndicator={false}
-        refreshControl={
-          <RefreshControl
-            refreshing={materias.isRefetching}
-            onRefresh={() => {
-              void materias.refetch();
-            }}
-            colors={[colors.brand.primary]}
-            tintColor={colors.brand.primary}
-          />
-        }>
-        <HeaderTab
-          titulo="Clases"
-        />
+      <View style={estilos.cabecera}>
+        <HeaderTab titulo="Clases" />
+        <SelectorSeccionClases seccion={seccion} onSelect={seleccionarSeccion} />
+      </View>
 
-        {particion.actuales.length > 0 ? (
-          <>
-            <ThemedText variant="caption" weight="semibold" style={estilos.etiquetaGrupo}>
-              MATERIAS EN CURSO
-            </ThemedText>
-            {/* Sin franjas la barra siempre es sólida: la leyenda mentiría. */}
-            {particion.actuales.some((materia) => materia.franjas?.length) ? (
-              <LeyendaActivo />
-            ) : null}
-            <View style={estilos.tarjetasActuales}>
-              {particion.actuales.map((materia) => (
-                <MateriaActualCard key={materia.id} materia={materia} />
-              ))}
-            </View>
-          </>
+      <View style={estilos.contenido}>
+        {seccion === 'horario' ? (
+          <SeccionHorario
+            actuales={particion.actuales}
+            isPending={materias.isPending}
+            isError={materias.isError}
+            isRefetching={materias.isRefetching}
+            onRefetch={refrescar}
+            paddingBottom={paddingBottom}
+          />
+        ) : seccion === 'notas' ? (
+          <SeccionNotas
+            particion={particion}
+            gruposPorAno={gruposPorAno}
+            isPending={materias.isPending}
+            isError={materias.isError}
+            isRefetching={materias.isRefetching}
+            onRefetch={refrescar}
+            paddingBottom={paddingBottom}
+          />
         ) : (
-          <EmptyState
-            title="Sin materias en curso"
-            message="Cuando UNIMAR publique tu carga actual, aparecerá aquí."
-          />
+          <SeccionCalculadora paddingBottom={paddingBottom} />
         )}
-
-        <SectionHeader title="Historial académico" style={estilos.seccionHistorial} />
-        {gruposPorAno.length > 0 ? (
-          <View>
-            {gruposPorAno.map((ano, indice) => (
-              <View
-                key={ano.anio}
-                style={[estilos.bloqueAno, indice > 0 && estilos.bloqueAnoDespues]}>
-                <AcordeonAno ano={ano} />
-              </View>
-            ))}
-          </View>
-        ) : (
-          <EmptyState
-            title="Sin historial académico"
-            message="Tus materias aprobadas y reprobadas aparecerán aquí."
-          />
-        )}
-      </ScrollView>
-    </ThemedView>
-  );
-}
-
-function EstadoCentrado({
-  children,
-  gap = false,
-}: {
-  children: React.ReactNode;
-  gap?: boolean;
-}) {
-  return (
-    <ThemedView variant="base" style={[estilos.estado, gap && estilos.estadoConGap]}>
-      {children}
+      </View>
     </ThemedView>
   );
 }
@@ -159,45 +101,13 @@ const estilos = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.bg.canvas,
   },
-  scroll: {
-    padding: spacing.lg,
-  },
-  // Aire del índice de años: el primer año se separa del título de
-  // sección con 16px (menos que el 24 entre años, y que el 24 sobre el
-  // título: arriba > abajo). La proximidad interna (badge → primer
-  // trimestre a 8px, trimestres a 12px entre sí) vive en AcordeonAno.
-  bloqueAno: {
-    marginTop: spacing.lg,
-  },
-  bloqueAnoDespues: {
-    marginTop: spacing.xl,
-  },
-  // Sobretítulo del grupo vivo: la receta eyebrow de la casa
-  // (EtiquetaCategoria.mayusculas — caption + MAYÚSCULAS + tracking 0.8),
-  // en gris metadato; corona el grupo con 24px de aire según la regla de
-  // proximidad — más espacio sobre la etiqueta que entre cards (12).
-  etiquetaGrupo: {
-    marginTop: spacing.xl,
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
-    color: colors.text.secondary,
-  },
-  tarjetasActuales: {
+  cabecera: {
+    paddingTop: spacing.lg,
+    paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.sm,
     gap: spacing.md,
-    marginTop: spacing.sm,
   },
-  seccionHistorial: {
-    marginTop: spacing.xl,
-  },
-  estado: {
+  contenido: {
     flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: spacing.xl,
-    gap: spacing.sm,
-    backgroundColor: colors.bg.canvas,
-  },
-  estadoConGap: {
-    gap: spacing.lg,
   },
 });

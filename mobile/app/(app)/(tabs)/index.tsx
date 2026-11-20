@@ -108,7 +108,12 @@ export default function HomeScreen() {
               <EnlaceSeccion
                 etiqueta="Ver horario"
                 descripcion="Ir a tus materias y horario"
-                onPress={() => router.navigate('/academico')}
+                onPress={() =>
+                  router.navigate({
+                    pathname: '/academico',
+                    params: { seccion: 'horario' },
+                  })
+                }
               />
             }
           />
