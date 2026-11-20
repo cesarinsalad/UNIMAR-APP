@@ -36,7 +36,6 @@ export interface InputEvento {
   inicioAt: string;
   finAt: string | null;
   diaCompleto: boolean;
-  recordatorioMinutos: number | null;
   /** Ubicación opcional (aula, sala, edificio); null la limpia. */
   lugar: string | null;
   /** Solo OFICIAL; null en PERSONAL (el BFF lo aplica solo a oficiales). */
@@ -51,7 +50,6 @@ export async function crearEvento(input: InputEvento): Promise<Evento> {
     inicio_at: input.inicioAt,
     fin_at: input.finAt ?? undefined,
     dia_completo: input.diaCompleto,
-    recordatorio_minutos: input.recordatorioMinutos ?? undefined,
     lugar: input.lugar ?? undefined,
     decanato_ids: input.decanatoIds ?? undefined,
   });
@@ -69,7 +67,6 @@ export async function editarEvento(
     inicio_at: patch.inicioAt,
     fin_at: patch.finAt,
     dia_completo: patch.diaCompleto,
-    recordatorio_minutos: patch.recordatorioMinutos,
     lugar: patch.lugar,
     // null = "sin audiencia" (institucional/feriado): se omite, el PATCH no
     // acepta null y omitir deja la audiencia existente intacta.

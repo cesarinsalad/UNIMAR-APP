@@ -1,13 +1,14 @@
 import {
   ActivityIndicator,
   Image,
+  Platform,
   Pressable,
   ScrollView,
   Share,
   StyleSheet,
   View,
 } from 'react-native';
-import { Stack, router, useLocalSearchParams } from 'expo-router';
+import { Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ArrowLeft, ShareNetwork as ShareIcon } from 'phosphor-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -32,6 +33,7 @@ import { useTransicionComunicado } from '@/features/comunicaciones/hooks/useMuta
 import { useSesionStore } from '@/features/identidad/store/sesion.store';
 import type { Comunicado } from '@/features/comunicaciones/types';
 import { ApiError } from '@/shared/api/axios';
+import { volverA } from '@/shared/lib/navegacion';
 import { haceRelativo, minutosLectura } from '@/shared/lib/tiempo';
 import { colors, elevation, layout, radius, spacing } from '@/shared/ui';
 import { EstadoCentrado, ThemedButton, ThemedText, ThemedView } from '@/shared/ui';
@@ -41,6 +43,13 @@ const FORMATO_FECHA_LARGA = new Intl.DateTimeFormat('es-VE', {
   dateStyle: 'long',
   timeStyle: 'short',
 });
+
+/**
+ * Origen del detalle sin historial: el feed en nativo y la consola en web
+ * (la compuerta del staff rebotaría el feed a /gestion).
+ */
+const ORIGEN_DETALLE: Parameters<typeof volverA>[0] =
+  Platform.OS === 'web' ? '/gestion?seccion=comunicados' : '/comunicados';
 
 /**
  * Transiciones del ciclo editorial que el DETALLE ofrece: publicar y
@@ -196,7 +205,7 @@ function DetalleLector({
   return (
     <View style={estilos.flex}>
       <View style={[estilos.filaBotones, { top: spacing.md }]}>
-        <BotonCircular label="Volver" onPress={() => router.back()}>
+        <BotonCircular label="Volver" onPress={() => volverA(ORIGEN_DETALLE)}>
           <ArrowLeft size={20} color={colors.brand.primary} weight="bold" />
         </BotonCircular>
         <BotonCircular

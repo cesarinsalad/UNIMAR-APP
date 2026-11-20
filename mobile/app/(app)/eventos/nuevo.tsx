@@ -1,15 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   KeyboardAvoidingView,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   Switch,
   View,
 } from 'react-native';
-import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { Stack, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ArrowLeftIcon, LockSimpleIcon } from 'phosphor-react-native';
+import { ArrowLeftIcon, BellIcon, LockSimpleIcon } from 'phosphor-react-native';
 
 import {
   crearEvento,
@@ -21,8 +22,8 @@ import {
   audienciaParaEvento,
   finPredeterminado,
   mensajeErrorEvento,
+  notaRecordatorioEstandar,
   nuevaFechaSana,
-  PRESETS_RECORDATORIO,
   sincronizarCambioFecha,
   sincronizarCambioHoraInicio,
   tieneErroresEvento,
@@ -51,12 +52,21 @@ import {
   radius,
   spacing,
 } from '@/shared/ui';
+import { volverA } from '@/shared/lib/navegacion';
 
 /**
  * Formulario crear/editar evento de la pantalla móvil (/eventos/nuevo).
  * El mismo screen sirve de editor via `?id=`; en edición el tipo se
  * congela (el contrato no deja cambiarlo).
  */
+
+/**
+ * Origen del formulario: en nativo se llega desde la Agenda (pestaña) y
+ * desde la hoja de evento; en web el staff solo entra por URL, así que la
+ * casa es la consola (la compuerta web rebotaría la Agenda a /gestion).
+ */
+const ORIGEN_EVENTOS: Parameters<typeof volverA>[0] =
+  Platform.OS === 'web' ? '/gestion?seccion=eventos' : '/calendario';
 
 /** Tipos ofrecidos en el formulario según el rol del usuario. */
 function tiposDisponibles(rol: Rol | undefined): TipoEvento[] {
@@ -85,7 +95,6 @@ export default function FormularioEventoScreen() {
   const [lugar, setLugar] = useState('');
   const [conFin, setConFin] = useState(true);
   const [diaCompleto, setDiaCompleto] = useState(false);
-  const [recordatorio, setRecordatorio] = useState<number | null>(null);
   const [seleccion, setSeleccion] = useState<number[] | null>(null);
   const [tocado, setTocado] = useState(false);
   const [errorServidor, setErrorServidor] = useState<string | null>(null);
@@ -122,7 +131,6 @@ export default function FormularioEventoScreen() {
         setFin(null);
         setConFin(false);
       }
-      setRecordatorio(evento.recordatorioMinutos);
       setSeleccion(evento.decanatoIds);
     }
   }, [esEdicion, detalle.data]);
@@ -169,7 +177,6 @@ export default function FormularioEventoScreen() {
       inicioAt: inicio.toISOString(),
       finAt: conFin ? (fin ?? finPredeterminado(inicio)).toISOString() : null,
       diaCompleto,
-      recordatorioMinutos: recordatorio,
       lugar: lugar.trim().length > 0 ? lugar.trim() : null,
       decanatoIds: audiencia,
     };
@@ -184,7 +191,7 @@ export default function FormularioEventoScreen() {
       } else {
         await crear.mutateAsync(payload);
       }
-      router.back();
+      volverA(ORIGEN_EVENTOS);
     } catch (e) {
       setErrorServidor(mensajeErrorEvento(e));
     }
@@ -241,7 +248,7 @@ export default function FormularioEventoScreen() {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}>
           <View style={estilos.cabecera}>
-            <BotonCircular label="Volver" onPress={() => router.back()}>
+            <BotonCircular label="Volver" onPress={() => volverA(ORIGEN_EVENTOS)}>
               <ArrowLeftIcon size={20} color={colors.brand.primary} weight="bold" />
             </BotonCircular>
             <ThemedText variant="subtitle" weight="semibold" style={estilos.tituloFecha}>
@@ -327,7 +334,7 @@ export default function FormularioEventoScreen() {
                 Fecha y horario
               </ThemedText>
               <ThemedText variant="caption" tone="secondary">
-                Cuándo ocurre y cuándo avisar
+                Cuándo ocurre el evento
               </ThemedText>
             </View>
 
@@ -409,18 +416,12 @@ export default function FormularioEventoScreen() {
               </ThemedText>
             ) : null}
 
-            <Campo label="Alerta">
-              <Select<number | null>
-                valor={recordatorio}
-                opciones={PRESETS_RECORDATORIO.map((p) => ({
-                  valor: p.minutos,
-                  etiqueta: p.minutos === null ? 'Sin alerta' : p.etiqueta,
-                }))}
-                onChange={setRecordatorio}
-                placeholder="Sin alerta"
-                titulo="Alerta de recordatorio"
-              />
-            </Campo>
+            <View style={estilos.notaRecordatorio}>
+              <BellIcon size={16} color={colors.text.secondary} weight="regular" />
+              <ThemedText variant="caption" tone="secondary" style={estilos.notaRecordatorioTexto}>
+                {notaRecordatorioEstandar(diaCompleto)}
+              </ThemedText>
+            </View>
           </Card>
 
           {tipo === 'OFICIAL' ? (
@@ -613,5 +614,13 @@ const estilos = StyleSheet.create({
   },
   errorRango: {
     color: colors.status.danger,
+  },
+  notaRecordatorio: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  notaRecordatorioTexto: {
+    flex: 1,
   },
 });

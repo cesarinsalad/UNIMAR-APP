@@ -45,7 +45,6 @@ export class EditarEvento {
         inicioAt: input.inicioAt,
         finAt: input.finAt,
         diaCompleto: input.diaCompleto,
-        recordatorioMinutos: input.recordatorioMinutos,
         lugar: input.lugar,
         decanatoIds: input.decanatoIds,
       });

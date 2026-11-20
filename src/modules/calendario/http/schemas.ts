@@ -27,7 +27,6 @@ export const crearEventoSchema = z
     inicio_at: isoDateTime,
     fin_at: isoDateTime.nullable().optional(),
     dia_completo: z.boolean().optional(),
-    recordatorio_minutos: z.number().int().nonnegative().nullable().optional(),
     lugar: z
       .string()
       .trim()
@@ -61,7 +60,6 @@ export const editarEventoSchema = z
     inicio_at: isoDateTime.optional(),
     fin_at: isoDateTime.nullable().optional(),
     dia_completo: z.boolean().optional(),
-    recordatorio_minutos: z.number().int().nonnegative().nullable().optional(),
     lugar: z
       .string()
       .trim()

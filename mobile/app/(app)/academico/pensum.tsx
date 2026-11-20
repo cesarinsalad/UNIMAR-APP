@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
-import { Stack, router } from 'expo-router';
+import { Stack } from 'expo-router';
 import { ArrowLeftIcon } from 'phosphor-react-native';
 
 import {
@@ -12,6 +12,7 @@ import { PensumSection } from '@/features/academico/components/PensumSection';
 import { useMaterias } from '@/features/academico/hooks/useMaterias';
 import { usePensum } from '@/features/academico/hooks/usePensum';
 import { usePerfil } from '@/features/academico/hooks/usePerfil';
+import { volverA } from '@/shared/lib/navegacion';
 import { colors, spacing } from '@/shared/ui';
 import { BotonCircular, EstadoCentrado, ThemedText, ThemedView } from '@/shared/ui';
 
@@ -77,13 +78,9 @@ export default function PensumScreen() {
   );
 }
 
-/** El back circular blindado de la casa: fallback al Perfil (tab de origen). */
+/** El back circular blindado: fallback al Perfil (tab de origen). */
 function volver() {
-  if (router.canGoBack()) {
-    router.back();
-  } else {
-    router.replace('/perfil');
-  }
+  volverA('/perfil');
 }
 
 const estilos = StyleSheet.create({

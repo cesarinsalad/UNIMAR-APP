@@ -1,10 +1,11 @@
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { ArrowLeftIcon, CheckIcon } from 'phosphor-react-native';
 
 import { colors, radius, spacing, touchTarget, typography } from '@/shared/ui';
 import { BotonCircular, ThemedText, ThemedView } from '@/shared/ui';
 import { rutaParaNotificacion } from '@/shared/notifications';
+import { volverA } from '@/shared/lib/navegacion';
 import { useNoLeidas } from '@/features/notificaciones/hooks/useNoLeidas';
 import { useMarcarLeida } from '@/features/notificaciones/hooks/useMarcarLeida';
 import { useMarcarTodasLeidas } from '@/features/notificaciones/hooks/useMarcarTodasLeidas';
@@ -18,6 +19,13 @@ import type { Notificacion } from '@/features/notificaciones/types';
  * acción de lectura masiva forman una sola unidad de control: la acción
  * es texto quieto, no un botón fantasma que compita con el titular.
  */
+/**
+ * Origen de la bandeja sin historial: la consola en web (la compuerta del
+ * staff rebotaría `/`) y el Inicio en nativo.
+ */
+const ORIGEN_BANDEJA: Parameters<typeof volverA>[0] =
+  Platform.OS === 'web' ? '/gestion' : '/';
+
 export default function NotificacionesScreen() {
   const noLeidas = useNoLeidas();
   const marcarLeida = useMarcarLeida();
@@ -25,11 +33,7 @@ export default function NotificacionesScreen() {
   const total = noLeidas.data?.total ?? 0;
 
   function volver() {
-    if (router.canGoBack()) {
-      router.back();
-    } else {
-      router.replace('/');
-    }
+    volverA(ORIGEN_BANDEJA);
   }
 
   function abrir(notificacion: Notificacion) {

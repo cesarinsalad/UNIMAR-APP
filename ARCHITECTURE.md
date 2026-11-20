@@ -97,10 +97,10 @@ eventos(id, titulo, descripcion,
         tipo CHECK (OFICIAL|PERSONAL),
         usuario_id uuid REFERENCES usuarios(id),           -- siempre NOT NULL: propietario/creador
         inicio_at timestamptz, fin_at timestamptz,
-        dia_completo bool, recordatorio_minutos, created_at)
+        dia_completo bool, created_at)
 evento_audiencias(evento_id, decanato_id)                  -- mismo patrón de audiencias
-evento_recordatorios_enviados(evento_id, usuario_id, enviado_at)
-                                                          -- idempotencia del job de recordatorios (solo sistema)
+evento_recordatorios_enviados(evento_id, hito, usuario_id, enviado_at)
+                                                          -- idempotencia por hito del job de recordatorios (solo sistema)
 
 notificaciones(id, usuario_id → usuarios, tipo, titulo, cuerpo,
                referencia_id, leida bool, created_at)

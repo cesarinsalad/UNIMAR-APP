@@ -1,6 +1,7 @@
 import type { UnitOfWork } from '../../../shared/kernel/unitOfWork';
 import type { DbTx } from '../../../shared/kernel/db';
 import type { IEventoRepository } from '../domain/ports';
+import { textoRecordatorio, type RecordatorioPendiente } from '../domain/evento';
 import type {
   INotificadorInApp,
   IProveedorTokens,
@@ -8,16 +9,21 @@ import type {
 } from '../../../shared/kernel/notificacion';
 
 /**
- * Job en background que envía recordatorios de eventos próximos.
+ * Job en background que envía recordatorios estándar de eventos próximos.
+ *
+ * Todos los eventos disparan dos hitos automáticos (`DIA_ANTES` y `PROXIMO`):
+ *  - Con hora (`dia_completo = false`): 24 h antes y 2 h antes.
+ *  - Todo el día (`dia_completo = true`): día anterior 9:00 a. m. y mismo día
+ *    8:00 a. m. hora Venezuela (`America/Caracas`, UTC-4).
  *
  * Fase DENTRO del tx (modo sistema, sin claims — `uow.run`):
- *  1. Buscar eventos cuyo momento de recordatorio haya caído en la ventana
+ *  1. Buscar pares `(evento, hito)` cuyo disparo haya caído en la ventana
  *     `[now() - ventanaSegundos, now()]`.
  *  2. Resolver destinatarios: dueño (PERSONAL), participantes + audiencia
  *     de decanato (OFICIAL con decanatoIds) o solo participantes (OFICIAL
  *     global), y audiencia completa (INSTITUCIONAL/FERIADO).
- *  3. Filtrar los que ya recibieron el recordatorio (idempotencia vía
- *     `evento_recordatorios_enviados`).
+ *  3. Filtrar los que ya recibieron ese hito (idempotencia vía
+ *     `evento_recordatorios_enviados` con PK `(evento_id, hito, usuario_id)`).
  *  4. Insertar UNA notificación in-app por destinatario.
  *  5. Marcar como enviados.
  *
@@ -32,7 +38,7 @@ import type {
 export interface RecordatoriosJobOptions {
   /** Cada cuánto se ejecuta. Por defecto: 60s. */
   intervalMs?: number;
-  /** Ventana hacia atrás para considerar "vencido". Por defecto: 60s. */
+  /** Ventana hacia atrás para considerar "vencido". Por defecto: 120s. */
   ventanaSegundos?: number;
   logger?: { error: (...args: unknown[]) => void };
 }
@@ -71,32 +77,27 @@ export class RecordatoriosJob {
   }
 
   async ejecutarUnaVez(): Promise<void> {
-    const ventanaSegundos = this.options.ventanaSegundos ?? 60;
+    const ventanaSegundos = this.options.ventanaSegundos ?? 120;
     await this.uow.run(async (tx) => {
       const candidatos = await this.eventoRepo.eventosConRecordatorioPendiente(
         tx,
         ventanaSegundos,
       );
-      for (const evento of candidatos) {
-        await this.procesarEvento(tx, evento);
+      for (const candidato of candidatos) {
+        await this.procesarRecordatorio(tx, candidato);
       }
     });
   }
 
-  private async procesarEvento(
+  private async procesarRecordatorio(
     tx: DbTx,
-    evento: Awaited<ReturnType<IEventoRepository['eventosConRecordatorioPendiente']>>[number],
+    { evento, hito }: RecordatorioPendiente,
   ): Promise<void> {
     const destinatarios = await this.eventoRepo.destinatariosDeEvento(tx, evento);
-    const nuevos = await this.eventoRepo.filtrarYaEnviados(tx, evento.id, destinatarios);
+    const nuevos = await this.eventoRepo.filtrarYaEnviados(tx, evento.id, hito, destinatarios);
     if (nuevos.length === 0) return;
 
-    const minutos = evento.recordatorioMinutos ?? 0;
-    const titulo = `Recordatorio: ${evento.titulo}`;
-    const cuerpo =
-      minutos === 0
-        ? 'El evento comienza ahora'
-        : `El evento comienza en ${minutos} minutos`;
+    const { titulo, cuerpo } = textoRecordatorio(evento, hito);
 
     await this.notifRepo.crearMasivo(tx, {
       usuarioIds: nuevos,
@@ -114,6 +115,6 @@ export class RecordatoriosJob {
       );
     }
 
-    await this.eventoRepo.marcarRecordatoriosEnviados(tx, evento.id, nuevos);
+    await this.eventoRepo.marcarRecordatoriosEnviados(tx, evento.id, hito, nuevos);
   }
 }

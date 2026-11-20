@@ -4,10 +4,9 @@ import { ApiError } from '@/shared/api/axios';
 import {
   ajustarDiaCompleto,
   audienciaParaEvento,
-  etiquetaRecordatorioMinutos,
   finPredeterminado,
   mensajeErrorEvento,
-  PRESETS_RECORDATORIO,
+  notaRecordatorioEstandar,
   sincronizarCambioFecha,
   sincronizarCambioHoraInicio,
   tieneErroresEvento,
@@ -93,13 +92,6 @@ describe('ajustarDiaCompleto', () => {
   });
 });
 
-describe('PRESETS_RECORDATORIO', () => {
-  it('los 5 presets pactados y el primero es "sin recordatorio"', () => {
-    expect(PRESETS_RECORDATORIO).toHaveLength(5);
-    expect(PRESETS_RECORDATORIO.map((p) => p.minutos)).toEqual([null, 15, 30, 60, 1440]);
-  });
-});
-
 describe('audienciaParaEvento', () => {
   it('PERSONAL → null (no aplica)', () => {
     expect(audienciaParaEvento('ESTUDIANTE', 'PERSONAL', 5, [3])).toBeNull();
@@ -122,27 +114,17 @@ describe('audienciaParaEvento', () => {
   });
 });
 
-describe('etiquetaRecordatorioMinutos', () => {
-  it('null → sin chip', () => {
-    expect(etiquetaRecordatorioMinutos(null)).toBeNull();
+describe('notaRecordatorioEstandar', () => {
+  it('indica 1 día antes y 2 horas antes para eventos con hora', () => {
+    expect(notaRecordatorioEstandar(false)).toBe(
+      'Recordatorio automático: 1 día antes y 2 horas antes del inicio.',
+    );
   });
 
-  it.each([
-    [15, 'Avisa 15 minutos antes'],
-    [30, 'Avisa 30 minutos antes'],
-    [60, 'Avisa 1 hora antes'],
-    [1440, 'Avisa 1 día antes'],
-  ])('preset %v → %s', (minutos, esperado) => {
-    expect(etiquetaRecordatorioMinutos(minutos)).toBe(esperado);
-  });
-
-  it('valor arbitrario <60 → texto generado', () => {
-    expect(etiquetaRecordatorioMinutos(45)).toBe('Avisa 45 min antes');
-  });
-
-  it('valor arbitrario en horas exactas', () => {
-    expect(etiquetaRecordatorioMinutos(120)).toBe('Avisa 2 h antes');
-    expect(etiquetaRecordatorioMinutos(90)).toBe('Avisa 1.5 h antes');
+  it('indica día anterior 9:00 a. m. y mismo día 8:00 a. m. para todo el día', () => {
+    expect(notaRecordatorioEstandar(true)).toBe(
+      'Recordatorio automático: el día anterior a las 9:00 a. m. y el mismo día a las 8:00 a. m.',
+    );
   });
 });
 

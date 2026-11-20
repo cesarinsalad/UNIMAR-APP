@@ -52,7 +52,6 @@ function makeEvento(overrides: Partial<Evento> = {}): Evento {
     inicioAt: new Date('2030-01-01T10:00:00Z'),
     finAt: null,
     diaCompleto: false,
-    recordatorioMinutos: null,
     lugar: null,
     organizadorNombre: 'UNIMAR',
     createdAt: new Date(),
@@ -83,7 +82,6 @@ function makeRepo(initial: Evento | null = null): { repo: IEventoRepository; cal
         inicioAt: new Date(input.inicioAt),
         finAt: input.finAt ? new Date(input.finAt) : null,
         diaCompleto: input.diaCompleto,
-        recordatorioMinutos: input.recordatorioMinutos,
       });
       store = creado;
       return creado;
@@ -123,7 +121,7 @@ function makeRepo(initial: Evento | null = null): { repo: IEventoRepository; cal
     },
     eventosConRecordatorioPendiente: async () => [],
     destinatariosDeEvento: async () => [],
-    filtrarYaEnviados: async (_tx, _id, ids) => ids,
+    filtrarYaEnviados: async (_tx, _id, _hito, ids) => ids,
     marcarRecordatoriosEnviados: async () => undefined,
     participar: async (_tx, id, usuarioId) => {
       calls.push({ method: 'participar', args: [id, usuarioId] });

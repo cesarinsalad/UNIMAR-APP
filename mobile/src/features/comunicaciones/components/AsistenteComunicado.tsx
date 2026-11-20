@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { BackHandler, Keyboard, Platform, StyleSheet, View } from 'react-native';
-import { router, useNavigation } from 'expo-router';
+import { useNavigation } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, {
   FadeIn,
@@ -31,6 +31,7 @@ import { useHistorialEditor } from '../hooks/useHistorialEditor';
 import { useDecanatos } from '@/features/identidad/hooks/useDecanatos';
 import { useSesionStore } from '@/features/identidad/store/sesion.store';
 import { ApiError } from '@/shared/api/axios';
+import { volverA } from '@/shared/lib/navegacion';
 import { ModalConfirmacion } from '@/shared/ui/ModalConfirmacion';
 import { colors, spacing } from '@/shared/ui/theme';
 import { etiquetaCategoriaComunicado, type CategoriaComunicado } from '../categorias';
@@ -47,6 +48,9 @@ interface Props {
   id?: string;
   datosIniciales: Comunicado | null;
 }
+
+/** Origen del editor: la sección de comunicados de la consola de staff. */
+const ORIGEN_EDITOR = '/gestion?seccion=comunicados' as const;
 
 function serializarSeleccion(seleccion: number[] | null): string {
   return seleccion === null ? 'null' : [...seleccion].sort((a, b) => a - b).join(',');
@@ -251,7 +255,7 @@ export function AsistenteComunicado({ id, datosIniciales }: Props) {
       setPaso((pasoActual) => (pasoActual - 1) as PasoAsistente);
       return;
     }
-    router.back();
+    volverA(ORIGEN_EDITOR);
   }
 
   function siguiente() {
@@ -445,7 +449,7 @@ export function AsistenteComunicado({ id, datosIniciales }: Props) {
       // pantalla: no se apaga un frame antes de salir.
       permitirSalidaRef.current = true;
       if (navegacion.isFocused()) {
-        router.back();
+        volverA(ORIGEN_EDITOR);
         return;
       }
     }

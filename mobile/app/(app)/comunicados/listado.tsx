@@ -7,9 +7,10 @@ import {
   type ListRenderItemInfo,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useLocalSearchParams, router } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { ArrowLeftIcon } from 'phosphor-react-native';
 
+import { volverA } from '@/shared/lib/navegacion';
 import { aplanarPaginas } from '@/shared/lib/paginar';
 import { colors, spacing } from '@/shared/ui';
 import {
@@ -56,7 +57,7 @@ export default function ListadoNoticiasScreen() {
     <ThemedView variant="base" style={estilos.pantalla}>
       <View style={estilos.encabezado}>
         <View style={estilos.filaEncabezado}>
-          <BotonCircular label="Volver" onPress={() => router.back()}>
+          <BotonCircular label="Volver" onPress={() => volverA('/comunicados')}>
             <ArrowLeftIcon size={20} color={colors.brand.primary} weight="bold" />
           </BotonCircular>
           <HeaderTab titulo="Noticias" />

@@ -42,7 +42,6 @@ function makeEvento(overrides: Partial<Evento> = {}): Evento {
     inicioAt: new Date('2030-01-01T10:00:00Z'),
     finAt: null,
     diaCompleto: false,
-    recordatorioMinutos: null,
     lugar: null,
     organizadorNombre: 'UNIMAR',
     createdAt: new Date(),

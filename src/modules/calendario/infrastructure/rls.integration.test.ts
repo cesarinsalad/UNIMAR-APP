@@ -763,7 +763,7 @@ describe.skipIf(!RUN_DB_TESTS)('RLS Calendario (ABAC)', () => {
 
         await expect(
           c.query(
-            'INSERT INTO evento_recordatorios_enviados (evento_id, usuario_id) VALUES ($1, $2)',
+            "INSERT INTO evento_recordatorios_enviados (evento_id, hito, usuario_id) VALUES ($1, 'DIA_ANTES', $2)",
             [evs.oficialAdminGlobal, u.est5],
           ),
         ).rejects.toMatchObject({ code: '42501' });
@@ -803,18 +803,22 @@ describe.skipIf(!RUN_DB_TESTS)('RLS Calendario (ABAC)', () => {
 
       try {
         const sys = await pool.connect();
-        // INSERT en modo sistema
+        // INSERT en modo sistema (ambos hitos por separado gracias a PK compuesta)
         await sys.query(
-          'INSERT INTO evento_recordatorios_enviados (evento_id, usuario_id) VALUES ($1, $2)',
+          "INSERT INTO evento_recordatorios_enviados (evento_id, hito, usuario_id) VALUES ($1, 'DIA_ANTES', $2)",
           [evId, userId],
         );
-        // SELECT en modo sistema: debe ver la fila
-        const r = await sys.query<{ count: string }>(
+        await sys.query(
+          "INSERT INTO evento_recordatorios_enviados (evento_id, hito, usuario_id) VALUES ($1, 'PROXIMO', $2)",
+          [evId, userId],
+        );
+        // SELECT en modo sistema: debe ver ambas filas
+        const r = await sys.query<{ count: number }>(
           'SELECT count(*)::int AS count FROM evento_recordatorios_enviados WHERE evento_id = $1',
           [evId],
         );
         sys.release();
-        expect(r.rows[0]!.count).toBe(1);
+        expect(r.rows[0]!.count).toBe(2);
       } finally {
         await c.query('DELETE FROM evento_recordatorios_enviados WHERE evento_id = $1', [evId]);
         await c.query('DELETE FROM eventos WHERE id = $1', [evId]);

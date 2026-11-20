@@ -44,7 +44,6 @@ export class CrearEvento {
         inicioAt: input.inicioAt,
         finAt: input.finAt ?? null,
         diaCompleto: input.diaCompleto ?? false,
-        recordatorioMinutos: input.recordatorioMinutos ?? null,
         lugar: input.lugar ?? null,
       });
 

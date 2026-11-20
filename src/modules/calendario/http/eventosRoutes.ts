@@ -72,7 +72,6 @@ export function eventosRoutes(deps: EventosRoutesDeps): Router {
         inicioAt: body.inicio_at,
         finAt: body.fin_at ?? null,
         diaCompleto: body.dia_completo ?? false,
-        recordatorioMinutos: body.recordatorio_minutos ?? null,
         lugar: body.lugar ?? null,
         decanatoIds: body.decanato_ids ?? [],
       });
@@ -137,7 +136,6 @@ export function eventosRoutes(deps: EventosRoutesDeps): Router {
         inicioAt: body.inicio_at,
         finAt: body.fin_at,
         diaCompleto: body.dia_completo,
-        recordatorioMinutos: body.recordatorio_minutos,
         lugar: body.lugar,
         decanatoIds: body.decanato_ids,
       });

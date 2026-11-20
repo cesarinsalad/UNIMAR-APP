@@ -34,7 +34,6 @@ export interface Evento {
   inicioAt: Date;
   finAt: Date | null;
   diaCompleto: boolean;
-  recordatorioMinutos: number | null;
   /** Ubicación opcional (aula, sala, edificio). */
   lugar: string | null;
   /**
@@ -63,7 +62,6 @@ export interface CrearEventoInput {
   inicioAt: string;
   finAt?: string | null;
   diaCompleto?: boolean;
-  recordatorioMinutos?: number | null;
   lugar?: string | null;
   /** Audiencia: aplica solo a OFICIAL; `[]` = GLOBAL. */
   decanatoIds?: number[];
@@ -71,6 +69,31 @@ export interface CrearEventoInput {
 
 /** No se permite cambiar el tipo de un evento (semánticamente incompatible). */
 export type EditarEventoInput = Partial<Omit<CrearEventoInput, 'tipo'>>;
+
+export const HITOS_RECORDATORIO = ['DIA_ANTES', 'PROXIMO'] as const;
+export type HitoRecordatorio = (typeof HITOS_RECORDATORIO)[number];
+
+export interface RecordatorioPendiente {
+  evento: Evento;
+  hito: HitoRecordatorio;
+}
+
+export function textoRecordatorio(
+  evento: Pick<Evento, 'titulo' | 'diaCompleto'>,
+  hito: HitoRecordatorio,
+): { titulo: string; cuerpo: string } {
+  const titulo = `Recordatorio: ${evento.titulo}`;
+  if (evento.diaCompleto) {
+    return {
+      titulo,
+      cuerpo: hito === 'DIA_ANTES' ? 'El evento es mañana' : 'El evento es hoy',
+    };
+  }
+  return {
+    titulo,
+    cuerpo: hito === 'DIA_ANTES' ? 'El evento comienza mañana' : 'El evento comienza en 2 horas',
+  };
+}
 
 /**
  * Formatea la entidad organizadora a partir del nombre del decanato del creador.

@@ -1,10 +1,11 @@
 import { StyleSheet, View } from 'react-native';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ArrowLeftIcon } from 'phosphor-react-native';
 
 import { useComunicadoDetalle } from '@/features/comunicaciones/hooks/useComunicadoDetalle';
 import { AsistenteComunicado } from '@/features/comunicaciones/components/AsistenteComunicado';
+import { volverA } from '@/shared/lib/navegacion';
 import { BotonCircular } from '@/shared/ui/BotonCircular';
 import { ThemedButton } from '@/shared/ui/ThemedButton';
 import { ThemedText } from '@/shared/ui/ThemedText';
@@ -20,7 +21,9 @@ export default function FormularioComunicadoScreen() {
     return (
       <View style={[estilos.pantalla, { paddingTop: insets.top }]}>
         <View style={estilos.cabecera}>
-          <BotonCircular label="Volver" onPress={() => router.back()}>
+          <BotonCircular
+            label="Volver"
+            onPress={() => volverA('/gestion?seccion=comunicados')}>
             <ArrowLeftIcon size={20} color={colors.brand.primary} weight="bold" />
           </BotonCircular>
           <ThemedText variant="body" weight="semibold" style={estilos.titulo}>

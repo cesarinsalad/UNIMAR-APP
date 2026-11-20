@@ -380,4 +380,169 @@ describe.skipIf(!RUN_DB_TESTS)('Repo Calendario: listar agenda', () => {
       }
     }
   });
+
+  it('recordatorios estándar: detecta DIA_ANTES/PROXIMO (con hora y todo el día) y resetea al reprogramar', async () => {
+    const ts = Date.now();
+    const datos = await (async () => {
+      const setup = await pool.connect();
+      try {
+        await setup.query('BEGIN');
+        const u = await setup.query<{ id: string }>(
+          "INSERT INTO usuarios (cedula, nombre, email, rol_id, decanato_id) VALUES ($1, 'RECSTD', $2, (SELECT id FROM roles WHERE nombre='ESTUDIANTE'), 5) RETURNING id",
+          [`RECSTD-${ts}`, `recstd-${ts}@test.ve`],
+        );
+        const userId = u.rows[0]!.id;
+
+        await setup.query('SELECT set_config($1, $2, true)', [
+          'request.jwt.claims',
+          claimsFor(userId, 'ESTUDIANTE', 5),
+        ]);
+
+        const evDiaAntes = await setup.query<{ id: string }>(
+          "INSERT INTO eventos (titulo, tipo, usuario_id, inicio_at) VALUES ('Estándar 24h', 'PERSONAL', $1, now() + interval '24 hours' - interval '30 seconds') RETURNING id",
+          [userId],
+        );
+        const evProximo = await setup.query<{ id: string }>(
+          "INSERT INTO eventos (titulo, tipo, usuario_id, inicio_at) VALUES ('Estándar 2h', 'PERSONAL', $1, now() + interval '2 hours' - interval '30 seconds') RETURNING id",
+          [userId],
+        );
+
+        // Evento de todo el día cuyo hito DIA_ANTES (día anterior 09:00 VET) sea la marca 09:00 VET más reciente <= now().
+        const evTodoDia = await setup.query<{ id: string; edad_segundos: number }>(
+          `WITH marca_ref AS (
+             SELECT
+               CASE
+                 WHEN (now() AT TIME ZONE 'America/Caracas')::time >= TIME '09:00:00' THEN
+                   ((now() AT TIME ZONE 'America/Caracas')::date + TIME '09:00:00') AT TIME ZONE 'America/Caracas'
+                 ELSE
+                   (((now() AT TIME ZONE 'America/Caracas')::date - 1) + TIME '09:00:00') AT TIME ZONE 'America/Caracas'
+               END AS marca
+           ),
+           ins AS (
+             INSERT INTO eventos (titulo, tipo, usuario_id, inicio_at, dia_completo)
+             SELECT
+               'Todo el día estándar',
+               'PERSONAL',
+               $1,
+               (((marca AT TIME ZONE 'America/Caracas')::date + 1) + TIME '00:00:00') AT TIME ZONE 'America/Caracas',
+               true
+             FROM marca_ref
+             RETURNING id
+           )
+           SELECT ins.id, EXTRACT(EPOCH FROM (now() - marca_ref.marca))::double precision AS edad_segundos
+           FROM ins, marca_ref`,
+          [userId],
+        );
+
+        await setup.query('COMMIT');
+        return {
+          userId,
+          evDiaAntesId: evDiaAntes.rows[0]!.id,
+          evProximoId: evProximo.rows[0]!.id,
+          evTodoDiaId: evTodoDia.rows[0]!.id,
+          edadTodoDiaSegundos: evTodoDia.rows[0]!.edad_segundos,
+        };
+      } catch (err) {
+        await setup.query('ROLLBACK');
+        throw err;
+      } finally {
+        setup.release();
+      }
+    })();
+
+    try {
+      const sysPool = new Pool({ connectionString: DATABASE_URL });
+      try {
+        const sys = await sysPool.connect();
+        try {
+          const tx = sys as unknown as DbTx;
+
+          const pendientes = await repo.eventosConRecordatorioPendiente(tx, 120);
+          expect(
+            pendientes.some(
+              (p) => p.evento.id === datos.evDiaAntesId && p.hito === 'DIA_ANTES',
+            ),
+          ).toBe(true);
+          expect(
+            pendientes.some(
+              (p) => p.evento.id === datos.evProximoId && p.hito === 'PROXIMO',
+            ),
+          ).toBe(true);
+
+          const ventanaTodoDia = Math.ceil(datos.edadTodoDiaSegundos) + 30;
+          const pendientesTodoDia = await repo.eventosConRecordatorioPendiente(
+            tx,
+            ventanaTodoDia,
+          );
+          expect(
+            pendientesTodoDia.some(
+              (p) => p.evento.id === datos.evTodoDiaId && p.hito === 'DIA_ANTES',
+            ),
+          ).toBe(true);
+          expect(
+            pendientesTodoDia.some(
+              (p) => p.evento.id === datos.evTodoDiaId && p.hito === 'PROXIMO',
+            ),
+          ).toBe(false);
+
+          // Idempotencia independiente por hito
+          await repo.marcarRecordatoriosEnviados(tx, datos.evDiaAntesId, 'DIA_ANTES', [
+            datos.userId,
+          ]);
+          expect(
+            await repo.filtrarYaEnviados(tx, datos.evDiaAntesId, 'DIA_ANTES', [datos.userId]),
+          ).toEqual([]);
+          expect(
+            await repo.filtrarYaEnviados(tx, datos.evDiaAntesId, 'PROXIMO', [datos.userId]),
+          ).toEqual([datos.userId]);
+        } finally {
+          sys.release();
+        }
+      } finally {
+        await sysPool.end();
+      }
+
+      // Reprogramar bajo claims del dueño debe reiniciar los recordatorios vía trigger SECURITY DEFINER
+      const userClient = await pool.connect();
+      try {
+        await userClient.query('BEGIN');
+        await setClaims(userClient, claimsFor(datos.userId, 'ESTUDIANTE', 5));
+        await userClient.query(
+          "UPDATE eventos SET inicio_at = inicio_at + interval '1 hour' WHERE id = $1",
+          [datos.evDiaAntesId],
+        );
+        await userClient.query('COMMIT');
+      } catch (err) {
+        await userClient.query('ROLLBACK');
+        throw err;
+      } finally {
+        userClient.release();
+      }
+
+      const verifyPool = new Pool({ connectionString: DATABASE_URL });
+      try {
+        const sys = await verifyPool.connect();
+        try {
+          const tx = sys as unknown as DbTx;
+          expect(
+            await repo.filtrarYaEnviados(tx, datos.evDiaAntesId, 'DIA_ANTES', [datos.userId]),
+          ).toEqual([datos.userId]);
+        } finally {
+          sys.release();
+        }
+      } finally {
+        await verifyPool.end();
+      }
+    } finally {
+      const cleanup = await pool.connect();
+      try {
+        await cleanup.query('DELETE FROM eventos WHERE id = ANY($1::uuid[])', [
+          [datos.evDiaAntesId, datos.evProximoId, datos.evTodoDiaId],
+        ]);
+        await cleanup.query('DELETE FROM usuarios WHERE id = $1', [datos.userId]);
+      } finally {
+        cleanup.release();
+      }
+    }
+  });
 });

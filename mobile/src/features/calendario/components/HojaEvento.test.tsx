@@ -77,7 +77,6 @@ function makeEvento(overrides: Partial<Evento> = {}): Evento {
     inicioAt: '2026-10-07T16:00:00.000Z',
     finAt: null,
     diaCompleto: false,
-    recordatorioMinutos: null,
     lugar: 'Salón de Conferencias I',
     organizadorNombre: 'Decanato de Ingeniería y Afines',
     createdAt: '2026-10-01T12:00:00.000Z',

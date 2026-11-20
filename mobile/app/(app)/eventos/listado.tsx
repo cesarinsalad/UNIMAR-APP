@@ -6,9 +6,9 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { router } from 'expo-router';
 import { ArrowLeftIcon } from 'phosphor-react-native';
 
+import { volverA } from '@/shared/lib/navegacion';
 import { aplanarPaginas } from '@/shared/lib/paginar';
 import { colors, layout, spacing } from '@/shared/ui';
 import {
@@ -91,7 +91,7 @@ export default function ListadoEventosScreen() {
     <ThemedView variant="base" style={estilos.pantalla}>
       <View style={estilos.encabezado}>
         <View style={estilos.filaEncabezado}>
-          <BotonCircular label="Volver" onPress={() => router.back()}>
+          <BotonCircular label="Volver" onPress={() => volverA('/calendario')}>
             <ArrowLeftIcon size={20} color={colors.brand.primary} weight="bold" />
           </BotonCircular>
           <HeaderTab titulo="Eventos" />

@@ -217,6 +217,29 @@ describe('FormularioEvento', () => {
     ).toBe(0);
     act(() => arbol.unmount());
   });
+
+  it('omite el selector de alerta y adapta la nota de recordatorio automático según Todo el día', () => {
+    const { arbol } = montar(ADMIN);
+
+    expect(contieneTexto(arbol, 'Sin alerta')).toBe(false);
+    expect(contieneTexto(arbol, 'Alerta')).toBe(false);
+    expect(
+      contieneTexto(arbol, 'Recordatorio automático: 1 día antes y 2 horas antes del inicio.'),
+    ).toBe(true);
+
+    const switchTodoElDia = arbol.root.findByProps({ accessibilityLabel: 'Todo el día' });
+    act(() => {
+      switchTodoElDia.props.onValueChange(true);
+    });
+
+    expect(
+      contieneTexto(
+        arbol,
+        'Recordatorio automático: el día anterior a las 9:00 a. m. y el mismo día a las 8:00 a. m.',
+      ),
+    ).toBe(true);
+    act(() => arbol.unmount());
+  });
 });
 
 describe('useSelectorWeb', () => {

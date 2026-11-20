@@ -1,6 +1,12 @@
 import type { DbTx } from '../../../shared/kernel/db';
 import type { IEventoRepository } from '../domain/ports';
-import { formatearOrganizadorEvento, type Evento, type TipoEvento } from '../domain/evento';
+import {
+  formatearOrganizadorEvento,
+  type Evento,
+  type HitoRecordatorio,
+  type RecordatorioPendiente,
+  type TipoEvento,
+} from '../domain/evento';
 
 interface EventoRow {
   id: string;
@@ -11,11 +17,14 @@ interface EventoRow {
   inicio_at: Date;
   fin_at: Date | null;
   dia_completo: boolean;
-  recordatorio_minutos: number | null;
   lugar: string | null;
   organizador_decanato: string | null;
   created_at: Date;
   decanato_ids: number[];
+}
+
+interface RecordatorioPendienteRow extends EventoRow {
+  hito: HitoRecordatorio;
 }
 
 function mapRow(row: EventoRow, participo = false): Evento {
@@ -28,7 +37,6 @@ function mapRow(row: EventoRow, participo = false): Evento {
     inicioAt: row.inicio_at,
     finAt: row.fin_at,
     diaCompleto: row.dia_completo,
-    recordatorioMinutos: row.recordatorio_minutos,
     lugar: row.lugar,
     organizadorNombre: formatearOrganizadorEvento(row.organizador_decanato),
     createdAt: row.created_at,
@@ -74,13 +82,12 @@ export class PostgresEventoRepository implements IEventoRepository {
       inicioAt: string;
       finAt: string | null;
       diaCompleto: boolean;
-      recordatorioMinutos: number | null;
       lugar: string | null;
     },
   ): Promise<Evento> {
     const result = await tx.query<{ id: string }>(
-      `INSERT INTO eventos (titulo, descripcion, tipo, usuario_id, inicio_at, fin_at, dia_completo, recordatorio_minutos, lugar)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+      `INSERT INTO eventos (titulo, descripcion, tipo, usuario_id, inicio_at, fin_at, dia_completo, lugar)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
        RETURNING id`,
       [
         input.titulo,
@@ -90,7 +97,6 @@ export class PostgresEventoRepository implements IEventoRepository {
         input.inicioAt,
         input.finAt,
         input.diaCompleto,
-        input.recordatorioMinutos,
         input.lugar,
       ],
     );
@@ -289,7 +295,6 @@ export class PostgresEventoRepository implements IEventoRepository {
       inicioAt?: string;
       finAt?: string | null;
       diaCompleto?: boolean;
-      recordatorioMinutos?: number | null;
       lugar?: string | null;
       decanatoIds?: number[];
     },
@@ -316,10 +321,6 @@ export class PostgresEventoRepository implements IEventoRepository {
     if (input.diaCompleto !== undefined) {
       sets.push(`dia_completo = $${sets.length + 1}`);
       values.push(input.diaCompleto);
-    }
-    if (input.recordatorioMinutos !== undefined) {
-      sets.push(`recordatorio_minutos = $${sets.length + 1}`);
-      values.push(input.recordatorioMinutos);
     }
     if (input.lugar !== undefined) {
       sets.push(`lugar = $${sets.length + 1}`);
@@ -353,20 +354,49 @@ export class PostgresEventoRepository implements IEventoRepository {
   async eventosConRecordatorioPendiente(
     tx: DbTx,
     ventanaSegundos: number,
-  ): Promise<Evento[]> {
-    // Buscamos eventos cuyo momento de recordatorio (inicio_at -
-    // recordatorio_minutos minutos) haya caído dentro de la ventana
-    // [now() - ventanaSegundos, now()]. El uso de `(||)` permite pasar el
-    // parámetro como texto sin riesgo de inyección.
-    const result = await tx.query<EventoRow>(
-      `${BASE_SELECT}
-        WHERE e.recordatorio_minutos IS NOT NULL
-          AND e.inicio_at - (e.recordatorio_minutos || ' minutes')::interval
-              BETWEEN now() - ($1 || ' seconds')::interval AND now()
-        GROUP BY e.id`,
+  ): Promise<RecordatorioPendiente[]> {
+    // Calculamos ambos disparos estándar (DIA_ANTES y PROXIMO) según si el
+    // evento es de todo el día (09:00 del día anterior / 08:00 del mismo día
+    // en America/Caracas) o con hora (-24 h / -2 h sobre inicio_at). El filtro
+    // previo sobre e.inicio_at acota el escaneo al índice de fechas.
+    const result = await tx.query<RecordatorioPendienteRow>(
+      `WITH disparos AS (
+         SELECT
+           e.id,
+           h.hito,
+           CASE
+             WHEN h.hito = 'DIA_ANTES' AND e.dia_completo THEN
+               (((e.inicio_at AT TIME ZONE 'America/Caracas')::date - 1) + TIME '09:00:00') AT TIME ZONE 'America/Caracas'
+             WHEN h.hito = 'DIA_ANTES' THEN
+               e.inicio_at - interval '24 hours'
+             WHEN h.hito = 'PROXIMO' AND e.dia_completo THEN
+               ((e.inicio_at AT TIME ZONE 'America/Caracas')::date + TIME '08:00:00') AT TIME ZONE 'America/Caracas'
+             ELSE
+               e.inicio_at - interval '2 hours'
+           END AS disparo_at
+         FROM eventos e
+         CROSS JOIN (VALUES ('DIA_ANTES'), ('PROXIMO')) AS h(hito)
+         WHERE e.inicio_at >= now() - ($1 || ' seconds')::interval - interval '2 days'
+           AND e.inicio_at <= now() + interval '2 days'
+       )
+       SELECT
+         e.*,
+         d.hito,
+         (SELECT dec.nombre
+            FROM usuarios u
+            JOIN roles r ON r.id = u.rol_id
+            JOIN decanatos dec ON dec.id = u.decanato_id
+           WHERE u.id = e.usuario_id
+             AND r.nombre <> 'ADMIN') AS organizador_decanato,
+         COALESCE(array_agg(ea.decanato_id) FILTER (WHERE ea.decanato_id IS NOT NULL), '{}') AS decanato_ids
+       FROM disparos d
+       JOIN eventos e ON e.id = d.id
+       LEFT JOIN evento_audiencias ea ON ea.evento_id = e.id
+       WHERE d.disparo_at BETWEEN now() - ($1 || ' seconds')::interval AND now()
+       GROUP BY e.id, d.hito`,
       [String(ventanaSegundos)],
     );
-    return result.rows.map((row) => mapRow(row, false));
+    return result.rows.map((row) => ({ evento: mapRow(row, false), hito: row.hito }));
   }
 
   async destinatariosDeEvento(tx: DbTx, evento: Evento): Promise<string[]> {
@@ -413,12 +443,13 @@ export class PostgresEventoRepository implements IEventoRepository {
   async filtrarYaEnviados(
     tx: DbTx,
     eventoId: string,
+    hito: HitoRecordatorio,
     usuarioIds: string[],
   ): Promise<string[]> {
     if (usuarioIds.length === 0) return [];
     const r = await tx.query<{ usuario_id: string }>(
-      'SELECT usuario_id FROM evento_recordatorios_enviados WHERE evento_id = $1 AND usuario_id = ANY($2::uuid[])',
-      [eventoId, usuarioIds],
+      'SELECT usuario_id FROM evento_recordatorios_enviados WHERE evento_id = $1 AND hito = $2 AND usuario_id = ANY($3::uuid[])',
+      [eventoId, hito, usuarioIds],
     );
     const yaEnviados = new Set(r.rows.map((row) => row.usuario_id));
     return usuarioIds.filter((id) => !yaEnviados.has(id));
@@ -427,12 +458,13 @@ export class PostgresEventoRepository implements IEventoRepository {
   async marcarRecordatoriosEnviados(
     tx: DbTx,
     eventoId: string,
+    hito: HitoRecordatorio,
     usuarioIds: string[],
   ): Promise<void> {
     if (usuarioIds.length === 0) return;
     await tx.query(
-      'INSERT INTO evento_recordatorios_enviados (evento_id, usuario_id) SELECT $1, unnest($2::uuid[]) ON CONFLICT DO NOTHING',
-      [eventoId, usuarioIds],
+      'INSERT INTO evento_recordatorios_enviados (evento_id, usuario_id, hito) SELECT $1, unnest($2::uuid[]), $3 ON CONFLICT DO NOTHING',
+      [eventoId, usuarioIds, hito],
     );
   }
 }

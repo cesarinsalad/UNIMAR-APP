@@ -5,8 +5,8 @@
  * que se expone aquí es consumible desde fuera. Este componente agrupa:
  *  - Eventos (oficiales y personales) con CRUD + ciclo de vida simple.
  *  - Audiencias normalizadas (pivot `evento_audiencias`).
- *  - Job de recordatorios que notifica a los destinatarios minutos antes
- *    del inicio del evento.
+ *  - Job de recordatorios estándar que notifica a los destinatarios
+ *    (un día antes y horas antes del evento).
  *
  * `createCalendarioModule` compone los casos de uso y devuelve `{ router,
  * recordatoriosJob }`. El job se inicia en el composition root del servidor

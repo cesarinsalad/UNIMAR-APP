@@ -5,7 +5,7 @@ import {
   StyleSheet,
   View,
 } from 'react-native';
-import { Stack, router, useLocalSearchParams } from 'expo-router';
+import { Stack, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ArrowLeftIcon } from 'phosphor-react-native';
 
@@ -13,6 +13,7 @@ import { DetalleMateriaActual } from '@/features/academico/components/DetalleMat
 import { DetalleMateriaHistorica } from '@/features/academico/components/DetalleMateriaHistorica';
 import { useMateriaDetalle } from '@/features/academico/hooks/useMateriaDetalle';
 import type { MateriaDTO } from '@/features/academico/types';
+import { volverA } from '@/shared/lib/navegacion';
 import { colors, spacing } from '@/shared/ui';
 import { BotonCircular, EstadoCentrado, ThemedButton, ThemedText, ThemedView } from '@/shared/ui';
 import { ApiError } from '@/shared/api/axios';
@@ -100,11 +101,7 @@ export default function MateriaDetalleScreen() {
  * del que volver — se aterriza en la tab Clases en vez de quedar atrapado.
  */
 function volver() {
-  if (router.canGoBack()) {
-    router.back();
-  } else {
-    router.replace('/academico');
-  }
+  volverA('/academico');
 }
 
 /** Copia de error por estado: 404 y 503 no dicen lo mismo. */

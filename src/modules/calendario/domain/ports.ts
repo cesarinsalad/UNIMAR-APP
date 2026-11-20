@@ -1,5 +1,5 @@
 import type { DbTx } from '../../../shared/kernel/db';
-import type { Evento, TipoEvento } from './evento';
+import type { Evento, HitoRecordatorio, RecordatorioPendiente, TipoEvento } from './evento';
 
 /**
  * Puerto de repositorio del componente Calendario.
@@ -23,7 +23,6 @@ export interface IEventoRepository {
       inicioAt: string;
       finAt: string | null;
       diaCompleto: boolean;
-      recordatorioMinutos: number | null;
       lugar: string | null;
     },
   ): Promise<Evento>;
@@ -108,7 +107,6 @@ export interface IEventoRepository {
       inicioAt?: string;
       finAt?: string | null;
       diaCompleto?: boolean;
-      recordatorioMinutos?: number | null;
       lugar?: string | null;
       decanatoIds?: number[];
     },
@@ -117,11 +115,17 @@ export interface IEventoRepository {
   eliminar(tx: DbTx, id: string): Promise<boolean>;
 
   /**
-   * Devuelve los eventos con `recordatorio_minutos` cuyo momento de disparo
-   * (inicio_at - recordatorio_minutos) esté en la ventana
-   * [now() - ventanaSegundos, now()]. Pensado para el job en modo sistema.
+   * Devuelve los pares `(evento, hito)` cuyo disparo estándar (`DIA_ANTES` o
+   * `PROXIMO`) haya caído dentro de la ventana `[now() - ventanaSegundos, now()]`:
+   *  - Eventos con hora (`dia_completo = false`): 24 h antes y 2 h antes de `inicio_at`.
+   *  - Eventos de todo el día (`dia_completo = true`): día anterior a las 9:00 a. m.
+   *    y mismo día a las 8:00 a. m. hora Venezuela (`America/Caracas`).
+   * Pensado para el job en modo sistema.
    */
-  eventosConRecordatorioPendiente(tx: DbTx, ventanaSegundos: number): Promise<Evento[]>;
+  eventosConRecordatorioPendiente(
+    tx: DbTx,
+    ventanaSegundos: number,
+  ): Promise<RecordatorioPendiente[]>;
 
   /**
    * Resuelve los ids de usuario destinatarios de un evento a efectos de
@@ -135,9 +139,19 @@ export interface IEventoRepository {
    */
   destinatariosDeEvento(tx: DbTx, evento: Evento): Promise<string[]>;
 
-  /** Devuelve los usuarioIds que aún no tienen un recordatorio enviado. */
-  filtrarYaEnviados(tx: DbTx, eventoId: string, usuarioIds: string[]): Promise<string[]>;
+  /** Devuelve los usuarioIds que aún no tienen enviado el recordatorio de ese hito. */
+  filtrarYaEnviados(
+    tx: DbTx,
+    eventoId: string,
+    hito: HitoRecordatorio,
+    usuarioIds: string[],
+  ): Promise<string[]>;
 
-  /** Marca los destinatarios como notificados (idempotente). */
-  marcarRecordatoriosEnviados(tx: DbTx, eventoId: string, usuarioIds: string[]): Promise<void>;
+  /** Marca los destinatarios como notificados para ese hito (idempotente). */
+  marcarRecordatoriosEnviados(
+    tx: DbTx,
+    eventoId: string,
+    hito: HitoRecordatorio,
+    usuarioIds: string[],
+  ): Promise<void>;
 }

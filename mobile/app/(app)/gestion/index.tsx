@@ -223,12 +223,16 @@ export default function ConsolaGestionScreen() {
     <View style={estilos.col}>
       {/* Tope móvil: una sola superficie blanca (espejo del sidebar de
           escritorio) para header + navegación, separada del canvas. El back
-          circular da salida en el teléfono; en escritorio lo da el sidebar. */}
+          circular da salida en el teléfono; en escritorio lo da el sidebar y
+          en web no existe "la app" a la que volver (la compuerta rebota `/`
+          a la consola), así que el botón no se pinta. */}
       <View style={estilos.cabeceraCap}>
         <View style={estilos.cabeceraMovil}>
-          <BotonCircular label="Volver a la app" onPress={volverALaApp}>
-            <ArrowLeftIcon size={20} color={colors.brand.primary} weight="bold" />
-          </BotonCircular>
+          {!esWeb ? (
+            <BotonCircular label="Volver a la app" onPress={volverALaApp}>
+              <ArrowLeftIcon size={20} color={colors.brand.primary} weight="bold" />
+            </BotonCircular>
+          ) : null}
           <View style={estilos.cabeceraTexto}>
             <ThemedText variant="title" weight="semibold" numberOfLines={2}>
               Gestión

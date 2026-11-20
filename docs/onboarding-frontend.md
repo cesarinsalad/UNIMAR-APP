@@ -252,7 +252,7 @@ envío real; `mock` lo loguea.
 
 | Método | Ruta | Rol | Descripción |
 |--------|------|-----|-------------|
-| POST | `/eventos` | todos (PERSONAL), ADMIN/COMUNICADOR (OFICIAL), ADMIN (INSTITUCIONAL/FERIADO) | Body: `titulo`, `descripcion`?, `tipo` (`OFICIAL`\|`PERSONAL`\|`INSTITUCIONAL`\|`FERIADO`), `inicio_at`, `fin_at`?, `dia_completo`?, `recordatorio_minutos`?, `lugar`?, `decanato_ids`? |
+| POST | `/eventos` | todos (PERSONAL), ADMIN/COMUNICADOR (OFICIAL), ADMIN (INSTITUCIONAL/FERIADO) | Body: `titulo`, `descripcion`?, `tipo` (`OFICIAL`\|`PERSONAL`\|`INSTITUCIONAL`\|`FERIADO`), `inicio_at`, `fin_at`?, `dia_completo`?, `lugar`?, `decanato_ids`? |
 | GET | `/eventos?desde=&hasta=&incluir_oficiales=&limit=&offset=` | todos | Listar en rango (máx. 90 días). **Wire: `{ items, total }`** (count bajo las mismas claims). `incluir_oficiales`: `todos` (default; el discovery) \| `agregados` (agenda: tus PERSONAL + OFICIALES de tu decanato automáticos + OFICIALES globales con participar + INSTITUCIONAL/FERIADO). Los eventos traen `participo: boolean`. |
 | GET | `/eventos/:id` | todos | Detalle (incluye `participo`) |
 | PATCH | `/eventos/:id` | dueño/ADMIN | Editar (no cambia `tipo`) |
@@ -279,8 +279,11 @@ envío real; `mock` lo loguea.
   efemérides); mismo régimen que INSTITUCIONAL (solo ADMIN, global, sin
   audiencia) — la diferencia es presentacional: la app lo pinta con su color
   propio (terracota).
-- `recordatorio_minutos`: el job del BFF notifica a los involucrados N minutos
-  antes del inicio. Para OFICIAL global, involucrado = participante de agenda;
+- Recordatorios automáticos estándar: todos los eventos disparan dos avisos
+  (`DIA_ANTES` y `PROXIMO`) sin selección manual. Para eventos con hora son 24 h
+  antes y 2 h antes de `inicio_at`; para eventos de todo el día (`dia_completo`),
+  el día anterior a las 9:00 a. m. y el mismo día a las 8:00 a. m. (hora VET,
+  `America/Caracas`). Para OFICIAL global, involucrado = participante de agenda;
   para OFICIAL con audiencia de decanato, participante + usuarios del decanato.
 - `lugar` (opcional, ≤120 chars): ubicación del evento (aula, sala, edificio).
   En PATCH, `lugar: null` la limpia. En la respuesta circula como camelCase

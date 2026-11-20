@@ -18,7 +18,6 @@ export interface Evento {
   inicioAt: string;
   finAt: string | null;
   diaCompleto: boolean;
-  recordatorioMinutos: number | null;
   /** Ubicación opcional (aula, sala, edificio). */
   lugar: string | null;
   /** Entidad organizadora derivada del creador en el BFF ("Decanato de <nombre>" o "UNIMAR"). */

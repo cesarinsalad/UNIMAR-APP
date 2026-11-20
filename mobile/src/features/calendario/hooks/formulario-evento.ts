@@ -96,7 +96,7 @@ export function mensajeErrorEvento(error: unknown): string {
   if (partesLimpias.length === 0) return MENSAJE_DATOS_INVALIDOS;
 
   const resultado = partesLimpias.join(' ');
-  if (/\b(fin_at|inicio_at|dia_completo|recordatorio_minutos|decanato_ids)\b/i.test(resultado)) {
+  if (/\b(fin_at|inicio_at|dia_completo|decanato_ids)\b/i.test(resultado)) {
     return MENSAJE_DATOS_INVALIDOS;
   }
   return resultado;
@@ -206,35 +206,11 @@ export function sincronizarCambioHoraInicio(
   return { inicio: nuevoInicio, fin: finActual };
 }
 
-export interface PresetRecordatorio {
-  etiqueta: string;
-  /** null = sin recordatorio (campo absent/null en el contrato). */
-  minutos: number | null;
-}
-
-export const PRESETS_RECORDATORIO: PresetRecordatorio[] = [
-  { etiqueta: 'Sin recordatorio', minutos: null },
-  { etiqueta: '15 minutos antes', minutos: 15 },
-  { etiqueta: '30 minutos antes', minutos: 30 },
-  { etiqueta: '1 hora antes', minutos: 60 },
-  { etiqueta: '1 día antes', minutos: 1440 },
-];
-
-/**
- * Etiqueta legible del recordatorio: reutiliza los presets conocidos y
- * genera texto para valores arbitrarios (el contrato admite cualquier
- * int ≥ 0). null = sin recordatorio (sin chip).
- */
-export function etiquetaRecordatorioMinutos(minutos: number | null): string | null {
-  if (minutos === null) return null;
-  const preset = PRESETS_RECORDATORIO.find((p) => p.minutos === minutos);
-  if (preset) return `Avisa ${preset.etiqueta.replace(/ antes$/, '').toLowerCase()} antes`;
-  if (minutos < 60) return `Avisa ${minutos} min antes`;
-  if (minutos % 60 === 0) {
-    const horas = minutos / 60;
-    return horas === 1 ? 'Avisa 1 hora antes' : `Avisa ${horas} h antes`;
-  }
-  return `Avisa ${(minutos / 60).toFixed(1)} h antes`;
+/** Nota informativa del estándar de recordatorios automáticos de la app. */
+export function notaRecordatorioEstandar(diaCompleto: boolean): string {
+  return diaCompleto
+    ? 'Recordatorio automático: el día anterior a las 9:00 a. m. y el mismo día a las 8:00 a. m.'
+    : 'Recordatorio automático: 1 día antes y 2 horas antes del inicio.';
 }
 
 /**

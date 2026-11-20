@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { LockSimpleIcon } from 'phosphor-react-native';
+import { BellIcon, LockSimpleIcon } from 'phosphor-react-native';
 
 import {
   crearEvento,
@@ -12,8 +12,8 @@ import {
   ajustarDiaCompleto,
   finPredeterminado,
   mensajeErrorEvento,
+  notaRecordatorioEstandar,
   nuevaFechaSana,
-  PRESETS_RECORDATORIO,
   sincronizarCambioFecha,
   sincronizarCambioHoraInicio,
   tieneErroresEvento,
@@ -65,7 +65,7 @@ const PISTA_CATEGORIA: Record<CategoriaEventoConsola, string> = {
 /**
  * Formulario de eventos PROPIO de la consola (crear y editar, inline: la
  * sidebar/nav permanece). Organizado en tarjetas blancas sobre el canvas con
- * ancho acotado y dropdowns del sistema para tipo, alerta y audiencia.
+ * ancho acotado y dropdowns del sistema para categoría y audiencia.
  */
 export function FormularioEvento({
   eventoId,
@@ -89,7 +89,6 @@ export function FormularioEvento({
   const [lugar, setLugar] = useState('');
   const [conFin, setConFin] = useState(true);
   const [diaCompleto, setDiaCompleto] = useState(false);
-  const [recordatorio, setRecordatorio] = useState<number | null>(null);
   const [seleccion, setSeleccion] = useState<number[] | null>(null);
   const [tocado, setTocado] = useState(false);
   const [errorServidor, setErrorServidor] = useState<string | null>(null);
@@ -137,7 +136,6 @@ export function FormularioEvento({
         setFin(null);
         setConFin(false);
       }
-      setRecordatorio(evento.recordatorioMinutos);
       setSeleccion(evento.decanatoIds);
     }
   }, [esEdicion, detalle.data]);
@@ -201,7 +199,6 @@ export function FormularioEvento({
       inicioAt: inicio.toISOString(),
       finAt: conFin ? (fin ?? finPredeterminado(inicio)).toISOString() : null,
       diaCompleto,
-      recordatorioMinutos: recordatorio,
       lugar: lugar.trim().length > 0 ? lugar.trim() : null,
       decanatoIds: audiencia,
     };
@@ -371,39 +368,20 @@ export function FormularioEvento({
               Fecha y horario
             </ThemedText>
             <ThemedText variant="caption" tone="secondary">
-              Cuándo ocurre y cuándo avisar
+              Cuándo ocurre el evento
             </ThemedText>
           </View>
 
-          <Fila esDesktop={esDesktop}>
-            <View style={estilos.celda}>
-              <SelectorFecha
-                etiqueta="Fecha"
-                fecha={inicio}
-                disabled={pendiente}
-                onChange={(d) => {
-                  const sincronizado = sincronizarCambioFecha(d, fin, conFin, diaCompleto);
-                  setInicio(sincronizado.inicio);
-                  setFin(sincronizado.fin);
-                }}
-              />
-            </View>
-            <View style={[estilos.celda, estilos.campo]}>
-              <ThemedText variant="bodySm" weight="medium" tone="primary">
-                Alerta
-              </ThemedText>
-              <Select<number | null>
-                valor={recordatorio}
-                opciones={PRESETS_RECORDATORIO.map((p) => ({
-                  valor: p.minutos,
-                  etiqueta: p.minutos === null ? 'Sin alerta' : p.etiqueta,
-                }))}
-                onChange={setRecordatorio}
-                placeholder="Sin alerta"
-                titulo="Alerta de recordatorio"
-              />
-            </View>
-          </Fila>
+          <SelectorFecha
+            etiqueta="Fecha"
+            fecha={inicio}
+            disabled={pendiente}
+            onChange={(d) => {
+              const sincronizado = sincronizarCambioFecha(d, fin, conFin, diaCompleto);
+              setInicio(sincronizado.inicio);
+              setFin(sincronizado.fin);
+            }}
+          />
 
           <View style={estilos.bloqueTodoDia}>
             <View style={estilos.todoDiaTextos}>
@@ -471,6 +449,13 @@ export function FormularioEvento({
               {errores.rango}
             </ThemedText>
           ) : null}
+
+          <View style={estilos.notaRecordatorio}>
+            <BellIcon size={16} color={colors.text.secondary} weight="regular" />
+            <ThemedText variant="caption" tone="secondary" style={estilos.notaRecordatorioTexto}>
+              {notaRecordatorioEstandar(diaCompleto)}
+            </ThemedText>
+          </View>
         </Card>
 
         {muestraAudiencia ? (
@@ -659,5 +644,13 @@ const estilos = StyleSheet.create({
   },
   errorTexto: {
     color: colors.status.danger,
+  },
+  notaRecordatorio: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  notaRecordatorioTexto: {
+    flex: 1,
   },
 });
