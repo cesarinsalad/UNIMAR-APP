@@ -175,7 +175,7 @@ export function SeccionHorario({
               {esHoy ? (
                 <View style={estilos.pillHoy}>
                   <ThemedText variant="caption" weight="semibold" style={estilos.pillHoyTexto}>
-                    Hoy
+                    HOY
                   </ThemedText>
                 </View>
               ) : null}
@@ -527,11 +527,12 @@ const estilos = StyleSheet.create({
   pillHoy: {
     backgroundColor: colors.brand.surfaceBlue,
     borderRadius: radius.pill,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 1,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
   },
   pillHoyTexto: {
     color: colors.brand.primary,
+    letterSpacing: 0.8,
   },
   divisorCabecera: {
     height: StyleSheet.hairlineWidth,

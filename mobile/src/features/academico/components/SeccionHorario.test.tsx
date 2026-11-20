@@ -114,7 +114,7 @@ describe('SeccionHorario — tira semanal y jornada recortada', () => {
     const arbol = montar();
 
     expect(cabeceraDia(arbol)).toBe('Jueves');
-    expect(contieneTexto(arbol, 'Hoy')).toBe(true);
+    expect(contieneTexto(arbol, 'HOY')).toBe(true);
     expect(contieneTexto(arbol, 'Día')).toBe(false);
     expect(contieneTexto(arbol, 'Hora')).toBe(false);
     expect(contieneTexto(arbol, 'Aula L04 · Prof. Prueba')).toBe(true);
@@ -145,7 +145,7 @@ describe('SeccionHorario — tira semanal y jornada recortada', () => {
 
     act(() => pestanaPorDia(arbol, 'Lunes').props.onPress());
     expect(cabeceraDia(arbol)).toBe('Lunes');
-    expect(contieneTexto(arbol, 'Hoy')).toBe(false);
+    expect(contieneTexto(arbol, 'HOY')).toBe(false);
     expect(clases(arbol)).toEqual([
       'Trabajo de Investigación II, Lunes, 11:50 am – 02:20 pm, aula L05',
     ]);
@@ -157,7 +157,7 @@ describe('SeccionHorario — tira semanal y jornada recortada', () => {
 
     act(() => pestanaPorDia(arbol, 'Jueves').props.onPress());
     expect(cabeceraDia(arbol)).toBe('Jueves');
-    expect(contieneTexto(arbol, 'Hoy')).toBe(true);
+    expect(contieneTexto(arbol, 'HOY')).toBe(true);
     expect(clases(arbol)).toHaveLength(2);
 
     act(() => arbol.unmount());
