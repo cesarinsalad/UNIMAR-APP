@@ -189,7 +189,7 @@ export default function CalendarioScreen() {
             </View>
             <PressableScale
               accessibilityRole="button"
-              accessibilityLabel="Agregar evento"
+              accessibilityLabel="Agregar evento personal"
               hitSlop={6}
               style={estilos.botonCrear}
               onPress={() => router.push('/eventos/nuevo')}>

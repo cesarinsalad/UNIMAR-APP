@@ -209,8 +209,8 @@ export function sincronizarCambioHoraInicio(
 /** Nota informativa del estándar de recordatorios automáticos de la app. */
 export function notaRecordatorioEstandar(diaCompleto: boolean): string {
   return diaCompleto
-    ? 'Recordatorio automático: el día anterior a las 9:00 a. m. y el mismo día a las 8:00 a. m.'
-    : 'Recordatorio automático: 1 día antes y 2 horas antes del inicio.';
+    ? 'Recordatorio el día anterior a las 9:00 a. m. y el mismo día a las 8:00 a. m.'
+    : 'Recordatorio un día antes y 2 horas antes del inicio del evento.';
 }
 
 /**

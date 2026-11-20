@@ -37,11 +37,9 @@ import type { TipoEvento } from '@/features/calendario/types';
 import { SelectorAudiencia } from '@/features/comunicaciones/components/SelectorAudiencia';
 import { useDecanatos } from '@/features/identidad/hooks/useDecanatos';
 import { useSesionStore } from '@/features/identidad/store/sesion.store';
-import type { Rol } from '@/features/identidad/types';
 import {
   BotonCircular,
   Card,
-  Select,
   SelectTrigger,
   TextField,
   ThemedButton,
@@ -56,8 +54,9 @@ import { volverA } from '@/shared/lib/navegacion';
 
 /**
  * Formulario crear/editar evento de la pantalla móvil (/eventos/nuevo).
- * El mismo screen sirve de editor via `?id=`; en edición el tipo se
- * congela (el contrato no deja cambiarlo).
+ * En creación desde Agenda el evento es siempre PERSONAL para cualquier rol
+ * (los eventos oficiales/institucionales/feriados se crean en la consola de
+ * Gestión). Con `?id=` sirve de editor manteniendo el tipo congelado.
  */
 
 /**
@@ -67,13 +66,6 @@ import { volverA } from '@/shared/lib/navegacion';
  */
 const ORIGEN_EVENTOS: Parameters<typeof volverA>[0] =
   Platform.OS === 'web' ? '/gestion?seccion=eventos' : '/calendario';
-
-/** Tipos ofrecidos en el formulario según el rol del usuario. */
-function tiposDisponibles(rol: Rol | undefined): TipoEvento[] {
-  if (rol === 'ADMIN') return ['PERSONAL', 'OFICIAL', 'INSTITUCIONAL', 'FERIADO'];
-  if (rol === 'COMUNICADOR') return ['PERSONAL', 'OFICIAL'];
-  return ['PERSONAL'];
-}
 
 const ETIQUETA_TIPO: Record<TipoEvento, string> = {
   PERSONAL: 'Personal (solo tú lo ves)',
@@ -99,10 +91,9 @@ export default function FormularioEventoScreen() {
   const [tocado, setTocado] = useState(false);
   const [errorServidor, setErrorServidor] = useState<string | null>(null);
 
-  // Elección de tipo (UI): por defecto PERSONAL para todos; oficiales solo
-  // COMUNICADOR/ADMIN; INSTITUCIONAL/FERIADO solo ADMIN (calendario
-  // académico, sin audiencia); en edición se congela (contrato lo prohíbe
-  // cambiar).
+  // En creación desde Agenda el tipo es siempre PERSONAL para cualquier rol;
+  // en edición (`?id=`) se hidrata del evento y queda congelado (contrato
+  // prohíbe cambiarlo).
   const [tipo, setTipo] = useState<TipoEvento>('PERSONAL');
 
   const [inicio, setInicio] = useState<Date>(() => nuevaFechaSana());
@@ -135,7 +126,6 @@ export default function FormularioEventoScreen() {
     }
   }, [esEdicion, detalle.data]);
 
-  const puedeElegirTipo = usuario !== null && usuario.rol !== 'ESTUDIANTE' && !esEdicion;
   const errores = validarFormularioEvento({
     titulo,
     descripcion,
@@ -163,9 +153,10 @@ export default function FormularioEventoScreen() {
     });
     if (tieneErroresEvento(err) || !usuario) return;
 
+    const tipoEfectivo: TipoEvento = esEdicion ? tipo : 'PERSONAL';
     const audiencia = audienciaParaEvento(
       usuario.rol,
-      tipo,
+      tipoEfectivo,
       usuario.decanato_id,
       seleccion,
     );
@@ -173,7 +164,7 @@ export default function FormularioEventoScreen() {
     const payload: InputEvento = {
       titulo: titulo.trim(),
       descripcion: descripcion.trim(),
-      tipo,
+      tipo: tipoEfectivo,
       inicioAt: inicio.toISOString(),
       finAt: conFin ? (fin ?? finPredeterminado(inicio)).toISOString() : null,
       diaCompleto,
@@ -263,7 +254,7 @@ export default function FormularioEventoScreen() {
                 Información del evento
               </ThemedText>
               <ThemedText variant="caption" tone="secondary">
-                Qué se realizará y dónde
+                {esEdicion ? 'Qué se realizará y dónde' : 'Evento personal · solo tú lo verás'}
               </ThemedText>
             </View>
 
@@ -277,19 +268,7 @@ export default function FormularioEventoScreen() {
               error={tocado ? errores.titulo ?? undefined : undefined}
             />
 
-            {puedeElegirTipo ? (
-              <Campo label="Tipo de evento">
-                <Select<TipoEvento>
-                  valor={tipo}
-                  opciones={tiposDisponibles(usuario?.rol).map((t) => ({
-                    valor: t,
-                    etiqueta: ETIQUETA_TIPO[t],
-                  }))}
-                  onChange={setTipo}
-                  titulo="Tipo de evento"
-                />
-              </Campo>
-            ) : esEdicion ? (
+            {esEdicion ? (
               <Campo label="Tipo de evento">
                 <SelectTrigger
                   etiqueta={ETIQUETA_TIPO[tipo]}
@@ -424,7 +403,7 @@ export default function FormularioEventoScreen() {
             </View>
           </Card>
 
-          {tipo === 'OFICIAL' ? (
+          {esEdicion && tipo === 'OFICIAL' ? (
             <Card padding="md" style={estilos.tarjeta}>
               <View style={estilos.cabeceraTarjeta}>
                 <ThemedText variant="subtitle" weight="semibold">
