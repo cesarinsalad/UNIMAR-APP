@@ -317,7 +317,7 @@ export function ComunicadosSeccion({ estado, onEstado }: ComunicadosSeccionProps
             value={textoBusqueda}
             onChangeText={setTextoBusqueda}
             placeholder="Buscar por título o contenido..."
-            placeholderTextColor={colors.text.secondary}
+            placeholderTextColor={colors.text.placeholder}
             autoCorrect={false}
             autoComplete="off"
             autoCapitalize="none"

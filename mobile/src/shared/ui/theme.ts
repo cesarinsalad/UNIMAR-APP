@@ -35,6 +35,8 @@ export const colors = {
   text: {
     primary: '#413D3C',
     secondary: '#7A7574',
+    /** Texto de ejemplo/guía dentro de campos de texto vacíos. */
+    placeholder: '#A6A2A1',
     onPrimary: '#FFFFFF',
   },
   accent: {

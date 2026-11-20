@@ -103,14 +103,12 @@ export function SeccionCalculadora({ paddingBottom }: SeccionCalculadoraProps) {
               <View style={estilos.filaCifra}>
                 <ThemedText variant="headline" weight="bold" style={{ color: colorCifra }}>
                   {resultado.puntosAcumulados === null
-                    ? '—'
+                    ? '0'
                     : formatearNotaDecimal(resultado.puntosAcumulados)}
                 </ThemedText>
-                {resultado.puntosAcumulados !== null ? (
-                  <ThemedText variant="bodySm" tone="secondary">
-                    / 20
-                  </ThemedText>
-                ) : null}
+                <ThemedText variant="bodySm" tone="secondary">
+                  / 20
+                </ThemedText>
               </View>
               <ThemedText variant="caption" tone="secondary">
                 {resultado.esFinal
@@ -363,7 +361,7 @@ function CampoNumericoCompacto({
         value={value}
         onChangeText={onChangeText}
         placeholder={placeholder}
-        placeholderTextColor={colors.text.secondary}
+        placeholderTextColor={colors.text.placeholder}
         keyboardType="decimal-pad"
         maxLength={maxLength}
         accessibilityLabel={accessibilityLabel}

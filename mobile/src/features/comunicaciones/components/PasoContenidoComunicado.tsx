@@ -364,7 +364,7 @@ export function PasoContenidoComunicado({
           value={titulo}
           onChangeText={onCambiarTitulo}
           placeholder="Escribe el título"
-          placeholderTextColor={colors.text.secondary}
+          placeholderTextColor={colors.text.placeholder}
           editable={editable}
           multiline
           scrollEnabled={false}
@@ -435,7 +435,7 @@ export function PasoContenidoComunicado({
               autoCapitalize="sentences"
               autoCorrect={false}
               placeholder="Empieza a escribir…"
-              placeholderTextColor={colors.text.secondary}
+              placeholderTextColor={colors.text.placeholder}
               onFocus={() => setCuerpoEnfocado(true)}
               onBlur={() => setCuerpoEnfocado(false)}
               style={estilos.markdown}

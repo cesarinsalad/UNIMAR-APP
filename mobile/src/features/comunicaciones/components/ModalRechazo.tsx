@@ -55,7 +55,7 @@ export function ModalRechazo({
             textAlignVertical="top"
             style={[estilos.input, estilos.textarea]}
             placeholder="Explica por qué se devuelve al autor..."
-            placeholderTextColor={colors.text.secondary}
+            placeholderTextColor={colors.text.placeholder}
             editable={!cargando}
           />
           {error ? (

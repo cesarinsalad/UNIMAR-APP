@@ -257,7 +257,7 @@ export function EventosSeccion({ modo, onModo }: EventosSeccionProps) {
             value={textoBusqueda}
             onChangeText={setTextoBusqueda}
             placeholder="Buscar por título o lugar..."
-            placeholderTextColor={colors.text.secondary}
+            placeholderTextColor={colors.text.placeholder}
             autoCorrect={false}
             autoComplete="off"
             autoCapitalize="none"

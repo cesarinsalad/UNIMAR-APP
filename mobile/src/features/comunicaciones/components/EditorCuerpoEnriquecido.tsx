@@ -117,7 +117,7 @@ export const EditorCuerpoEnriquecido = forwardRef<
         accessibilityHint?: string;
       })}
       placeholder={placeholder}
-      placeholderTextColor={colors.text.secondary}
+      placeholderTextColor={colors.text.placeholder}
       markdownShortcuts={{ heading: true, unorderedList: true, orderedList: true }}
       markdownStyle={estilosMarkdown}
       cursorColor={colors.brand.primary}

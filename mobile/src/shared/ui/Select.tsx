@@ -148,7 +148,7 @@ export function Select<T extends string | number | null>({
                   value={busqueda}
                   onChangeText={setBusqueda}
                   placeholder={placeholderBusqueda}
-                  placeholderTextColor={colors.text.secondary}
+                  placeholderTextColor={colors.text.placeholder}
                   autoCapitalize="none"
                   autoCorrect={false}
                   accessibilityLabel={placeholderBusqueda}

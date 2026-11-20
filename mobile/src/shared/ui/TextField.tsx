@@ -44,7 +44,7 @@ export function TextField({
             setEnfocado(false);
             rest.onBlur?.(e);
           }}
-          placeholderTextColor={colors.text.secondary}
+          placeholderTextColor={colors.text.placeholder}
           style={[
             styles.input,
             Boolean(rightElement) && styles.inputConRight,
