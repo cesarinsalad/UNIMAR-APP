@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-10-22T00:00:00.000Z",
+  "generatedAt": "2026-11-19T23:45:47.764Z",
   "title": "Design System: UNIMARapp",
   "extensions": {
     "colorMeta": {
@@ -310,7 +310,7 @@
     ],
     "dos": [
       "Do dibujar headers de tab en contenido (headline + campana) con headerShown: false y paddingTop: insets.top + 16.",
-      "Do usar los tokens de theme.ts siempre; valor exacto → token → componente, en ese orden de reuso.",
+      "Do usar los tokens de mobile/src/shared/ui/theme.ts siempre; valor exacto → token → componente, en ese orden de reuso.",
       "Do colorear notas de datos con el semáforo real: aprobada (azul sello en Clases/Historial) · reprobada/sin permiso (rojo) · sin calificar (gris metadato).",
       "Do separar grupos con gap del sistema (12/16/24) y nunca apilar más de una tarjeta por fila de datos.",
       "Do mantener targets ≥ 44pt (touchTarget.min) y accessibilityRole/accessibilityLabel en cada botón de icono."
@@ -319,7 +319,7 @@
       "Don't usar el naranja {colors.accent-urgent} fuera de badges de notificación y puntos de calendario (Regla Naranja Exclusiva).",
       "Don't usar Montserrat Bold en mayúsculas sostenidas fuera del logo institucional.",
       "Don't inventar datos visuales sin respaldo del API (asistentes/RSVP de eventos, feriados, fotos de perfil) — el producto es un proxy de verdad.",
-      "Don't construir sombras ad-hoc fuera del vocabulario elevation.sm/md/lg + highlight del theme.",
+      "Don't construir sombras ad-hoc fuera del vocabulario elevation.sm, elevation.md y elevation.lg + highlight del theme.",
       "Don't borrar los guards Platform.OS === 'web' ni diseñar pantallas que dependan de persistencia o push en la pestaña web.",
       "Don't crear headers nativos azules en las tabs (el header claro del contenido es la convención aprobada)."
     ]

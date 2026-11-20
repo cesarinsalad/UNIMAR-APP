@@ -54,6 +54,8 @@ rounded:
   md: "8px"
   lg: "12px"
   xl: "16px"
+  button: "16px"
+  input: "12px"
   card: "20px"
   pill: "999px"
 spacing:
@@ -185,7 +187,7 @@ tipos con la paleta UNIMAR de puntos).
 ## Typography
 
 **Única fuente:** Montserrat (400 Regular · 500 Medium · 600 SemiBold · 700
-Bold, cargada con `@expo-google-fonts/montserrat`).
+Bold, cargada con `useFonts` de `expo-font` desde `mobile/assets/fonts/`).
 
 **Character:** geométrica, administrativa y amable — la fuente de una
 universidad que firma, no la de una startup que grita.
@@ -217,9 +219,9 @@ Title/Sentence Case para conservar la calma del registro.
 
 Sistema de 4px con progresión nombrada (xs 4 → xxl 32). **Regla de
 proximidad**: el espacio entre elementos de un grupo es menor que el que
-separa grupos (cards separadas por `{spacing.md/lg}`–`{spacing.xl}` entre
-secciones). **Regla de peso óptico**: en tarjetas/botones, el padding vertical
-es siempre menor que el horizontal.
+separa grupos (cards separadas por `{spacing.md}`–`{spacing.lg}` y
+`{spacing.xl}` entre secciones). **Regla de peso óptico**: en
+tarjetas/botones, el padding vertical es siempre menor que el horizontal.
 
 - **Canva:** móvil única (teléfono); sin diseño responsive de escritorio. La
   pestaña web de Expo es preview de desarrollo, no target de diseño.
@@ -269,6 +271,21 @@ aplanan elementos; la geometría repetida es la del documento: rectángulos
 blancos con esquinas suaves y división por barra vertical color-estado (barra
 lateral 3px).
 
+**Tokens ↔ código.** El frontmatter es normativo; su materialización vive en
+`mobile/src/shared/ui/theme.ts`:
+
+| Token del doc | En el theme |
+| --- | --- |
+| `{rounded.*}` | `radius.*` (`sm` `md` `lg` `xl` `button` `input` `card` `pill`) |
+| `{spacing.*}` | `spacing.*` (mismos nombres y valores) |
+| `{colors.primary}` · `{colors.on-primary}` · `{colors.surface-tint-blue}` | `colors.brand.primary` · `.onPrimary` · `.surfaceBlue` |
+| `{colors.neutral-bg}` · `{colors.neutral-surface}` | `colors.bg.canvas` · `bg.surface` (`bg.sunken` #EEEEF1 no tiene token propio) |
+| `{colors.neutral-border}` · `{colors.neutral-border-strong}` | `colors.border.subtle` · `border.strong` |
+| `{colors.neutral-text-primary}` · `{colors.neutral-text-secondary}` | `colors.text.primary` · `text.secondary` |
+| `{colors.accent-urgent}` | `colors.accent.urgent` |
+| `{colors.success}` · `{colors.warning}` · `{colors.danger}` | `colors.status.success` · `.warning` · `.danger` |
+| — | `elevation.*`, `highlight`, `touchTarget.min`, `layout.*`: solo en código (sidecar) |
+
 ## Components
 
 ### Buttons (ThemedButton)
@@ -296,8 +313,8 @@ lateral 3px).
   Elevation).
 - **Border:** ninguno por defecto; selects usan hairline
   `{colors.neutral-border}` y estado de error/éxito cambia el borde.
-- **Internal Padding:** `{spacing.lg}` (16), vertical `{spacing.md/lg}` (regla
-  de peso óptico).
+- **Internal Padding:** `{spacing.lg}` (16), vertical `{spacing.md}`–`{spacing.lg}`
+  (regla de peso óptico).
 
 ### Inputs / Fields (TextField)
 
@@ -321,7 +338,7 @@ lateral 3px).
   tab de origen en deep-links fríos): `headline` 28 como cabecera del
   documento (detalle de materia) o `subtitle` 600 dentro del documento
   (detalle de evento).
-- **Header de mes (Agenda):** badge azul sello 44px (`radius.button`) con el
+- **Header de mes (Agenda):** badge azul sello 44px (`{rounded.button}`) con el
   número de mes a 2 dígitos en `subtitle` 600 blanco + nombre del mes en
   MAYÚSCULAS `title` 600 azul institucional (tracking 0.5) y año en
   `caption` gris metadato debajo; chevrones de navegación y botón de crear
@@ -332,7 +349,7 @@ lateral 3px).
   `title` 600 azul y "Mes de Año" en `caption` gris. Corona la lista del
   día seleccionado DIRECTAMENTE sobre canvas (nunca una tarjeta envolvente:
   card anidando cards está prohibido); cuando el día es hoy lleva la
-  píldora "Hoy" (fondo `surface-tint-blue`, texto azul `caption` 600, la
+  píldora "Hoy" (fondo `{colors.surface-tint-blue}`, texto azul `caption` 600, la
   firma de la píldora "Ahora" de AgendaDia). En consecuencia, las tarjetas
   de la lista del día van en modo `compacta`: la columna fecha se vuelve
   la receta de columna dura de `AgendaDia` (hora inicio `bodySm` 600 +
@@ -380,17 +397,17 @@ lateral 3px).
   pantalla. Se recorta en un wrapper interior (overflow
   hidden + radios inferiores), nunca en la tarjeta con sombra.
 - **Grid de calendario (GridMes):** voz del calendario académico publicado.
-  Membrete LUN–DOM en cápsula gris suave (`background.sunken`, pill) con
+  Membrete LUN–DOM en cápsula gris suave (`colors.bg.sunken`, pill) con
   abreviaturas caption semibold (tracking 0.5) centradas por columna; celdas
   cuadradas flex (aspectRatio 1, margen 2), bloque interior circular CONTENIDO
   (air interior de 4px: anillo/tinte viven en ~70% de la celda — nunca
-  empujan a las cifras vecinas), radio `radius.pill`.
+  empujan a las cifras vecinas), radio `{rounded.pill}`.
   **Semántica infográfica: el tipo habla por PUNTO, el contorno es la
   acción.** Los días del mes llevan cifra **bold** uniforme en tinta
   (`{colors.neutral-text-primary}`) — el estatus lo cargan los puntos, no el
   peso; bajo el dígito, una fila de puntos redondos de 4px (uno por
   naturaleza presente, sin mezclas ni prioridad entre tipos) con los colores
-  de `PALETA_CALENDARIO_UNIMAR` (`shared/ui/theme.ts`): Institucional azul
+  de `PALETA_CALENDARIO_UNIMAR` (`mobile/src/shared/ui/theme.ts`): Institucional azul
   `#0D4D98` · Campus verde `#059669` · Decanato dorado `#D97706` · Feriado
   terracota `#C2410C` · Personal violeta `#7C3AED`. El círculo es el HALO
   del dígito (~88% de la celda) y los puntos viven en la banda inferior de
@@ -412,14 +429,14 @@ lateral 3px).
   cronológico, no una pila de tarjetas idénticas. Una superficie blanca
   plana por día, sin sombra ni resplandor, con la fecha como membrete
   suelto — sin cápsula: "HOY" · "AYER" · "JUE 12 NOV" en caption semibold,
-  MAYÚSCULAS, tracking 0.5, `text.primary` (es el eje del registro, no se
+  MAYÚSCULAS, tracking 0.5, `{colors.neutral-text-primary}` (es el eje del registro, no se
   atenúa). Dentro, filas separadas por
   hairline (`SeparadorFino`): icono del tipo en tile
-  `surface-tint-blue` de 40/radius 12 (el rechazo usa la tríada
+  `{colors.surface-tint-blue}` de 40/radius 12 (el rechazo usa la tríada
   DEVUELTO), titular `caption` semibold si no se leyó, cuerpo `caption`
   en una línea y metadato `clasificación · hora` también `caption`. La
   jerarquía no viene del tamaño —el sistema no baja de 12px— sino del
-  peso (semibold) y el tono (`text.secondary`). Las filas usan padding
+  peso (semibold) y el tono (`{colors.neutral-text-secondary}`). Las filas usan padding
   vertical 8 y horizontal 16; la superficie no suma aire propio; entre
   días bastan 16.
   La no-leída se firma con el punto naranja de 10px sobre el tile
@@ -433,8 +450,8 @@ lateral 3px).
 
 - **Do** dibujar headers de tab en contenido (headline + campana) con
   `headerShown: false` y `paddingTop: insets.top + 16`.
-- **Do** usar los tokens de `theme.ts` siempre; valor exacto → token →
-  componente, en ese orden de reuso.
+- **Do** usar los tokens de `mobile/src/shared/ui/theme.ts` siempre; valor
+  exacto → token → componente, en ese orden de reuso.
 - **Do** colorear notas de datos con el semáforo real: aprobada (azul sello
   en Clases/Historial) · reprobada/sin permiso (rojo) · sin calificar (gris
   metadato).
@@ -452,7 +469,7 @@ lateral 3px).
 - **Don't** inventar datos visuales sin respaldo del API (asistentes/RSVP de
   eventos, feriados, fotos de perfil) — el producto es un proxy de verdad.
 - **Don't** construir sombras ad-hoc fuera del vocabulario
-  `elevation.sm/md/lg` + `highlight` del theme.
+  `elevation.sm`, `elevation.md` y `elevation.lg` + `highlight` del theme.
 - **Don't** borrar los guards `Platform.OS === 'web'` ni diseñar pantallas
   que dependan de persistencia o push en la pestaña web.
 - **Don't** crear headers nativos azules en las tabs (el header claro del

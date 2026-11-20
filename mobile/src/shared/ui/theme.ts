@@ -162,9 +162,9 @@ export const radius = {
 } as const;
 
 /**
- * Nombres de fuente Montserrat (cargadas en app/_layout.tsx con
- * @expo-google-fonts/montserrat). Si la carga falla, RN cae a la
- * fuente por defecto.
+ * Nombres de fuente Montserrat (cargadas en mobile/app/_layout.tsx con
+ * `useFonts` de `expo-font` desde mobile/assets/fonts/). Si la carga
+ * falla, RN cae a la fuente por defecto.
  */
 export const fontFamily = {
   /** Montserrat Light 300: solo para etiquetas livianas (categorías de
