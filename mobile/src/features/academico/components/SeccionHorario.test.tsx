@@ -73,14 +73,19 @@ function montar(): ReactTestRenderer {
   return arbol;
 }
 
-function boton(arbol: ReactTestRenderer, etiqueta: string): ReactTestInstance {
-  const encontrados = arbol.root.findAll(
+function pestanasDia(arbol: ReactTestRenderer): ReactTestInstance[] {
+  return arbol.root.findAll(
     (nodo) =>
-      nodo.props.accessibilityLabel === etiqueta && typeof nodo.props.onPress === 'function',
+      nodo.props.accessibilityRole === 'tab' && typeof nodo.props.onPress === 'function',
   );
-  const primero = encontrados[0];
-  if (!primero) throw new Error(`No se encontró el botón "${etiqueta}"`);
-  return primero;
+}
+
+function pestanaPorDia(arbol: ReactTestRenderer, prefijo: string): ReactTestInstance {
+  const encontrada = pestanasDia(arbol).find((nodo) =>
+    String(nodo.props.accessibilityLabel).startsWith(prefijo),
+  );
+  if (!encontrada) throw new Error(`No se encontró la pestaña para "${prefijo}"`);
+  return encontrada;
 }
 
 function cabeceraDia(arbol: ReactTestRenderer): string {
@@ -104,72 +109,56 @@ function clases(arbol: ReactTestRenderer): string[] {
     .map((nodo) => String(nodo.props.accessibilityLabel));
 }
 
-describe('SeccionHorario — navegación por jornada', () => {
-  it('abre hoy y cambia de día con las flechas', () => {
+describe('SeccionHorario — tira semanal y jornada recortada', () => {
+  it('abre hoy (Jueves), muestra metadata de aula + profesor y oculta la cabecera Día', () => {
     const arbol = montar();
 
     expect(cabeceraDia(arbol)).toBe('Jueves');
-    expect(contieneTexto(arbol, '2 clases')).toBe(false);
     expect(contieneTexto(arbol, 'Hoy')).toBe(true);
+    expect(contieneTexto(arbol, 'Día')).toBe(false);
+    expect(contieneTexto(arbol, 'Hora')).toBe(false);
+    expect(contieneTexto(arbol, 'Aula L04 · Prof. Prueba')).toBe(true);
+    expect(contieneTexto(arbol, 'Aula A40 · Prof. Prueba')).toBe(true);
     expect(clases(arbol)).toEqual([
       'Simulación y Optimización, Jueves, 10:20 am – 11:50 am, aula L04',
       'Auditoría de Sistemas, Jueves, 11:50 am – 01:35 pm, aula A40',
     ]);
     expect(arbol.root.findAll((nodo) => nodo.props.horizontal === true)).toHaveLength(0);
 
-    act(() => boton(arbol, 'Día siguiente: Viernes').props.onPress());
+    act(() => arbol.unmount());
+  });
 
-    expect(cabeceraDia(arbol)).toBe('Viernes');
+  it('muestra las 7 pestañas (LUN–DOM) y salta en 1 toque a Lunes, Viernes y de vuelta a Hoy', () => {
+    const arbol = montar();
+    const tabs = pestanasDia(arbol);
+
+    expect(tabs).toHaveLength(7);
+    expect(tabs.map((t) => t.props.accessibilityState?.selected)).toEqual([
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+    ]);
+
+    act(() => pestanaPorDia(arbol, 'Lunes').props.onPress());
+    expect(cabeceraDia(arbol)).toBe('Lunes');
     expect(contieneTexto(arbol, 'Hoy')).toBe(false);
-    expect(clases(arbol)).toEqual([]);
+    expect(clases(arbol)).toEqual([
+      'Trabajo de Investigación II, Lunes, 11:50 am – 02:20 pm, aula L05',
+    ]);
 
-    act(() => boton(arbol, 'Volver a hoy').props.onPress());
-
-    expect(cabeceraDia(arbol)).toBe('Jueves');
-    expect(contieneTexto(arbol, '2 clases')).toBe(false);
-    expect(contieneTexto(arbol, 'Hoy')).toBe(true);
-
-    act(() => arbol.unmount());
-  });
-
-  it('recorre la semana con flechas y deshabilita los extremos', () => {
-    const arbol = montar();
-
-    for (const etiqueta of ['Miércoles', 'Martes', 'Lunes']) {
-      act(() => boton(arbol, `Día anterior: ${etiqueta}`).props.onPress());
-    }
-
-    expect(cabeceraDia(arbol)).toBe('Lunes');
-    expect(contieneTexto(arbol, '1 clase')).toBe(false);
-
-    const anteriorDeshabilitado = boton(arbol, 'Día anterior no disponible');
-    expect(anteriorDeshabilitado.props.accessibilityState?.disabled).toBe(true);
-    act(() => anteriorDeshabilitado.props.onPress());
-    expect(cabeceraDia(arbol)).toBe('Lunes');
-
-    for (const etiqueta of ['Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo']) {
-      act(() => boton(arbol, `Día siguiente: ${etiqueta}`).props.onPress());
-    }
-
-    expect(cabeceraDia(arbol)).toBe('Domingo');
-
-    const siguienteDeshabilitado = boton(arbol, 'Día siguiente no disponible');
-    expect(siguienteDeshabilitado.props.accessibilityState?.disabled).toBe(true);
-    act(() => siguienteDeshabilitado.props.onPress());
-    expect(cabeceraDia(arbol)).toBe('Domingo');
-
-    act(() => arbol.unmount());
-  });
-
-  it('comunica un día sin sesiones sin perder la navegación', () => {
-    const arbol = montar();
-
-    act(() => boton(arbol, 'Día siguiente: Viernes').props.onPress());
-
+    act(() => pestanaPorDia(arbol, 'Viernes').props.onPress());
     expect(cabeceraDia(arbol)).toBe('Viernes');
     expect(clases(arbol)).toEqual([]);
     expect(contieneTexto(arbol, 'Sin clases este día')).toBe(true);
-    expect(boton(arbol, 'Volver a hoy')).toBeTruthy();
+
+    act(() => pestanaPorDia(arbol, 'Jueves').props.onPress());
+    expect(cabeceraDia(arbol)).toBe('Jueves');
+    expect(contieneTexto(arbol, 'Hoy')).toBe(true);
+    expect(clases(arbol)).toHaveLength(2);
 
     act(() => arbol.unmount());
   });

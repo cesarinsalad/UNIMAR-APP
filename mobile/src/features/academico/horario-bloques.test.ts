@@ -6,9 +6,11 @@ import {
   alturaTotalGrid,
   calcularPosicionEnGrid,
   construirHorarioSemanal,
+  estaEnCurso,
   formatearHora12,
   formatearRango12,
   obtenerVentanaHorarioDia,
+  recesoCubiertoPorClase,
 } from './horario-bloques';
 import type { MateriaActualDTO } from './types';
 
@@ -259,5 +261,33 @@ describe('geometría de grilla', () => {
   it('devuelve una ventana vacía cuando el día no tiene sesiones', () => {
     expect(obtenerVentanaHorarioDia([])).toEqual({ filas: [], filaOrigen: 0 });
     expect(alturaFilasHorario([], 56, 24)).toBe(0);
+  });
+});
+
+describe('recesoCubiertoPorClase y estaEnCurso', () => {
+  it('distingue un receso libre de uno atravesado por una clase continua', () => {
+    const horario = construirHorarioSemanal(MATERIAS_MOCK_USUARIO);
+    const miercoles = horario.porDia[3] ?? [];
+    const jueves = horario.porDia[4] ?? [];
+
+    // Índice 2 = receso r1 (08:40–08:50) en Miércoles (entre 07:10–08:40 y 10:20–12:35) → libre
+    expect(recesoCubiertoPorClase(2, miercoles)).toBe(false);
+    // Índice 8 = receso r2 (12:35–12:50) en Jueves (Auditoría 11:50–13:35 lo cruza) → cubierto
+    expect(recesoCubiertoPorClase(8, jueves)).toBe(true);
+  });
+
+  it('detecta clase en curso dentro de [inicio, fin) solo en el día correspondiente', () => {
+    const horario = construirHorarioSemanal(MATERIAS_MOCK_USUARIO);
+    const simulacionJueves = (horario.porDia[4] ?? [])[0];
+    if (!simulacionJueves) throw new Error('Sesión de prueba no encontrada');
+
+    // Jueves 2026-10-08 10:20 → dentro de 10:20–11:50
+    expect(estaEnCurso(simulacionJueves, new Date(2026, 9, 8, 10, 20, 0, 0))).toBe(true);
+    // Jueves 2026-10-08 10:19 → antes de inicio
+    expect(estaEnCurso(simulacionJueves, new Date(2026, 9, 8, 10, 19, 0, 0))).toBe(false);
+    // Jueves 2026-10-08 11:50 → exactamente al fin (exclusivo)
+    expect(estaEnCurso(simulacionJueves, new Date(2026, 9, 8, 11, 50, 0, 0))).toBe(false);
+    // Miércoles 2026-10-07 10:45 → otro día
+    expect(estaEnCurso(simulacionJueves, new Date(2026, 9, 7, 10, 45, 0, 0))).toBe(false);
   });
 });

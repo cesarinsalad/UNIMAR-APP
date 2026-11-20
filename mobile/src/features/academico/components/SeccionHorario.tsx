@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
-import { CaretLeftIcon, CaretRightIcon, InfoIcon } from 'phosphor-react-native';
+import { InfoIcon } from 'phosphor-react-native';
 
-import { colors, elevation, highlight, radius, spacing, touchTarget } from '@/shared/ui';
+import { colors, radius, spacing, touchTarget } from '@/shared/ui';
 import {
   Card,
   CargandoSeccion,
@@ -19,6 +19,7 @@ import {
   alturaFilasHorario,
   calcularPosicionEnGrid,
   construirHorarioSemanal,
+  estaEnCurso,
   formatearHora12,
   formatearRango12,
   obtenerVentanaHorarioDia,
@@ -26,11 +27,9 @@ import {
 } from '../horario-bloques';
 import type { MateriaActualDTO } from '../types';
 
-const ANCHO_COLUMNA_HORA = 74;
-const ALTO_HEADER_DIAS = 40;
-const ALTO_BLOQUE = 56;
+const ANCHO_COLUMNA_HORA = 76;
+const ALTO_BLOQUE = 58;
 const ALTO_RECESO = 24;
-const FONDO_COLUMNA_HOY = `${colors.brand.surfaceBlue}59`;
 
 export interface SeccionHorarioProps {
   actuales: MateriaActualDTO[];
@@ -42,10 +41,9 @@ export interface SeccionHorarioProps {
 }
 
 /**
- * Sección "Horario" de la tab Clases: una jornada por pantalla, elegida desde
- * el navegador de día. La grilla conserva los bloques oficiales y el tratamiento
- * cromático por materia, pero recorta las horas vacías anteriores a la primera
- * clase y posteriores a la última para evitar una jornada de scroll en blanco.
+ * Sección "Horario" de la tab Clases: tira fija semanal (LUN–DOM) con
+ * indicadores de días con clases para saltar en un toque, y grilla diaria
+ * recortada al rango real de clases de esa jornada.
  */
 export function SeccionHorario({
   actuales,
@@ -59,20 +57,13 @@ export function SeccionHorario({
   const [anchoDia, setAnchoDia] = useState(0);
 
   const hoyIso = diaIsoHoy();
+  const ahora = new Date();
   const horario = useMemo(() => construirHorarioSemanal(actuales), [actuales]);
   const diaActivo = diaSeleccionado ?? hoyIso;
   const sesionesDia = horario.porDia[diaActivo] ?? [];
   const ventanaDia = obtenerVentanaHorarioDia(sesionesDia);
   const alturaVisible = alturaFilasHorario(ventanaDia.filas, ALTO_BLOQUE, ALTO_RECESO);
-
   const esHoy = diaActivo === hoyIso;
-  const indiceDiaActivo = DIAS_SEMANA_HORARIO.findIndex((dia) => dia.iso === diaActivo);
-  const diaAnterior =
-    indiceDiaActivo > 0 ? DIAS_SEMANA_HORARIO[indiceDiaActivo - 1] : undefined;
-  const diaSiguiente =
-    indiceDiaActivo >= 0 && indiceDiaActivo < DIAS_SEMANA_HORARIO.length - 1
-      ? DIAS_SEMANA_HORARIO[indiceDiaActivo + 1]
-      : undefined;
 
   function irADetalle(materiaId: string) {
     router.push(`/academico/materias/${materiaId}` as Parameters<typeof router.push>[0]);
@@ -165,7 +156,6 @@ export function SeccionHorario({
     <ScrollView
       contentContainerStyle={[estilos.scroll, { paddingTop: spacing.md, paddingBottom }]}
       showsVerticalScrollIndicator={false}
-      stickyHeaderIndices={[0]}
       refreshControl={
         <RefreshControl
           refreshing={isRefetching}
@@ -174,182 +164,178 @@ export function SeccionHorario({
           tintColor={colors.brand.primary}
         />
       }>
-      {/* La selección de día permanece disponible incluso en jornadas largas. */}
-      <View style={estilos.navegacionDias}>
-        <View style={estilos.barraDia}>
-          <PressableScale
-            accessibilityRole="button"
-            accessibilityLabel={
-              diaAnterior ? `Día anterior: ${diaAnterior.nombre}` : 'Día anterior no disponible'
-            }
-            accessibilityState={{ disabled: !diaAnterior }}
-            disabled={!diaAnterior}
-            hitSlop={8}
-            onPress={() => {
-              if (diaAnterior) setDiaSeleccionado(diaAnterior.iso);
-            }}
-            style={estilos.botonNavegacionDia}>
-            <CaretLeftIcon
-              size={22}
-              color={diaAnterior ? colors.brand.primary : colors.border.strong}
-            />
-          </PressableScale>
-
-          <View style={estilos.identidadDia} accessibilityLiveRegion="polite">
-            <View style={estilos.filaNombreDia}>
-              <ThemedText
-                variant="subtitle"
-                weight="semibold"
-                accessibilityRole="header"
-                numberOfLines={1}
-                maxFontSizeMultiplier={1.2}
-                style={estilos.nombreDiaActivo}>
+      <Card padding="zero">
+        <View style={estilos.recorteTarjeta}>
+          {/* Cabecera unificada del documento: título del día + tira de 7 días sobre blanco puro */}
+          <View style={estilos.cabeceraTarjeta}>
+            <View style={estilos.encabezadoDia}>
+              <ThemedText variant="subtitle" weight="semibold" accessibilityRole="header">
                 {nombreDia(diaActivo)}
               </ThemedText>
               {esHoy ? (
                 <View style={estilos.pillHoy}>
-                  <ThemedText
-                    variant="caption"
-                    weight="semibold"
-                    numberOfLines={1}
-                    maxFontSizeMultiplier={1.15}
-                    style={estilos.pillHoyTexto}>
+                  <ThemedText variant="caption" weight="semibold" style={estilos.pillHoyTexto}>
                     Hoy
                   </ThemedText>
                 </View>
               ) : null}
             </View>
-            {!esHoy ? (
-              <View style={estilos.metaDia}>
-                <PressableScale
-                  accessibilityRole="button"
-                  accessibilityLabel="Volver a hoy"
-                  hitSlop={8}
-                  onPress={() => setDiaSeleccionado(null)}>
-                  <ThemedText
-                    variant="caption"
-                    weight="semibold"
-                    numberOfLines={1}
-                    maxFontSizeMultiplier={1.15}
-                    style={estilos.enlaceHoy}>
-                    Volver a hoy
-                  </ThemedText>
-                </PressableScale>
-              </View>
-            ) : null}
+
+            <View accessibilityRole="tablist" style={estilos.tiraDias}>
+              {DIAS_SEMANA_HORARIO.map((dia) => {
+                const esSeleccionado = dia.iso === diaActivo;
+                const esHoyDia = dia.iso === hoyIso;
+                const sesionesDelDia = horario.porDia[dia.iso] ?? [];
+                const tieneClases = sesionesDelDia.length > 0;
+                const conteoTexto =
+                  sesionesDelDia.length === 0
+                    ? 'sin clases'
+                    : sesionesDelDia.length === 1
+                      ? '1 clase'
+                      : `${sesionesDelDia.length} clases`;
+
+                return (
+                  <Pressable
+                    key={dia.iso}
+                    accessibilityRole="tab"
+                    accessibilityState={{ selected: esSeleccionado }}
+                    accessibilityLabel={`${dia.nombre}${esHoyDia ? ', hoy' : ''}, ${conteoTexto}`}
+                    onPress={() => setDiaSeleccionado(dia.iso)}
+                    style={estilos.chipDia}>
+                    <View
+                      style={[
+                        estilos.circuloDia,
+                        esSeleccionado
+                          ? estilos.circuloSeleccionado
+                          : esHoyDia
+                            ? estilos.circuloHoy
+                            : null,
+                      ]}>
+                      <ThemedText
+                        variant="caption"
+                        weight="semibold"
+                        numberOfLines={1}
+                        maxFontSizeMultiplier={1.15}
+                        style={{
+                          color: esSeleccionado
+                            ? colors.text.onPrimary
+                            : esHoyDia
+                              ? colors.brand.primary
+                              : colors.text.primary,
+                        }}>
+                        {dia.corto}
+                      </ThemedText>
+                    </View>
+                    <View
+                      style={[
+                        estilos.puntoDia,
+                        {
+                          backgroundColor: tieneClases ? colors.brand.primary : 'transparent',
+                        },
+                      ]}
+                    />
+                  </Pressable>
+                );
+              })}
+            </View>
           </View>
 
-          <PressableScale
-            accessibilityRole="button"
-            accessibilityLabel={
-              diaSiguiente ? `Día siguiente: ${diaSiguiente.nombre}` : 'Día siguiente no disponible'
-            }
-            accessibilityState={{ disabled: !diaSiguiente }}
-            disabled={!diaSiguiente}
-            hitSlop={8}
-            onPress={() => {
-              if (diaSiguiente) setDiaSeleccionado(diaSiguiente.iso);
-            }}
-            style={estilos.botonNavegacionDia}>
-            <CaretRightIcon
-              size={22}
-              color={diaSiguiente ? colors.brand.primary : colors.border.strong}
+          <View style={estilos.divisorCabecera} />
+
+          {sesionesDia.length === 0 ? (
+            <EmptyState
+              title={esHoy ? 'Sin clases hoy' : 'Sin clases este día'}
+              message={`No tienes sesiones registradas para el ${nombreDia(diaActivo).toLowerCase()}.`}
+              style={estilos.vacioEnTarjeta}
             />
-          </PressableScale>
-        </View>
-      </View>
-
-      {sesionesDia.length === 0 ? (
-        <EmptyState
-          title={esHoy ? 'Sin clases hoy' : 'Sin clases este día'}
-          message={`No tienes sesiones registradas para el ${nombreDia(diaActivo).toLowerCase()}.`}
-          style={estilos.vacioDia}
-        />
-      ) : (
-        <Card padding="zero">
-          <View style={estilos.recorteGrilla}>
-            {/* El eje conserva solo las horas necesarias para la jornada activa. */}
-            <View style={estilos.ejeHoras}>
-              <View style={estilos.cabeceraHora}>
-                <ThemedText variant="caption" weight="semibold" tone="secondary">
-                  Hora
-                </ThemedText>
-              </View>
-              {ventanaDia.filas.map((fila) =>
-                fila.tipo === 'bloque' ? (
-                  <View key={fila.id} style={estilos.celdaHoraBloque}>
-                    <ThemedText
-                      variant="caption"
-                      weight="medium"
-                      maxFontSizeMultiplier={1.1}
-                      numberOfLines={1}>
-                      {formatearHora12(fila.inicio)}
-                    </ThemedText>
-                    <ThemedText
-                      variant="caption"
-                      tone="secondary"
-                      maxFontSizeMultiplier={1.1}
-                      numberOfLines={1}>
-                      {formatearHora12(fila.fin)}
-                    </ThemedText>
-                  </View>
-                ) : (
-                  <View key={fila.id} style={estilos.celdaHoraReceso}>
-                    <ThemedText
-                      variant="caption"
-                      tone="secondary"
-                      maxFontSizeMultiplier={1.1}
-                      numberOfLines={1}>
-                      {fila.etiqueta}
-                    </ThemedText>
-                  </View>
-                ),
-              )}
-            </View>
-
-            {/* Una columna ancha evita el scroll horizontal y los nombres cortados. */}
-            <View style={estilos.diaUnico}>
-              <View style={[estilos.cabeceraDia, esHoy && estilos.cabeceraDiaHoy]}>
-                <ThemedText variant="caption" weight="semibold" tone="secondary">
-                  Día
-                </ThemedText>
-              </View>
-
-              <View
-                style={[estilos.cuerpoDia, { height: alturaVisible }]}
-                onLayout={(evento) => {
-                  const ancho = evento.nativeEvent.layout.width;
-                  if (ancho > 0 && Math.abs(ancho - anchoDia) > 1) {
-                    setAnchoDia(ancho);
+          ) : (
+            <View style={estilos.cuerpoGrilla}>
+              {/* Eje de horas recortado a la ventana de clases del día */}
+              <View style={estilos.ejeHoras}>
+                {ventanaDia.filas.map((fila, indice) => {
+                  const esUltima = indice === ventanaDia.filas.length - 1;
+                  if (fila.tipo === 'bloque') {
+                    return (
+                      <View
+                        key={fila.id}
+                        style={[estilos.celdaHoraBloque, !esUltima && estilos.bordeInferior]}>
+                        <ThemedText
+                          variant="caption"
+                          weight="medium"
+                          maxFontSizeMultiplier={1.1}
+                          numberOfLines={1}>
+                          {formatearHora12(fila.inicio)}
+                        </ThemedText>
+                        <ThemedText
+                          variant="caption"
+                          tone="secondary"
+                          maxFontSizeMultiplier={1.1}
+                          numberOfLines={1}>
+                          {formatearHora12(fila.fin)}
+                        </ThemedText>
+                      </View>
+                    );
                   }
-                }}>
-                {ventanaDia.filas.map((fila) => (
-                  <View
-                    key={fila.id}
-                    style={[
-                      fila.tipo === 'bloque' ? estilos.celdaFondoBloque : estilos.celdaFondoReceso,
-                      fila.tipo === 'bloque' && esHoy && estilos.celdaFondoHoy,
-                    ]}
-                  />
-                ))}
+                  return (
+                    <View
+                      key={fila.id}
+                      style={[estilos.celdaHoraReceso, !esUltima && estilos.bordeInferior]}>
+                      <ThemedText
+                        variant="caption"
+                        tone="secondary"
+                        maxFontSizeMultiplier={1.1}
+                        numberOfLines={1}>
+                        {fila.etiqueta}
+                      </ThemedText>
+                    </View>
+                  );
+                })}
+              </View>
 
-                {anchoDia > 0
-                  ? sesionesDia.map((clase) => (
-                      <BloqueClaseCard
-                        key={clase.id}
-                        clase={clase}
-                        nombreDelDia={nombreDia(diaActivo)}
-                        anchoColumna={anchoDia}
-                        filaOrigen={ventanaDia.filaOrigen}
-                        onPress={() => irADetalle(clase.materia.id)}
+              {/* Columna única del día seleccionado */}
+              <View style={estilos.diaUnico}>
+                <View
+                  style={[estilos.cuerpoDia, { height: alturaVisible }]}
+                  onLayout={(evento) => {
+                    const ancho = evento.nativeEvent.layout.width;
+                    if (ancho > 0 && Math.abs(ancho - anchoDia) > 1) {
+                      setAnchoDia(ancho);
+                    }
+                  }}>
+                  {ventanaDia.filas.map((fila, indice) => {
+                    const esUltima = indice === ventanaDia.filas.length - 1;
+                    return (
+                      <View
+                        key={fila.id}
+                        style={[
+                          fila.tipo === 'bloque'
+                            ? estilos.celdaFondoBloque
+                            : estilos.celdaFondoReceso,
+                          !esUltima && estilos.bordeInferior,
+                        ]}
                       />
-                    ))
-                  : null}
+                    );
+                  })}
+
+                  {anchoDia > 0
+                    ? sesionesDia.map((clase) => (
+                        <BloqueClaseCard
+                          key={clase.id}
+                          clase={clase}
+                          nombreDelDia={nombreDia(diaActivo)}
+                          anchoColumna={anchoDia}
+                          filaOrigen={ventanaDia.filaOrigen}
+                          enCurso={esHoy && estaEnCurso(clase, ahora)}
+                          onPress={() => irADetalle(clase.materia.id)}
+                        />
+                      ))
+                    : null}
+                </View>
               </View>
             </View>
-          </View>
-        </Card>
-      )}
+          )}
+        </View>
+      </Card>
     </ScrollView>
   );
 }
@@ -359,12 +345,14 @@ function BloqueClaseCard({
   nombreDelDia,
   anchoColumna,
   filaOrigen,
+  enCurso,
   onPress,
 }: {
   clase: ClaseEnHorario;
   nombreDelDia: string;
   anchoColumna: number;
   filaOrigen: number;
+  enCurso: boolean;
   onPress: () => void;
 }) {
   const pos = calcularPosicionEnGrid(
@@ -374,55 +362,82 @@ function BloqueClaseCard({
     ALTO_RECESO,
     filaOrigen,
   );
-  const margenH = 3;
+  const margenH = 6;
+  const margenV = 4;
   const anchoDisponible = anchoColumna - margenH * 2;
   const anchoCarril = anchoDisponible / clase.totalCarriles;
   const left = margenH + clase.carril * anchoCarril;
-  const width = Math.max(24, anchoCarril - (clase.totalCarriles > 1 ? 2 : 0));
+  const width = Math.max(24, anchoCarril - (clase.totalCarriles > 1 ? 4 : 0));
   const rango = formatearRango12(clase.horaInicio, clase.horaFin);
+
+  const metaLinea =
+    clase.totalCarriles > 1
+      ? clase.aula
+        ? `Aula ${clase.aula}`
+        : undefined
+      : [clase.aula ? `Aula ${clase.aula}` : null, clase.materia.profesor]
+          .filter(Boolean)
+          .join(' · ');
 
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${clase.materia.nombre}, ${nombreDelDia}, ${rango}${clase.aula ? `, aula ${clase.aula}` : ''}`}
+      accessibilityLabel={`${clase.materia.nombre}, ${nombreDelDia}, ${rango}${clase.aula ? `, aula ${clase.aula}` : ''}${enCurso ? ', en curso' : ''}`}
       onPress={onPress}
       style={({ pressed }) => [
         estilos.bloqueClase,
         {
-          top: pos.top + 2,
+          top: pos.top + margenV,
           left,
           width,
-          height: Math.max(20, pos.height - 4),
+          height: Math.max(24, pos.height - margenV * 2),
           backgroundColor: clase.paleta.fondo,
           borderColor: clase.paleta.borde,
         },
         pressed && { opacity: 0.85 },
       ]}>
       <View style={[estilos.espinaClase, { backgroundColor: clase.paleta.acento }]} />
-      <View style={estilos.contenidoClase}>
-        <ThemedText
-          variant="caption"
-          weight="semibold"
-          numberOfLines={clase.cantidadBloques >= 2 ? 2 : 1}
-          maxFontSizeMultiplier={1.15}
-          style={{ color: clase.paleta.texto }}>
-          {clase.materia.nombre}
-        </ThemedText>
-        {clase.aula ? (
+      <View
+        style={[
+          estilos.contenidoClase,
+          { paddingVertical: clase.cantidadBloques >= 2 ? spacing.sm : spacing.xs + 2 },
+        ]}>
+        <View style={estilos.filaTituloClase}>
+          <ThemedText
+            variant="bodySm"
+            weight="semibold"
+            numberOfLines={clase.cantidadBloques >= 2 ? 2 : 1}
+            maxFontSizeMultiplier={1.15}
+            style={[estilos.tituloClase, { color: clase.paleta.texto }]}>
+            {clase.materia.nombre}
+          </ThemedText>
+          {enCurso ? (
+            <View style={estilos.pillAhora}>
+              <ThemedText
+                variant="caption"
+                weight="semibold"
+                maxFontSizeMultiplier={1.1}
+                style={{ color: clase.paleta.texto }}>
+                Ahora
+              </ThemedText>
+            </View>
+          ) : null}
+        </View>
+        {metaLinea ? (
           <ThemedText
             variant="caption"
             weight="medium"
             numberOfLines={1}
             maxFontSizeMultiplier={1.1}
-            style={estilos.aulaClase}>
-            {clase.aula}
+            style={estilos.metaClase}>
+            {metaLinea}
           </ThemedText>
         ) : null}
         {clase.cantidadBloques >= 2 && clase.totalCarriles === 1 ? (
           <ThemedText
             variant="caption"
             tone="secondary"
-            numberOfLines={2}
+            numberOfLines={1}
             maxFontSizeMultiplier={1.1}>
             {rango}
           </ThemedText>
@@ -462,44 +477,52 @@ const estilos = StyleSheet.create({
   estadoConGap: {
     gap: spacing.lg,
   },
-  navegacionDias: {
-    backgroundColor: colors.bg.canvas,
-    paddingBottom: spacing.xs,
+  recorteTarjeta: {
+    borderRadius: radius.card,
+    overflow: 'hidden',
   },
-  barraDia: {
-    flexDirection: 'row',
-    alignItems: 'center',
+  cabeceraTarjeta: {
     backgroundColor: colors.bg.surface,
-    borderRadius: radius.pill,
-    padding: spacing.xs,
-    ...elevation.sm,
-    ...highlight.sm,
+    paddingTop: spacing.md,
+    paddingBottom: spacing.md,
+    gap: spacing.sm,
   },
-  botonNavegacionDia: {
-    width: touchTarget.min,
-    height: touchTarget.min,
-    borderRadius: radius.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  identidadDia: {
-    flex: 1,
-    minWidth: 0,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 1,
-    paddingHorizontal: spacing.xs,
-  },
-  filaNombreDia: {
+  encabezadoDia: {
     flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.lg,
+  },
+  tiraDias: {
+    flexDirection: 'row',
+    paddingHorizontal: spacing.sm,
+    gap: 2,
+  },
+  chipDia: {
+    flex: 1,
+    minHeight: touchTarget.min,
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.xs,
-    maxWidth: '100%',
   },
-  nombreDiaActivo: {
-    flexShrink: 1,
-    color: colors.brand.primary,
+  circuloDia: {
+    width: 38,
+    height: 38,
+    borderRadius: radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.bg.surface,
+  },
+  circuloSeleccionado: {
+    backgroundColor: colors.brand.primary,
+  },
+  circuloHoy: {
+    backgroundColor: colors.brand.surfaceBlue,
+  },
+  puntoDia: {
+    width: 4,
+    height: 4,
+    borderRadius: 2,
   },
   pillHoy: {
     backgroundColor: colors.brand.surfaceBlue,
@@ -510,17 +533,11 @@ const estilos = StyleSheet.create({
   pillHoyTexto: {
     color: colors.brand.primary,
   },
-  metaDia: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: 16,
+  divisorCabecera: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: colors.border.subtle,
   },
-  enlaceHoy: {
-    color: colors.brand.primary,
-  },
-  recorteGrilla: {
-    borderRadius: radius.card,
-    overflow: 'hidden',
+  cuerpoGrilla: {
     flexDirection: 'row',
   },
   ejeHoras: {
@@ -529,11 +546,7 @@ const estilos = StyleSheet.create({
     borderRightWidth: StyleSheet.hairlineWidth,
     borderRightColor: colors.border.subtle,
   },
-  cabeceraHora: {
-    height: ALTO_HEADER_DIAS,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.bg.sunken,
+  bordeInferior: {
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.border.subtle,
   },
@@ -542,8 +555,6 @@ const estilos = StyleSheet.create({
     paddingHorizontal: spacing.xs,
     alignItems: 'center',
     justifyContent: 'center',
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border.subtle,
   },
   celdaHoraReceso: {
     height: ALTO_RECESO,
@@ -551,24 +562,10 @@ const estilos = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.bg.sunken,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border.subtle,
   },
   diaUnico: {
     flex: 1,
     minWidth: 0,
-  },
-  cabeceraDia: {
-    height: ALTO_HEADER_DIAS,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: spacing.xs,
-    backgroundColor: colors.bg.sunken,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border.subtle,
-  },
-  cabeceraDiaHoy: {
-    backgroundColor: colors.brand.surfaceBlue,
   },
   cuerpoDia: {
     position: 'relative',
@@ -576,22 +573,15 @@ const estilos = StyleSheet.create({
   celdaFondoBloque: {
     height: ALTO_BLOQUE,
     backgroundColor: colors.bg.surface,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border.subtle,
   },
   celdaFondoReceso: {
     height: ALTO_RECESO,
     backgroundColor: colors.bg.sunken,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border.subtle,
-  },
-  celdaFondoHoy: {
-    backgroundColor: FONDO_COLUMNA_HOY,
   },
   bloqueClase: {
     position: 'absolute',
     flexDirection: 'row',
-    borderRadius: radius.md,
+    borderRadius: radius.lg,
     borderWidth: 1,
     overflow: 'hidden',
   },
@@ -601,15 +591,30 @@ const estilos = StyleSheet.create({
   },
   contenidoClase: {
     flex: 1,
-    paddingHorizontal: spacing.xs + 2,
-    paddingVertical: spacing.xs,
+    paddingHorizontal: spacing.md,
     gap: 2,
   },
-  aulaClase: {
+  filaTituloClase: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: spacing.xs,
+  },
+  tituloClase: {
+    flex: 1,
+  },
+  pillAhora: {
+    backgroundColor: colors.bg.surface,
+    borderRadius: radius.pill,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 1,
+  },
+  metaClase: {
     color: colors.text.primary,
   },
-  vacioDia: {
-    paddingTop: spacing.xxl,
+  vacioEnTarjeta: {
+    paddingVertical: spacing.xxl,
+    paddingHorizontal: spacing.lg,
   },
   avisoFallback: {
     flexDirection: 'row',

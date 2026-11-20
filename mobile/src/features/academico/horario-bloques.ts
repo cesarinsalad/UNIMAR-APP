@@ -411,3 +411,27 @@ export function alturaFilasHorario(
 export function alturaTotalGrid(altoBloque: number, altoReceso: number): number {
   return alturaFilasHorario(FILAS_HORARIO_UNIMAR, altoBloque, altoReceso);
 }
+
+/**
+ * true cuando una clase continua del día atraviesa la fila de receso
+ * (p. ej. una clase de 11:50 a 13:35 que cruza el receso de 12:35–12:50).
+ */
+export function recesoCubiertoPorClase(
+  indiceFilaGlobal: number,
+  sesiones: readonly ClaseEnHorario[],
+): boolean {
+  return sesiones.some(
+    (sesion) => sesion.filaInicio < indiceFilaGlobal && sesion.filaFin > indiceFilaGlobal,
+  );
+}
+
+/** true si `ahora` cae dentro de la ventana [horaInicio, horaFin) en el día ISO de `clase`. */
+export function estaEnCurso(clase: ClaseEnHorario, ahora: Date): boolean {
+  const diaIso = ahora.getDay() === 0 ? 7 : ahora.getDay();
+  if (diaIso !== clase.diaSemana) return false;
+  const inicioMin = aMinutos(clase.horaInicio);
+  const finMin = aMinutos(clase.horaFin);
+  if (inicioMin === null || finMin === null || finMin <= inicioMin) return false;
+  const actualMin = ahora.getHours() * 60 + ahora.getMinutes();
+  return actualMin >= inicioMin && actualMin < finMin;
+}
