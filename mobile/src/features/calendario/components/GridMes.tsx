@@ -6,8 +6,8 @@ import {
   radius,
   spacing,
   type TipoEventoCalendario,
-} from '@/shared/ui';
-import { ThemedText } from '@/shared/ui';
+} from '@/shared/ui/theme';
+import { ThemedText } from '@/shared/ui/ThemedText';
 import { type CeldaDia, desdeClave } from '../calendario-calculo';
 
 const DIAS_SEMANA = ['LUN', 'MAR', 'MIE', 'JUE', 'VIE', 'SAB', 'DOM'];
@@ -24,11 +24,19 @@ interface Props {
   /** Info por día: los tipos presentes (un punto de color por tipo). */
   puntos: ReadonlyMap<string, InfoDia>;
   seleccionado: string | null;
+  /** Tipo activo en el filtro visual ("spotlight"); null = vista general. */
+  tipoDestacado?: TipoEventoCalendario | null;
   onSeleccionar: (clave: string) => void;
 }
 
 /** Grid mensual de celdas (FlexWrap de 7 columnas), lunes primero. */
-export function GridMes({ semanas, puntos, seleccionado, onSeleccionar }: Props) {
+export function GridMes({
+  semanas,
+  puntos,
+  seleccionado,
+  tipoDestacado = null,
+  onSeleccionar,
+}: Props) {
   return (
     <View>
       <View style={estilos.capsulaSemana}>
@@ -40,25 +48,32 @@ export function GridMes({ semanas, puntos, seleccionado, onSeleccionar }: Props)
           </View>
         ))}
       </View>
-      {semanas.map((semana, indice) => (
-        <View key={`semana-${indice}`} style={estilos.fila}>
-          {semana.map((celda) => (
-            <Celda
-              key={celda.clave}
-              celda={celda}
-              puntos={puntos}
-              seleccionado={seleccionado}
-              onSeleccionar={onSeleccionar}
-            />
-          ))}
-        </View>
-      ))}
+      <View style={estilos.semanas}>
+        {semanas.map((semana, indice) => (
+          <View key={`semana-${indice}`} style={estilos.fila}>
+            {semana.map((celda) => (
+              <Celda
+                key={celda.clave}
+                celda={celda}
+                puntos={puntos}
+                seleccionado={seleccionado}
+                tipoDestacado={tipoDestacado}
+                onSeleccionar={onSeleccionar}
+              />
+            ))}
+          </View>
+        ))}
+      </View>
     </View>
   );
 }
 
-/** "14 de octubre de 2026" (+ ", hoy" / ", 2 eventos" / tipos) para VoiceOver. */
-function etiquetaDia(celda: CeldaDia, info: InfoDia | undefined): string {
+/** "14 de octubre de 2026" (+ ", hoy" / ", 2 eventos" / tipos / ", resaltado") para VoiceOver. */
+function etiquetaDia(
+  celda: CeldaDia,
+  info: InfoDia | undefined,
+  coincideFiltro = false,
+): string {
   const fecha = desdeClave(celda.clave).toLocaleDateString('es-VE', {
     day: 'numeric',
     month: 'long',
@@ -70,6 +85,7 @@ function etiquetaDia(celda: CeldaDia, info: InfoDia | undefined): string {
     partes.push(info.cantidad === 1 ? '1 evento' : `${info.cantidad} eventos`);
     if (info.tipos.length > 0) partes.push(nombresTipos(info.tipos));
   }
+  if (coincideFiltro) partes.push('resaltado');
   return partes.join(', ');
 }
 
@@ -84,34 +100,66 @@ function Celda({
   celda,
   puntos,
   seleccionado,
+  tipoDestacado,
   onSeleccionar,
 }: {
   celda: CeldaDia;
   puntos: ReadonlyMap<string, InfoDia>;
   seleccionado: string | null;
+  tipoDestacado: TipoEventoCalendario | null;
   onSeleccionar: (clave: string) => void;
 }) {
   const esSeleccionado = celda.clave === seleccionado;
   const info = puntos.get(celda.clave);
   // Semántica de la celda: el círculo es el HALO del dígito (base blanca,
-  // tinte de "hoy" y borde de selección comparten esa misma forma) y los
-  // tipos hablan por PUNTOS en la banda inferior de la celda — FUERA de la
-  // circunferencia, sin pelear contra la curva. Los días de otro mes son
-  // tocables igual (saltan a su mes) y comparten la forma; sin puntos
+  // tinte de "hoy", relleno AA+ del filtro activo y borde de selección
+  // comparten esa misma forma) y los tipos hablan por PUNTOS en la banda
+  // inferior de la celda — FUERA de la circunferencia. Los días de otro mes
+  // son tocables igual (saltan a su mes) y no muestran puntos ni resaltado
   // porque la agenda solo trae datos del mes mostrado.
   const atenuado = !celda.delMes;
-  const fondoEstilo = celda.esHoy ? { backgroundColor: colors.brand.surfaceBlue } : null;
-  const colorTexto = celda.esHoy
-    ? colors.brand.primary
-    : atenuado
-      ? colors.border.strong
-      : colors.text.primary;
+  const filtroActivo = tipoDestacado != null;
+  const coincideFiltro =
+    filtroActivo && !atenuado && (info?.tipos.includes(tipoDestacado) ?? false);
+  const paletaFiltro = tipoDestacado ? PALETA_CALENDARIO_UNIMAR[tipoDestacado] : null;
+
+  let fondoEstilo: { backgroundColor: string } | null = null;
+  if (coincideFiltro && paletaFiltro) {
+    fondoEstilo = { backgroundColor: paletaFiltro.bgResaltado };
+  } else if (celda.esHoy) {
+    fondoEstilo = {
+      backgroundColor: filtroActivo ? colors.bg.sunken : colors.brand.surfaceBlue,
+    };
+  }
+
+  let colorTexto: string = colors.text.primary;
+  let pesoTexto: 'regular' | 'medium' | 'bold' = 'bold';
+  if (atenuado) {
+    colorTexto = colors.border.strong;
+    pesoTexto = 'regular';
+  } else if (coincideFiltro && paletaFiltro) {
+    colorTexto = paletaFiltro.textoResaltado;
+    pesoTexto = 'bold';
+  } else if (filtroActivo) {
+    if (esSeleccionado) {
+      colorTexto = colors.text.primary;
+      pesoTexto = 'bold';
+    } else if (celda.esHoy) {
+      colorTexto = colors.text.secondary;
+      pesoTexto = 'bold';
+    } else {
+      colorTexto = colors.text.placeholder;
+      pesoTexto = 'medium';
+    }
+  } else if (celda.esHoy) {
+    colorTexto = colors.brand.primary;
+  }
 
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ selected: esSeleccionado }}
-      accessibilityLabel={etiquetaDia(celda, info)}
+      accessibilityLabel={etiquetaDia(celda, info, coincideFiltro)}
       style={estilos.celda}
       onPress={() => onSeleccionar(celda.clave)}>
       {/* Círculo-halo del dígito: la selección es el BORDE del propio
@@ -121,29 +169,39 @@ function Celda({
         style={[estilos.circulo, fondoEstilo, esSeleccionado && estilos.bordeSeleccion]}>
         <ThemedText
           variant="body"
-          // Cifras del mes en bold: el dígito es el elemento estable del grid
-          // y el estatus lo cargan los puntos de color debajo (no hay peso
-          // diferencial entre día con y sin eventos). Fuera de mes: regular
-          // y atenuado para no competir.
-          weight={atenuado ? 'regular' : 'bold'}
-          style={{ color: colorTexto }}>
+          // Cifras del mes en bold por defecto (el estatus lo cargan los puntos
+          // de color debajo); con filtro activo, los días coincidentes destacan
+          // con tinte + bold y los no coincidentes retroceden a medium/placeholder.
+          weight={pesoTexto}
+          style={[{ color: colorTexto }, atenuado && filtroActivo && estilos.textoAtenuadoFiltro]}>
           {String(celda.dia).padStart(2, '0')}
         </ThemedText>
       </View>
       {/* Puntos en la banda inferior de la celda, por fuera del halo —
-          como hijos del Pressable (no del círculo) no los recorta el radio. */}
-      {!atenuado ? (
-        <View style={estilos.filaPuntos} pointerEvents="none">
-          {(info?.tipos ?? []).map((tipo) => (
-            <View key={tipo} style={[estilos.punto, { backgroundColor: PALETA_CALENDARIO_UNIMAR[tipo].color }]} />
-          ))}
-        </View>
-      ) : null}
+          como hijos del Pressable (no del círculo) no los recorta el radio.
+          Se mantiene el contenedor siempre montado para igualar alturas. */}
+      <View style={estilos.filaPuntos} pointerEvents="none">
+        {!atenuado
+          ? (info?.tipos ?? []).map((tipo) => (
+              <View
+                key={tipo}
+                style={[
+                  estilos.punto,
+                  { backgroundColor: PALETA_CALENDARIO_UNIMAR[tipo].color },
+                  filtroActivo && tipo !== tipoDestacado && estilos.puntoAtenuado,
+                ]}
+              />
+            ))
+          : null}
+      </View>
     </Pressable>
   );
 }
 
 const estilos = StyleSheet.create({
+  semanas: {
+    gap: 3,
+  },
   fila: {
     flexDirection: 'row',
   },
@@ -157,8 +215,8 @@ const estilos = StyleSheet.create({
   },
   celda: {
     flex: 1,
-    aspectRatio: 1,
-    margin: 2,
+    marginHorizontal: 2,
+    paddingVertical: 2,
   },
   // Celdas del membrete: mismas 7 columnas (flex igual al grid) sin altura
   // cuadrada — la cápsula manda en la altura, las letras quedan centradas
@@ -176,9 +234,9 @@ const estilos = StyleSheet.create({
     width: '88%',
     aspectRatio: 1,
     alignSelf: 'center',
-    // Sin marginTop: el halo ocupa [0..~40px] de la celda y deja intacta
-    // la banda de puntos [42..46] — el anillo de selección (trazo inferior
-    // del halo) nunca se traslapa con los puntos.
+    // En flujo normal sobre la banda de puntos (marginTop: 5 debajo):
+    // conserva el tamaño del halo y evita que el anillo de selección se
+    // traslape con los indicadores.
     alignItems: 'center',
     justifyContent: 'center',
     // BASE BLANCA real (no transparente): invisible sobre el card blanco,
@@ -202,19 +260,21 @@ const estilos = StyleSheet.create({
     borderWidth: 2,
     borderColor: colors.brand.primary,
   },
-  // Puntos en la banda pegada al borde inferior de la celda (bottom 0) —
-  // FUERA de la circunferencia del halo (hijos del Pressable, sin clip):
-  // halo termina en ~40px, la banda empieza en 42px → ~1.5px de aire con
-  // el trazo del anillo de selección. Los margin: 2 entre celdas separan
-  // la banda de la fila de abajo.
+  // Puntos en la banda inferior de la celda en flujo normal — FUERA de la
+  // circunferencia del halo (hijos del Pressable, sin clip): marginTop: 5
+  // separa el trazo del anillo de selección de los puntos, mientras que
+  // paddingVertical: 2 en celda + semanas.gap: 3 dejan 7px hasta la fila
+  // de abajo (5px dentro del día < 7px entre semanas).
   filaPuntos: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
+    height: 4,
+    marginTop: 5,
     flexDirection: 'row',
+    alignItems: 'center',
     justifyContent: 'center',
     gap: 2,
+  },
+  textoAtenuadoFiltro: {
+    opacity: 0.6,
   },
   // Punto de naturaleza del evento: 4px redondo en el color de la paleta
   // (5 colores = 28px, caben holgado en el ancho completo de la banda).
@@ -222,5 +282,8 @@ const estilos = StyleSheet.create({
     width: 4,
     height: 4,
     borderRadius: 2,
+  },
+  puntoAtenuado: {
+    opacity: 0.25,
   },
 });

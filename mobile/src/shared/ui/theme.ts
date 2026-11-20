@@ -55,9 +55,10 @@ export const colors = {
  * taxonomía del wire (OFICIAL/PERSONAL/INSTITUCIONAL/FERIADO) a 5 etiquetas
  * visuales: los OFICIALES se despliegan según audiencia (global → CAMPUS;
  * por decanatos → DECANATO). Cada entrada trae el color fuerte, el tinte
- * pálido (bgLight) y el borde (border) que la UI consume por separado:
- * el tinte existe para fondos con texto en el color fuerte (regla AA:
- * el color puro nunca es fondo de texto pequeño).
+ * pálido (bgLight), el borde (border) y el par AA+ de resaltado en el grid
+ * (bgResaltado + textoResaltado) que la UI consume por separado: el tinte
+ * existe para fondos con texto legible sin usar color puro detrás de texto
+ * pequeño (regla AA).
  */
 export const PALETA_CALENDARIO_UNIMAR = {
   INSTITUCIONAL: {
@@ -65,30 +66,40 @@ export const PALETA_CALENDARIO_UNIMAR = {
     color: '#0D4D98', // Azul UNIMAR / Manto de la Virgen
     bgLight: '#EEF4FF',
     border: '#BFDBFE',
+    bgResaltado: '#DBEAFE',
+    textoResaltado: '#0D4D98',
   },
   CAMPUS: {
     nombre: 'Campus',
     color: '#059669', // Verde Cerro El Copey
     bgLight: '#ECFDF5',
     border: '#A7F3D0',
+    bgResaltado: '#D1FAE5',
+    textoResaltado: '#065F46',
   },
   DECANATO: {
     nombre: 'Decanato',
     color: '#D97706', // Dorado Perla
     bgLight: '#FFFBEB',
     border: '#FDE68A',
+    bgResaltado: '#FEF3C7',
+    textoResaltado: '#92400E',
   },
   FERIADO: {
     nombre: 'Feriado',
     color: '#C2410C', // Terracota Colonial
     bgLight: '#FEF2F2',
     border: '#FECACA',
+    bgResaltado: '#FEE2E2',
+    textoResaltado: '#9A3412',
   },
   PERSONAL: {
     nombre: 'Personal',
     color: '#7C3AED', // Violeta Trinitaria
     bgLight: '#F5F3FF',
     border: '#DDD6FE',
+    bgResaltado: '#E9D5FF',
+    textoResaltado: '#5B21B6',
   },
 } as const;
 

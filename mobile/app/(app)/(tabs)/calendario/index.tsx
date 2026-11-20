@@ -8,7 +8,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
-import { CaretLeftIcon, CaretRightIcon, PlusIcon } from 'phosphor-react-native';
+import { CaretLeftIcon, CaretRightIcon, PlusIcon, XIcon } from 'phosphor-react-native';
 
 import {
   agruparPorDia,
@@ -22,15 +22,18 @@ import {
 } from '@/features/calendario/calendario-calculo';
 import {
   clasificarEventoVisual,
+  contarDiasPorTipo,
+  filtrarGruposPorTipo,
   ORDEN_PUNTOS,
 } from '@/features/calendario/colores-evento';
 import { aplanarPaginas } from '@/shared/lib/paginar';
 import { useAgenda } from '@/features/calendario/hooks/useAgenda';
 import { EventosDelDia } from '@/features/calendario/components/EventosDelDia';
+import { FiltroTiposCalendario } from '@/features/calendario/components/FiltroTiposCalendario';
 import { GridMes, type InfoDia } from '@/features/calendario/components/GridMes';
 import { HojaEvento } from '@/features/calendario/components/HojaEvento';
 import { TarjetaProximoEvento } from '@/features/calendario/components/TarjetaProximoEvento';
-import { colors, layout, radius, spacing } from '@/shared/ui';
+import { colors, layout, radius, spacing, type TipoEventoCalendario } from '@/shared/ui';
 import {
   Card,
   EmptyState,
@@ -57,6 +60,7 @@ export default function CalendarioScreen() {
   const hoy = useMemo(() => new Date(), []);
   const [posicion, setPosicion] = useState<[number, number]>([hoy.getFullYear(), hoy.getMonth()]);
   const [diaSeleccionado, setDiaSeleccionado] = useState<string | null>(null);
+  const [tipoDestacado, setTipoDestacado] = useState<TipoEventoCalendario | null>(null);
   /** Evento de la hoja inferior: null = cerrada. El id persiste durante la
    *  animación de salida (onDismiss→aquí) para que la hoja no parpadee. */
   const [eventoIdHoja, setEventoIdHoja] = useState<string | null>(null);
@@ -85,6 +89,16 @@ export default function CalendarioScreen() {
     const claveHoy = claveDia(hoy);
     return grupos.filter((g) => g.clave >= claveHoy);
   }, [grupos, hoy]);
+
+  const diasCoincidentes = useMemo(
+    () => (tipoDestacado ? contarDiasPorTipo(puntos, tipoDestacado) : 0),
+    [puntos, tipoDestacado],
+  );
+
+  const proximosFiltrados = useMemo(
+    () => filtrarGruposPorTipo(proximos, tipoDestacado),
+    [proximos, tipoDestacado],
+  );
 
   // Selección por defecto: hoy si está en este mes, si no el primer día.
   const seleccion = diaSeleccionado ?? diaInicialDeMatriz(matriz, hoy);
@@ -157,26 +171,29 @@ export default function CalendarioScreen() {
             </View>
           </View>
           <View style={estilos.navegacionMes}>
-            <PressableScale
-              accessibilityRole="button"
-              accessibilityLabel="Mes anterior"
-              hitSlop={12}
-              onPress={() => navegar(-1)}>
-              <CaretLeftIcon size={22} color={colors.brand.primary} />
-            </PressableScale>
-            <PressableScale
-              accessibilityRole="button"
-              accessibilityLabel="Siguiente mes"
-              hitSlop={12}
-              onPress={() => navegar(1)}>
-              <CaretRightIcon size={22} color={colors.brand.primary} />
-            </PressableScale>
+            <View style={estilos.flechasMes}>
+              <PressableScale
+                accessibilityRole="button"
+                accessibilityLabel="Mes anterior"
+                hitSlop={12}
+                onPress={() => navegar(-1)}>
+                <CaretLeftIcon size={22} color={colors.brand.primary} />
+              </PressableScale>
+              <PressableScale
+                accessibilityRole="button"
+                accessibilityLabel="Siguiente mes"
+                hitSlop={12}
+                onPress={() => navegar(1)}>
+                <CaretRightIcon size={22} color={colors.brand.primary} />
+              </PressableScale>
+            </View>
             <PressableScale
               accessibilityRole="button"
               accessibilityLabel="Agregar evento"
-              hitSlop={12}
+              hitSlop={6}
+              style={estilos.botonCrear}
               onPress={() => router.push('/eventos/nuevo')}>
-              <PlusIcon size={24} color={colors.brand.primary} weight="bold" />
+              <PlusIcon size={18} color={colors.brand.primary} weight="bold" />
             </PressableScale>
           </View>
         </View>
@@ -186,35 +203,30 @@ export default function CalendarioScreen() {
             semanas={matriz}
             puntos={puntos}
             seleccionado={seleccion}
+            tipoDestacado={tipoDestacado}
             onSeleccionar={seleccionar}
           />
-          <View style={estilos.leyenda}>
-            {(Object.keys(PALETA_CALENDARIO_UNIMAR) as (keyof typeof PALETA_CALENDARIO_UNIMAR)[]).map(
-              (tipo) => (
-                <ItemLeyenda
-                  key={tipo}
-                  color={PALETA_CALENDARIO_UNIMAR[tipo].color}
-                  etiqueta={PALETA_CALENDARIO_UNIMAR[tipo].nombre}
-                />
-              ),
-            )}
-          </View>
+          <FiltroTiposCalendario
+            seleccionado={tipoDestacado}
+            diasCoincidentes={diasCoincidentes}
+            onCambiar={setTipoDestacado}
+          />
         </Card>
 
       <View style={estilos.seccionDia}>
         <View style={estilos.cabeceraDia}>
-          <View style={estilos.badgeDia}>
+          <View style={estilos.marcoDia}>
             <ThemedText
               variant="subtitle"
               weight="semibold"
               accessibilityLabel={`Día ${desdeClave(seleccion).getDate()} de ${mesYAno(seleccion).toLowerCase()}`}
-              style={estilos.textoBadgeDia}>
+              style={estilos.numeroDia}>
               {String(desdeClave(seleccion).getDate()).padStart(2, '0')}
             </ThemedText>
           </View>
           <View style={estilos.identidadDia}>
             <ThemedText
-              variant="title"
+              variant="subtitle"
               weight="semibold"
               accessibilityRole="header"
               style={estilos.nombreDia}>
@@ -227,7 +239,7 @@ export default function CalendarioScreen() {
           {seleccion === claveDia(hoy) ? (
             <View style={estilos.pillHoy}>
               <ThemedText variant="caption" weight="semibold" style={estilos.pillHoyTexto}>
-                Hoy
+                HOY
               </ThemedText>
             </View>
           ) : null}
@@ -253,6 +265,40 @@ export default function CalendarioScreen() {
           }
           style={estilos.seccionProximos}
         />
+        {tipoDestacado !== null ? (
+          <View style={estilos.filaChipFiltro}>
+            <PressableScale
+              accessibilityRole="button"
+              accessibilityLabel={`Quitar filtro ${PALETA_CALENDARIO_UNIMAR[tipoDestacado].nombre}`}
+              hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
+              onPress={() => setTipoDestacado(null)}
+              style={[
+                estilos.chipFiltroProximos,
+                {
+                  backgroundColor: PALETA_CALENDARIO_UNIMAR[tipoDestacado].bgResaltado,
+                  borderColor: PALETA_CALENDARIO_UNIMAR[tipoDestacado].color,
+                },
+              ]}>
+              <View
+                style={[
+                  estilos.puntoFiltroProximos,
+                  { backgroundColor: PALETA_CALENDARIO_UNIMAR[tipoDestacado].color },
+                ]}
+              />
+              <ThemedText
+                variant="caption"
+                weight="semibold"
+                style={{ color: PALETA_CALENDARIO_UNIMAR[tipoDestacado].textoResaltado }}>
+                {`Filtrado: ${PALETA_CALENDARIO_UNIMAR[tipoDestacado].nombre}`}
+              </ThemedText>
+              <XIcon
+                size={12}
+                color={PALETA_CALENDARIO_UNIMAR[tipoDestacado].textoResaltado}
+                weight="bold"
+              />
+            </PressableScale>
+          </View>
+        ) : null}
         {agenda.isPending ? (
           <EstadoCentrado>
             <ActivityIndicator color={colors.brand.primary} />
@@ -267,9 +313,9 @@ export default function CalendarioScreen() {
               onPress={() => void agenda.refetch()}
             />
           </EstadoCentrado>
-        ) : proximos.length > 0 ? (
+        ) : proximosFiltrados.length > 0 ? (
           <View style={estilos.listaProximos}>
-            {proximos.map((grupo: GrupoDia) =>
+            {proximosFiltrados.map((grupo: GrupoDia) =>
               grupo.eventos.map((evento) => (
                 <TarjetaProximoEvento
                   key={evento.id}
@@ -279,6 +325,19 @@ export default function CalendarioScreen() {
               )),
             )}
           </View>
+        ) : tipoDestacado !== null ? (
+          <EmptyState
+            title="Sin próximos eventos"
+            message={`No hay próximos eventos de tipo ${PALETA_CALENDARIO_UNIMAR[tipoDestacado].nombre} en este mes.`}
+            action={
+              <ThemedButton
+                title="Ver todos"
+                variant="tonal"
+                size="sm"
+                onPress={() => setTipoDestacado(null)}
+              />
+            }
+          />
         ) : (
           <EmptyState
             title="Sin próximos eventos"
@@ -306,10 +365,10 @@ function nombreMes(year: number, mesLocal: number): string {
     .toUpperCase();
 }
 
-/** Día de la semana es-VE: rótulo en mayúsculas del header del día
- *  (misma firma tipográfica que el header de mes). */
+/** Día de la semana es-VE en Title Case para subordinar el día al mes. */
 function nombreDiaSemana(clave: string): string {
-  return desdeClave(clave).toLocaleDateString('es-VE', { weekday: 'long' }).toUpperCase();
+  const dia = desdeClave(clave).toLocaleDateString('es-VE', { weekday: 'long' });
+  return `${dia.charAt(0).toUpperCase()}${dia.slice(1)}`;
 }
 
 /** "Noviembre de 2026": caption del header del día — el espejo del caption
@@ -332,20 +391,6 @@ function diaInicialDeMatriz(
 
 function eventosDelDia(grupos: GrupoDia[], clave: string) {
   return grupos.find((g) => g.clave === clave)?.eventos ?? [];
-}
-
-function ItemLeyenda({ color, etiqueta }: { color: string; etiqueta: string }) {
-  return (
-    <View
-      style={estilos.itemLeyenda}
-      accessible
-      accessibilityLabel={`${etiqueta}: punto ${etiqueta.toLowerCase()}`}>
-      <View style={[estilos.muestraLeyenda, { backgroundColor: color }]} />
-      <ThemedText variant="caption" tone="secondary">
-        {etiqueta}
-      </ThemedText>
-    </View>
-  );
 }
 
 const estilos = StyleSheet.create({
@@ -392,27 +437,42 @@ const estilos = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.md,
   },
-  tarjetaCalendario: {
-    gap: spacing.sm,
-  },
-  leyenda: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.lg,
-    marginTop: spacing.sm,
-  },
-  itemLeyenda: {
+  flechasMes: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.xs,
+    gap: spacing.sm,
   },
-  muestraLeyenda: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
+  botonCrear: {
+    width: 36,
+    height: 36,
+    borderRadius: radius.pill,
+    backgroundColor: colors.brand.surfaceBlue,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tarjetaCalendario: {
+    gap: spacing.xs,
   },
   seccionProximos: {
     marginTop: spacing.xl,
+  },
+  filaChipFiltro: {
+    flexDirection: 'row',
+    marginTop: spacing.sm,
+  },
+  chipFiltroProximos: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+  },
+  puntoFiltroProximos: {
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
   },
   enlaceSeccion: {
     color: colors.brand.primary,
@@ -422,44 +482,44 @@ const estilos = StyleSheet.create({
     marginTop: spacing.lg,
   },
   seccionDia: {
-    marginTop: spacing.xl,
+    marginTop: spacing.lg,
   },
-  /** Header de identidad del día: badge azul con el número + día de semana
-   *  en mayúsculas + caption mes/año — espejo exacto de la firma del
-   *  header de mes (badgeMes/nombreMes) con la píldora "Hoy" de AgendaDia. */
+  /** Header de identidad del día (subsección): marco cuadrado curvo con
+   *  surfaceBlue + día de semana en Title Case subtitle para subordinarlo al mes. */
   cabeceraDia: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
     marginBottom: spacing.md,
   },
-  badgeDia: {
-    width: 44,
-    height: 44,
+  marcoDia: {
+    width: 42,
+    height: 42,
     borderRadius: radius.button,
-    backgroundColor: colors.brand.primary,
+    borderWidth: 1.5,
+    borderColor: colors.brand.primary,
+    backgroundColor: colors.brand.surfaceBlue,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  textoBadgeDia: {
-    color: colors.text.onPrimary,
+  numeroDia: {
+    color: colors.brand.primary,
   },
   identidadDia: {
     flex: 1,
-    gap: 2,
   },
   nombreDia: {
-    color: colors.brand.primary,
-    letterSpacing: 0.5,
+    color: colors.text.primary,
   },
   pillHoy: {
     backgroundColor: colors.brand.surfaceBlue,
     borderRadius: radius.pill,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 2,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
   },
   pillHoyTexto: {
     color: colors.brand.primary,
+    letterSpacing: 0.8,
   },
   footer: {
     textAlign: 'center',

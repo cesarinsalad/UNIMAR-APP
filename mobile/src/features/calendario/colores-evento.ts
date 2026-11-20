@@ -30,3 +30,39 @@ export const ORDEN_PUNTOS: readonly TipoEventoCalendario[] = [
 export function nombreVisual(tipo: TipoEventoCalendario): string {
   return PALETA_CALENDARIO_UNIMAR[tipo].nombre;
 }
+
+/** Cuenta cuántos días del mes cargado contienen al menos un evento del tipo dado. */
+export function contarDiasPorTipo(
+  puntos: ReadonlyMap<string, { tipos: readonly TipoEventoCalendario[] }>,
+  tipo: TipoEventoCalendario,
+): number {
+  let total = 0;
+  for (const info of puntos.values()) {
+    if (info.tipos.includes(tipo)) total += 1;
+  }
+  return total;
+}
+
+/** Filtra grupos de días por tipo visual, descartando los días sin coincidencias. */
+export function filtrarGruposPorTipo<
+  E extends Pick<Evento, 'tipo' | 'decanatoIds'>,
+  G extends { clave: string; eventos: E[] },
+>(grupos: readonly G[], tipo: TipoEventoCalendario | null): G[] {
+  if (tipo === null) return [...grupos];
+  const resultado: G[] = [];
+  for (const grupo of grupos) {
+    const eventos = grupo.eventos.filter((e) => clasificarEventoVisual(e) === tipo);
+    if (eventos.length > 0) {
+      resultado.push({ ...grupo, eventos });
+    }
+  }
+  return resultado;
+}
+
+/** Texto de estado del filtro de tipo en la leyenda interactiva del calendario. */
+export function etiquetaResumenFiltro(tipo: TipoEventoCalendario, dias: number): string {
+  const nombre = nombreVisual(tipo);
+  if (dias === 0) return `Resaltando ${nombre} · sin días este mes`;
+  if (dias === 1) return `Resaltando ${nombre} · 1 día este mes`;
+  return `Resaltando ${nombre} · ${dias} días este mes`;
+}
