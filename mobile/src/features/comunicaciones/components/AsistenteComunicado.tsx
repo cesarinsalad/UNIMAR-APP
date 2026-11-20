@@ -158,7 +158,7 @@ export function AsistenteComunicado({ id, datosIniciales }: Props) {
       // conserve `isPending` durante este tick.
       if (permitirSalidaRef.current) return;
       // Guardado en vuelo: la pantalla no se abandona hasta conocer el
-      // resultado; evita un router.back() tardío sobre otra pantalla.
+      // resultado; evita una salida tardía sobre otra pantalla.
       if (ocupado) {
         event.preventDefault();
         return;
