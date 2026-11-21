@@ -44,6 +44,16 @@ export interface RecesoHorario {
 
 export type FilaHorario = BloqueHorario | RecesoHorario;
 
+/** Métricas de la grilla diaria (px): celda de clase, fila de receso y eje de horas. */
+export const ALTO_BLOQUE_HORARIO = 58;
+export const ALTO_RECESO_HORARIO = 24;
+export const ANCHO_COLUMNA_HORA = 76;
+/**
+ * Alto de reserva de una hoja sin clases: mantiene el marco estable al pasar
+ * de página sin dejar la tarjeta colapsada.
+ */
+export const ALTO_HOJA_SIN_CLASES = 168;
+
 /** Convierte `"HH:MM"` (00:00–23:59) a minutos desde medianoche; null si es inválido. */
 export function aMinutos(hora: string): number | null {
   const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(hora.trim());
