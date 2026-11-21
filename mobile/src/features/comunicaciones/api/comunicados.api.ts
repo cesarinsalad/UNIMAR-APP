@@ -1,7 +1,12 @@
 import { api } from '@/shared/api/axios';
 import type { PaginaRemota } from '@/shared/lib/paginar';
 import type { CategoriaComunicado } from '../categorias';
-import type { Comunicado, EstadoComunicado, TipoComunicado } from '../types';
+import type {
+  Comunicado,
+  EstadoComunicado,
+  TipoComunicado,
+  TrimestreSegmentacion,
+} from '../types';
 
 export interface FiltroComunicados {
   estado?: EstadoComunicado;
@@ -10,6 +15,10 @@ export interface FiltroComunicados {
   q?: string;
   /** Alcance de un decanato (selector del ADMIN en gestión). */
   decanatoId?: number;
+  /** Nivel 2: filtro por carrera en la consola de gestión. */
+  carreraId?: number;
+  /** Nivel 3: filtro por trimestre (1-12) o egresados en gestión. */
+  trimestre?: TrimestreSegmentacion;
   /** Cola de gestión: COMUNICADOR solo ve autores de su decanato. */
   gestion?: boolean;
   limit: number;
@@ -30,6 +39,8 @@ export async function listarComunicados(
       categoria: filtro.categoria,
       q: filtro.q,
       decanato_id: filtro.decanatoId,
+      carrera_id: filtro.carreraId,
+      trimestre: filtro.trimestre,
       gestion: filtro.gestion ? 'true' : undefined,
       limit: filtro.limit,
       offset: filtro.offset,
@@ -75,18 +86,24 @@ export interface InputComunicado {
   cuerpo: string;
   /** [] = GLOBAL (toda la universidad), solo válido para ADMIN. */
   decanatoIds: number[];
+  /** Nivel 2 (opcional): carreras dentro de los decanatos elegidos. */
+  carreraIds?: number[];
+  /** Nivel 3 (opcional): trimestres 1-12 y/o EGRESADO. */
+  trimestres?: TrimestreSegmentacion[];
   /** Categoría editorial obligatoria. */
   categoria: CategoriaComunicado;
   /** Solo se envía al crear; el tipo es inmutable en PATCH. */
   tipo?: TipoComunicado;
 }
 
-/** POST /comunicados (201). Zod cámara: decanato_ids en snake_case. */
+/** POST /comunicados (201). Zod espera snake_case. */
 export async function crearComunicado(input: InputComunicado): Promise<Comunicado> {
   const { data } = await api.post<Comunicado>('/comunicados', {
     titulo: input.titulo,
     cuerpo: input.cuerpo,
     decanato_ids: input.decanatoIds,
+    carrera_ids: input.carreraIds ?? [],
+    trimestres: input.trimestres ?? [],
     categoria: input.categoria,
     tipo: input.tipo ?? 'COMUNICADO',
   });
@@ -102,6 +119,8 @@ export async function editarComunicado(
     titulo: patch.titulo,
     cuerpo: patch.cuerpo,
     decanato_ids: patch.decanatoIds,
+    carrera_ids: patch.carreraIds,
+    trimestres: patch.trimestres,
     categoria: patch.categoria,
   });
   return data;
@@ -172,8 +191,26 @@ export async function urlPortada(id: string): Promise<{ url: string }> {
   return data;
 }
 
-/** GET /comunicados/:id/estadisticas → { lecturas } (autor o ADMIN; 403 demás). */
-export async function estadisticasComunicado(id: string): Promise<{ lecturas: number }> {
-  const { data } = await api.get<{ lecturas: number }>(`/comunicados/${id}/estadisticas`);
+/** GET /comunicados/:id/estadisticas → { lecturas, interesados } (autor, ADMIN
+ *  o COMUNICADOR de la audiencia; 403 demás). Solo agregados, nunca lectores. */
+export async function estadisticasComunicado(
+  id: string,
+): Promise<{ lecturas: number; interesados: number }> {
+  const { data } = await api.get<{ lecturas: number; interesados: number }>(
+    `/comunicados/${id}/estadisticas`,
+  );
   return data;
+}
+
+/**
+ * POST /comunicados/:id/interes — confirmación positiva y opcional del lector.
+ * Idempotente: repetirla no es error. 204 sin cuerpo.
+ */
+export async function marcarInteresComunicado(id: string): Promise<void> {
+  await api.post(`/comunicados/${id}/interes`);
+}
+
+/** DELETE /comunicados/:id/interes — retira la confirmación propia. 204. */
+export async function retirarInteresComunicado(id: string): Promise<void> {
+  await api.delete(`/comunicados/${id}/interes`);
 }

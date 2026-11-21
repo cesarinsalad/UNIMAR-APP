@@ -2,6 +2,7 @@ import {
   MAX_TAMANO_ADJUNTO_BYTES,
   MIMES_PERMITIDOS,
   TAMANO_MAX_MB,
+  TRIMESTRES_SEGMENTACION,
 } from '../types';
 import type { Rol } from '@/features/identidad/types';
 import type { InputComunicado } from '../api/comunicados.api';
@@ -50,7 +51,35 @@ export function validarFormularioComunicado(input: Partial<InputComunicado>): Er
       errores.audiencia = 'Audiencia inválida';
     }
   }
+  if (Array.isArray(input.carreraIds)) {
+    if (input.carreraIds.some((c) => !Number.isInteger(c) || c <= 0)) {
+      errores.audiencia = 'Audiencia inválida';
+    }
+  }
+  if (Array.isArray(input.trimestres)) {
+    const validos: readonly string[] = TRIMESTRES_SEGMENTACION;
+    if (input.trimestres.some((t) => !validos.includes(t))) {
+      errores.audiencia = 'Audiencia inválida';
+    }
+  }
   return errores;
+}
+
+/**
+ * Descarta carreras cuyos decanatos dejaron de estar seleccionados.
+ * Con `decanatoIds` vacío (Toda la universidad), no puede quedar ninguna carrera.
+ */
+export function filtrarCarrerasPorDecanatos(
+  carreraIds: readonly number[],
+  decanatoIds: readonly number[],
+  carreras: readonly { id: number; decanatoId: number }[],
+): number[] {
+  if (decanatoIds.length === 0 || carreraIds.length === 0) return [];
+  const decanatosSet = new Set(decanatoIds);
+  const carrerasPermitidas = new Set(
+    carreras.filter((c) => decanatosSet.has(c.decanatoId)).map((c) => c.id),
+  );
+  return carreraIds.filter((id) => carrerasPermitidas.has(id));
 }
 
 /** true si al menos un error no nulo. */

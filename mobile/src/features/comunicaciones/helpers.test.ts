@@ -3,6 +3,11 @@ import {
   esDevuelto,
   estadoCargaPortada,
   etiquetaAudiencia,
+  etiquetaSegmentacionComunicado,
+  etiquetaTrimestre,
+  etiquetaTrimestreCorto,
+  ordenarTrimestres,
+  trimestreARomano,
   visibleEnColaGestion,
 } from './helpers';
 
@@ -42,6 +47,62 @@ describe('etiquetaAudiencia', () => {
     it('id ausente en el mapa → fallback "Decanato N"', () => {
       expect(etiquetaAudiencia([99], nombres)).toBe('Decanato 99');
     });
+  });
+});
+
+describe('etiquetaSegmentacionComunicado y trimestres', () => {
+  const nombresDecanatos = new Map<number, string>([
+    [5, 'Ingeniería y Afines'],
+  ]);
+  const nombresCarreras = new Map<number, string>([
+    [10, 'Ingeniería de Sistemas'],
+    [11, 'Ingeniería Industrial'],
+  ]);
+
+  it('formatea etiquetas en romanos, orden natural 1..12 + Egresados', () => {
+    expect(trimestreARomano('1')).toBe('I');
+    expect(trimestreARomano('4')).toBe('IV');
+    expect(trimestreARomano('9')).toBe('IX');
+    expect(trimestreARomano('12')).toBe('XII');
+    expect(etiquetaTrimestre('12')).toBe('Trimestre XII');
+    expect(etiquetaTrimestre('EGRESADO')).toBe('Egresados');
+    expect(etiquetaTrimestreCorto('3')).toBe('III');
+    expect(etiquetaTrimestreCorto('EGRESADO')).toBe('Egresados');
+    expect(ordenarTrimestres(['EGRESADO', '10', '2'])).toEqual(['2', '10', 'EGRESADO']);
+  });
+
+  it('sin carreras ni trimestres coincide con etiquetaAudiencia', () => {
+    expect(
+      etiquetaSegmentacionComunicado({
+        decanatoIds: [5],
+        carreraIds: [],
+        trimestres: [],
+        nombresDecanatos,
+        nombresCarreras,
+      }),
+    ).toBe('Ingeniería y Afines');
+  });
+
+  it('combina los 3 niveles incluyendo egresados y global solo para egresados', () => {
+    expect(
+      etiquetaSegmentacionComunicado({
+        decanatoIds: [5],
+        carreraIds: [10],
+        trimestres: ['12', 'EGRESADO', '11'],
+        nombresDecanatos,
+        nombresCarreras,
+      }),
+    ).toBe('Ingeniería y Afines · Ingeniería de Sistemas · Trim. XI, XII y Egresados');
+
+    expect(
+      etiquetaSegmentacionComunicado({
+        decanatoIds: [],
+        carreraIds: [],
+        trimestres: ['EGRESADO'],
+        nombresDecanatos,
+        nombresCarreras,
+      }),
+    ).toBe('Toda la universidad · Egresados');
   });
 });
 

@@ -23,9 +23,11 @@ import type { Rol } from '@/features/identidad/types';
 
 import { SeccionAdjuntosPaso, type ArchivoAdjuntoCola } from './SeccionAdjuntosPaso';
 import { SelectorAudiencia } from './SelectorAudiencia';
+import { SelectorCarreras, type CarreraAudiencia } from './SelectorCarreras';
+import { SelectorTrimestres } from './SelectorTrimestres';
 import { fuenteImagen, type ArchivoAdjunto } from '../api/adjuntos.api';
 import { CATEGORIAS_COMUNICADO, type CategoriaComunicado } from '../categorias';
-import type { Adjunto, TipoComunicado } from '../types';
+import type { Adjunto, TipoComunicado, TrimestreSegmentacion } from '../types';
 
 interface Decanato {
   id: number;
@@ -52,6 +54,15 @@ interface Props {
   decanatos: readonly Decanato[];
   onCambiarAudiencia: (seleccion: number[]) => void;
   errorAudiencia?: string | null;
+
+  /** Nivel 2 (opcional): carreras dentro de los decanatos activos. */
+  carreras?: readonly CarreraAudiencia[];
+  carreraIds?: readonly number[];
+  onCambiarCarreras?: (seleccion: number[]) => void;
+
+  /** Nivel 3 (opcional): trimestres 1-12 y egresados. */
+  trimestres?: readonly TrimestreSegmentacion[];
+  onCambiarTrimestres?: (seleccion: TrimestreSegmentacion[]) => void;
 
   /** Categoría editorial del comunicado (obligatoria al guardar). */
   categoria: CategoriaComunicado | null;
@@ -95,6 +106,11 @@ export function PasoDetallesComunicado({
   decanatos,
   onCambiarAudiencia,
   errorAudiencia,
+  carreras = [],
+  carreraIds = [],
+  onCambiarCarreras,
+  trimestres = [],
+  onCambiarTrimestres,
   categoria,
   onCambiarCategoria,
   errorCategoria,
@@ -116,6 +132,27 @@ export function PasoDetallesComunicado({
     seleccionEfectiva?.length === 1
       ? decanatos.find((decanato) => decanato.id === seleccionEfectiva[0])?.nombre ?? null
       : null;
+
+  const decanatosActivos =
+    rol === 'COMUNICADOR'
+      ? decanatoUsuario !== null
+        ? [decanatoUsuario]
+        : []
+      : (seleccionEfectiva ?? []);
+  const nivel1Valido =
+    rol === 'COMUNICADOR'
+      ? decanatoUsuario !== null
+      : rol === 'ADMIN' && tipo === 'AVISO_DECANATO'
+        ? (seleccionEfectiva?.length ?? 0) > 0
+        : rol === 'ADMIN'
+          ? seleccionEfectiva !== null
+          : false;
+  const carrerasDisponibles =
+    decanatosActivos.length > 0
+      ? carreras.filter((c) => decanatosActivos.includes(c.decanatoId))
+      : [];
+  const mostrarCarreras = nivel1Valido && carrerasDisponibles.length > 0;
+  const mostrarTrimestres = nivel1Valido;
 
   return (
     <ScrollView
@@ -328,6 +365,44 @@ export function PasoDetallesComunicado({
             Elige una audiencia para continuar.
           </ThemedText>
         ) : null}
+
+        {mostrarCarreras ? (
+          <View style={estilos.subcampo}>
+            <ThemedText variant="bodySm" weight="semibold">
+              Carreras (opcional)
+            </ThemedText>
+            <SelectorCarreras
+              seleccionadas={carreraIds}
+              carrerasDisponibles={carrerasDisponibles}
+              decanatos={decanatos}
+              onChange={onCambiarCarreras ?? (() => undefined)}
+              disabled={!editable}
+              descripcion={
+                tipo === 'AVISO_DECANATO'
+                  ? 'Opcional · limita la lectura del aviso a carreras específicas.'
+                  : 'Opcional · elige carreras específicas o deja todas las del decanato.'
+              }
+            />
+          </View>
+        ) : null}
+
+        {mostrarTrimestres ? (
+          <View style={estilos.subcampo}>
+            <ThemedText variant="bodySm" weight="semibold">
+              Trimestre (opcional)
+            </ThemedText>
+            <SelectorTrimestres
+              seleccionados={trimestres}
+              onChange={onCambiarTrimestres ?? (() => undefined)}
+              disabled={!editable}
+              descripcion={
+                tipo === 'AVISO_DECANATO'
+                  ? 'Opcional · limita la lectura del aviso a trimestres o egresados.'
+                  : 'Opcional · filtra por trimestre cursado o por egresados.'
+              }
+            />
+          </View>
+        ) : null}
       </Card>
 
       <Card padding="md" style={estilos.tarjeta}>
@@ -469,6 +544,9 @@ const estilos = StyleSheet.create({
   avisoTextos: {
     flex: 1,
     gap: 2,
+  },
+  subcampo: {
+    gap: spacing.xs,
   },
   error: {
     color: colors.status.danger,

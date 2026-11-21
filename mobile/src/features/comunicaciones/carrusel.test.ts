@@ -23,6 +23,8 @@ function makeComunicado(overrides: Partial<Comunicado> = {}): Comunicado {
     createdAt: '2026-10-01T12:00:00Z',
     updatedAt: '2026-10-01T12:00:00Z',
     decanatoIds: [],
+    carreraIds: [],
+    trimestres: [],
     ...overrides,
   };
 }
@@ -74,5 +76,84 @@ describe('seleccionarParaCarrusel', () => {
 
   it('listas vacías devuelven vacío', () => {
     expect(seleccionarParaCarrusel([], 5)).toEqual([]);
+  });
+
+  it('prioriza coincidencia de carrera y trimestre/egresado sobre audiencia general', () => {
+    const carrerasPorId = new Map<number, { decanatoId: number }>([
+      [10, { decanatoId: 5 }],
+      [11, { decanatoId: 5 }],
+    ]);
+    const otraCarrera = makeComunicado({
+      id: 'otra-carrera',
+      decanatoIds: [5],
+      carreraIds: [11],
+      imagenPath: 'a.png',
+    });
+    const globalEgresados = makeComunicado({
+      id: 'egresados',
+      decanatoIds: [],
+      carreraIds: [],
+      trimestres: ['EGRESADO'],
+    });
+    const mioSistemas = makeComunicado({
+      id: 'sistemas-12',
+      decanatoIds: [5],
+      carreraIds: [10],
+      trimestres: ['12'],
+    });
+
+    const paraEstudiante = seleccionarParaCarrusel(
+      [otraCarrera, globalEgresados, mioSistemas],
+      { decanatoId: 5, carreraId: 10, trimestre: 12, esEgresado: false },
+      5,
+      carrerasPorId,
+    );
+    expect(paraEstudiante[0]?.id).toBe('sistemas-12');
+
+    const paraEgresado = seleccionarParaCarrusel(
+      [otraCarrera, mioSistemas, globalEgresados],
+      { decanatoId: 5, carreraId: 10, trimestre: null, esEgresado: true },
+      5,
+      carrerasPorId,
+    );
+    expect(paraEgresado[0]?.id).toBe('egresados');
+  });
+
+  it('en AVISO_DECANATO usa decanatoEmisorId y respeta carreraIds/trimestres', () => {
+    const carrerasPorId = new Map<number, { decanatoId: number }>([
+      [10, { decanatoId: 5 }],
+      [11, { decanatoId: 5 }],
+    ]);
+    const globalConPortada = makeComunicado({
+      id: 'global-portada',
+      decanatoIds: [],
+      imagenPath: 'a.png',
+    });
+    const avisoOtraCarrera = makeComunicado({
+      id: 'aviso-otra-carrera',
+      tipo: 'AVISO_DECANATO',
+      decanatoEmisorId: 5,
+      decanatoIds: [],
+      carreraIds: [11],
+      imagenPath: 'b.png',
+    });
+    const avisoMiCarrera = makeComunicado({
+      id: 'aviso-mi-carrera',
+      tipo: 'AVISO_DECANATO',
+      decanatoEmisorId: 5,
+      decanatoIds: [],
+      carreraIds: [10],
+      trimestres: ['12'],
+    });
+
+    const resultado = seleccionarParaCarrusel(
+      [globalConPortada, avisoOtraCarrera, avisoMiCarrera],
+      { decanatoId: 5, carreraId: 10, trimestre: 12, esEgresado: false },
+      5,
+      carrerasPorId,
+    );
+
+    expect(resultado[0]?.id).toBe('aviso-mi-carrera');
+    expect(resultado[1]?.id).toBe('global-portada');
   });
 });

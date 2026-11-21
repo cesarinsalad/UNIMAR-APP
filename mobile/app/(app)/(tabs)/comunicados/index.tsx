@@ -20,6 +20,7 @@ import {
   ThemedText,
   ThemedView,
 } from '@/shared/ui';
+import { useCarreras } from '@/features/identidad/hooks/useCarreras';
 import { useSesionStore } from '@/features/identidad/store/sesion.store';
 import { useComunicadosFeed } from '@/features/comunicaciones/hooks/useComunicadosFeed';
 import { seleccionarParaCarrusel } from '@/features/comunicaciones/carrusel';
@@ -37,8 +38,14 @@ import { useAgenda } from '@/features/calendario/hooks/useAgenda';
  */
 export default function ComunicadosScreen() {
   const insets = useSafeAreaInsets();
-  const decanatoId = useSesionStore((s) => s.usuario?.decanato_id ?? null);
+  const usuario = useSesionStore((s) => s.usuario);
+  const carreras = useCarreras();
   const feed = useComunicadosFeed();
+
+  const carrerasPorId = useMemo(
+    () => new Map((carreras.data ?? []).map((c) => [c.id, c])),
+    [carreras.data],
+  );
 
   // 'todos': "Eventos del campus" es DISCOVERY de campus (los que aún no
   // agregaste incluidos), no agenda — según la decisión de privacidad del
@@ -55,8 +62,26 @@ export default function ComunicadosScreen() {
   );
 
   const carrusel = useMemo(
-    () => seleccionarParaCarrusel(comunicados, decanatoId),
-    [comunicados, decanatoId],
+    () =>
+      seleccionarParaCarrusel(
+        comunicados,
+        {
+          decanatoId: usuario?.decanato_id ?? null,
+          carreraId: usuario?.carrera_id ?? null,
+          trimestre: usuario?.trimestre ?? null,
+          esEgresado: usuario?.es_egresado ?? false,
+        },
+        5,
+        carrerasPorId,
+      ),
+    [
+      carrerasPorId,
+      comunicados,
+      usuario?.carrera_id,
+      usuario?.decanato_id,
+      usuario?.es_egresado,
+      usuario?.trimestre,
+    ],
   );
 
   // "Últimas noticias" es cronología pura de todo lo visible (RLS): el

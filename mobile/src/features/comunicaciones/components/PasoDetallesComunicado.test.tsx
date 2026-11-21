@@ -253,4 +253,42 @@ describe('PasoDetallesComunicado', () => {
     expect(contieneTexto(arbol, 'reglamento.pdf')).toBe(true);
     act(() => arbol.unmount());
   });
+
+  it('muestra Nivel 2 (Carreras) y Nivel 3 (Trimestre) en cascada cuando el decanato tiene carreras', () => {
+    const onCambiarCarreras = jest.fn();
+    const onCambiarTrimestres = jest.fn();
+    const { arbol } = montar({
+      rol: 'COMUNICADOR',
+      decanatoUsuario: 2,
+      decanatos: DECANATOS,
+      carreras: [
+        { id: 10, decanatoId: 2, nombre: 'Ingeniería de Sistemas' },
+        { id: 11, decanatoId: 2, nombre: 'Ingeniería Industrial' },
+      ],
+      carreraIds: [10],
+      trimestres: ['12', 'EGRESADO'],
+      onCambiarCarreras,
+      onCambiarTrimestres,
+    });
+
+    expect(contieneTexto(arbol, 'Carreras (opcional)')).toBe(true);
+    expect(contieneTexto(arbol, 'Trimestre (opcional)')).toBe(true);
+    expect(boton(arbol, 'Carreras: Ingeniería de Sistemas')).toBeDefined();
+    expect(boton(arbol, 'Trimestre: 1 trim. y egresados')).toBeDefined();
+    act(() => arbol.unmount());
+  });
+
+  it('omite Nivel 2 (Carreras) cuando el decanato no tiene carreras (p. ej. Estudios Generales) pero conserva Nivel 3', () => {
+    const { arbol } = montar({
+      rol: 'ADMIN',
+      seleccion: [1],
+      seleccionEfectiva: [1],
+      decanatos: DECANATOS,
+      carreras: [{ id: 10, decanatoId: 2, nombre: 'Ingeniería de Sistemas' }],
+    });
+
+    expect(contieneTexto(arbol, 'Carreras (opcional)')).toBe(false);
+    expect(contieneTexto(arbol, 'Trimestre (opcional)')).toBe(true);
+    act(() => arbol.unmount());
+  });
 });

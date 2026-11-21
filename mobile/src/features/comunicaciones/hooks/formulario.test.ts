@@ -1,5 +1,6 @@
 import {
   clampAudiencia,
+  filtrarCarrerasPorDecanatos,
   formatearTamano,
   tieneErrores,
   tieneErroresAdjunto,
@@ -28,14 +29,39 @@ describe('validarFormularioComunicado', () => {
     expect(validarFormularioComunicado({ cuerpo: LIMITE(5001) }).cuerpo).toContain('5000');
   });
 
-  it('audiencia inválida detecta ids no positivos', () => {
+  it('audiencia inválida detecta ids no positivos o trimestres desconocidos', () => {
     expect(validarFormularioComunicado({ decanatoIds: [0, -1] }).audiencia).toBe('Audiencia inválida');
     expect(validarFormularioComunicado({ decanatoIds: [3, 5] }).audiencia).toBeNull();
+    expect(validarFormularioComunicado({ carreraIds: [0] }).audiencia).toBe('Audiencia inválida');
+    expect(validarFormularioComunicado({ carreraIds: [10, 11] }).audiencia).toBeNull();
+    expect(
+      validarFormularioComunicado({ trimestres: ['13' as '12'] }).audiencia,
+    ).toBe('Audiencia inválida');
+    expect(
+      validarFormularioComunicado({ trimestres: ['1', '12', 'EGRESADO'] }).audiencia,
+    ).toBeNull();
   });
 
   it('campos no presentes no generan error (modo editar parcial)', () => {
     const e: ErroresFormulario = validarFormularioComunicado({});
     expect(tieneErrores(e)).toBe(false);
+  });
+});
+
+describe('filtrarCarrerasPorDecanatos', () => {
+  const carreras = [
+    { id: 8, decanatoId: 3 },
+    { id: 10, decanatoId: 5 },
+    { id: 11, decanatoId: 5 },
+  ];
+
+  it('vacía todas las carreras cuando decanatoIds es [] (global)', () => {
+    expect(filtrarCarrerasPorDecanatos([10, 8], [], carreras)).toEqual([]);
+  });
+
+  it('conserva solo carreras cuyos decanatos siguen activos', () => {
+    expect(filtrarCarrerasPorDecanatos([8, 10, 11], [5], carreras)).toEqual([10, 11]);
+    expect(filtrarCarrerasPorDecanatos([8, 10], [3, 5], carreras)).toEqual([8, 10]);
   });
 });
 

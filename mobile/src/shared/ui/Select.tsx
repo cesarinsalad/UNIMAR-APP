@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ComponentType } from 'react';
 import {
   Pressable,
   StyleSheet,
@@ -11,9 +11,16 @@ import { colors, fontFamily, radius, sinAnilloNativo, spacing } from './theme';
 import { HojaInferior } from './HojaInferior';
 import { ThemedText } from './ThemedText';
 
+export type IconoOpcionSelect = ComponentType<{
+  size?: number;
+  color?: string;
+  weight?: 'regular' | 'fill' | 'duotone';
+}>;
+
 export interface OpcionSelect<T extends string | number | null> {
   valor: T;
   etiqueta: string;
+  icono?: IconoOpcionSelect;
 }
 
 export interface SelectProps<T extends string | number | null> {
@@ -170,6 +177,7 @@ export function Select<T extends string | number | null>({
               <View style={estilos.grid}>
                 {opcionesFiltradas.map((opcion) => {
                   const activa = opcion.valor === valor;
+                  const IconoOpcion = opcion.icono;
                   return (
                     <Pressable
                       key={String(opcion.valor)}
@@ -185,6 +193,13 @@ export function Select<T extends string | number | null>({
                         activa && estilos.opcionActiva,
                         pressed && estilos.presionada,
                       ]}>
+                      {IconoOpcion ? (
+                        <IconoOpcion
+                          size={18}
+                          color={activa ? colors.brand.primary : colors.text.secondary}
+                          weight={activa ? 'fill' : 'regular'}
+                        />
+                      ) : null}
                       <ThemedText
                         variant="bodySm"
                         weight={activa ? 'semibold' : 'medium'}
@@ -255,6 +270,7 @@ const estilos = StyleSheet.create({
     flexGrow: 1,
     minWidth: 0,
     minHeight: 52,
+    gap: spacing.xs,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: spacing.md,

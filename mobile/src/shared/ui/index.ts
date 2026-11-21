@@ -28,6 +28,7 @@ export {
   type SelectProps,
   type SelectTriggerProps,
   type OpcionSelect,
+  type IconoOpcionSelect,
 } from './Select';
 export { HojaInferior, type HojaInferiorProps } from './HojaInferior';
 export { ModalConfirmacion, type ModalConfirmacionProps } from './ModalConfirmacion';

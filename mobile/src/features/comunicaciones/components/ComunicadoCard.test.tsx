@@ -61,6 +61,8 @@ const COMUNICADO: Comunicado = {
   createdAt: '2026-11-16T10:00:00.000Z',
   updatedAt: '2026-11-16T10:00:00.000Z',
   decanatoIds: [],
+  carreraIds: [],
+  trimestres: [],
 };
 
 function montar(portada: {

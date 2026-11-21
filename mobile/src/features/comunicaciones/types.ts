@@ -14,6 +14,25 @@ export const ESTADOS_COMUNICADO: readonly EstadoComunicado[] = [
   'ARCHIVADO',
 ] as const;
 
+/** Valores válidos para el Nivel 3 de segmentación (Trimestre 1-12 y Egresados). */
+export const TRIMESTRES_SEGMENTACION = [
+  '1',
+  '2',
+  '3',
+  '4',
+  '5',
+  '6',
+  '7',
+  '8',
+  '9',
+  '10',
+  '11',
+  '12',
+  'EGRESADO',
+] as const;
+
+export type TrimestreSegmentacion = (typeof TRIMESTRES_SEGMENTACION)[number];
+
 /** El tipo editorial es independiente del estado y de la categoría. */
 export type TipoComunicado = 'COMUNICADO' | 'AVISO_DECANATO';
 
@@ -50,14 +69,23 @@ export interface Comunicado {
   autorNombre: string;
   createdAt: string;
   updatedAt: string;
-  /** Audiencia; [] = GLOBAL (toda la universidad). */
+  /** Audiencia Nivel 1; [] = GLOBAL (toda la universidad). */
   decanatoIds: number[];
+  /** Audiencia Nivel 2 (opcional); [] = todas las carreras del decanato. */
+  carreraIds?: number[];
+  /** Audiencia Nivel 3 (opcional); [] = todos los trimestres y egresados. */
+  trimestres?: TrimestreSegmentacion[];
   /**
    * Lecturas confirmadas. El BFF la calcula como subquery escalar para
    * listados y detalle; opcional en el espejo porque endpoints antiguos
    * o mocks pueden omitirla. Quirk de RLS: comunicador no-autor ve 0.
    */
   lecturasCount?: number;
+  /**
+   * Confirmación positiva y opcional del lector. El BFF solo la puebla en
+   * el detalle (`GET /comunicados/:id`); en listados llega ausente.
+   */
+  interesMarcado?: boolean;
 }
 
 /** Espejo del wire de /adjuntos (camelCase, ver Notificacion). */

@@ -1,7 +1,7 @@
 import { etiquetaAudiencia } from '@/shared/lib/etiquetas';
 
 import { etiquetaCategoriaComunicado } from './categorias';
-import type { EstadoComunicado } from './types';
+import type { EstadoComunicado, TrimestreSegmentacion } from './types';
 
 /**
  * Presentación de la audiencia de un comunicado.
@@ -11,6 +11,96 @@ import type { EstadoComunicado } from './types';
  * deriva `[decanatoEmisorId]` y esa es también la comunidad que puede leerlo.
  */
 export { etiquetaAudiencia };
+
+const TRIMESTRES_ROMANOS: Record<Exclude<TrimestreSegmentacion, 'EGRESADO'>, string> = {
+  '1': 'I',
+  '2': 'II',
+  '3': 'III',
+  '4': 'IV',
+  '5': 'V',
+  '6': 'VI',
+  '7': 'VII',
+  '8': 'VIII',
+  '9': 'IX',
+  '10': 'X',
+  '11': 'XI',
+  '12': 'XII',
+};
+
+export function trimestreARomano(
+  valor: Exclude<TrimestreSegmentacion, 'EGRESADO'>,
+): string {
+  return TRIMESTRES_ROMANOS[valor];
+}
+
+export function etiquetaTrimestre(valor: TrimestreSegmentacion): string {
+  return valor === 'EGRESADO' ? 'Egresados' : `Trimestre ${trimestreARomano(valor)}`;
+}
+
+export function etiquetaTrimestreCorto(valor: TrimestreSegmentacion): string {
+  return valor === 'EGRESADO' ? 'Egresados' : trimestreARomano(valor);
+}
+
+/** Ordena los valores de Nivel 3 de forma natural: 1..12 y luego EGRESADO. */
+export function ordenarTrimestres(
+  trimestres: readonly TrimestreSegmentacion[],
+): TrimestreSegmentacion[] {
+  return [...trimestres].sort((a, b) => {
+    if (a === b) return 0;
+    if (a === 'EGRESADO') return 1;
+    if (b === 'EGRESADO') return -1;
+    return Number(a) - Number(b);
+  });
+}
+
+/**
+ * Resume los 3 niveles de segmentación (Decanato → Carreras → Trimestre/Egresados).
+ * Cuando Nivel 2 y Nivel 3 están vacíos, coincide exactamente con `etiquetaAudiencia`.
+ */
+export function etiquetaSegmentacionComunicado({
+  decanatoIds,
+  carreraIds = [],
+  trimestres = [],
+  nombresDecanatos,
+  nombresCarreras,
+}: {
+  decanatoIds: number[];
+  carreraIds?: readonly number[];
+  trimestres?: readonly TrimestreSegmentacion[];
+  nombresDecanatos?: ReadonlyMap<number, string>;
+  nombresCarreras?: ReadonlyMap<number, string>;
+}): string {
+  const base = etiquetaAudiencia(decanatoIds, nombresDecanatos);
+  const partes: string[] = [base];
+
+  if (carreraIds.length > 0) {
+    const textoCarreras =
+      nombresCarreras && nombresCarreras.size > 0
+        ? carreraIds.map((id) => nombresCarreras.get(id) ?? `Carrera ${id}`).join(', ')
+        : carreraIds.length === 1
+          ? `Carrera ${carreraIds[0]}`
+          : `${carreraIds.length} carreras`;
+    partes.push(textoCarreras);
+  }
+
+  if (trimestres.length > 0) {
+    const ordenados = ordenarTrimestres(trimestres);
+    const soloNumeros = ordenados.filter(
+      (t): t is Exclude<TrimestreSegmentacion, 'EGRESADO'> => t !== 'EGRESADO',
+    );
+    const conEgresados = ordenados.includes('EGRESADO');
+    if (soloNumeros.length === 0 && conEgresados) {
+      partes.push('Egresados');
+    } else if (soloNumeros.length === 1 && soloNumeros[0] && !conEgresados) {
+      partes.push(`Trimestre ${trimestreARomano(soloNumeros[0])}`);
+    } else {
+      const numsTexto = `Trim. ${soloNumeros.map(trimestreARomano).join(', ')}`;
+      partes.push(conEgresados ? `${numsTexto} y Egresados` : numsTexto);
+    }
+  }
+
+  return partes.join(' · ');
+}
 
 /**
  * Chip de estado, solo visible si el comunicado no está PUBLICADO (decisión

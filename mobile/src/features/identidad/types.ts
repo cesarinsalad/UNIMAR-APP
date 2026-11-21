@@ -87,6 +87,9 @@ export interface Usuario {
   nombre: string;
   rol: Rol;
   decanato_id: number | null;
+  carrera_id?: number | null;
+  trimestre?: number | null;
+  es_egresado?: boolean;
 }
 
 export interface SesionActiva {

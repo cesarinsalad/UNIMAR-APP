@@ -13,6 +13,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   ArchiveIcon,
   ArrowCounterClockwiseIcon,
+  BooksIcon,
   CheckCircleIcon,
   EyeIcon,
   MagnifyingGlassIcon,
@@ -34,7 +35,13 @@ import {
   solicitarRevisionComunicado,
 } from '@/features/comunicaciones/api/comunicados.api';
 import { ModalRechazo } from '@/features/comunicaciones/components/ModalRechazo';
-import { esDevuelto, visibleEnColaGestion } from '@/features/comunicaciones/helpers';
+import { iconoDeCarrera } from '@/features/comunicaciones/components/SelectorCarreras';
+import {
+  esDevuelto,
+  etiquetaSegmentacionComunicado,
+  etiquetaTrimestre,
+  visibleEnColaGestion,
+} from '@/features/comunicaciones/helpers';
 import {
   CATEGORIAS_COMUNICADO,
   type CategoriaComunicado,
@@ -43,6 +50,7 @@ import { useMisComunicados, totalDeCola } from '@/features/comunicaciones/hooks/
 import { useTransicionComunicado } from '@/features/comunicaciones/hooks/useMutacionComunicado';
 import { accionesPermitidas } from '@/features/comunicaciones/hooks/accionesPermitidas';
 import { usePermisos } from '@/features/identidad/hooks/usePermisos';
+import { useCarreras } from '@/features/identidad/hooks/useCarreras';
 import { useDecanatos } from '@/features/identidad/hooks/useDecanatos';
 import { useSesionStore } from '@/features/identidad/store/sesion.store';
 import { ApiError } from '@/shared/api/axios';
@@ -70,7 +78,12 @@ import {
   type ColumnaTabla,
   useEsDesktop,
 } from '@/shared/ui';
-import type { Comunicado, EstadoComunicado } from '@/features/comunicaciones/types';
+import {
+  TRIMESTRES_SEGMENTACION,
+  type Comunicado,
+  type EstadoComunicado,
+  type TrimestreSegmentacion,
+} from '@/features/comunicaciones/types';
 
 /**
  * Chips de estado del Camino A (doc §Vista 2). `DEVUELTO` es el estado
@@ -93,6 +106,14 @@ const CATEGORIAS_COLA: { valor: CategoriaComunicado | ''; etiqueta: string }[] =
   ...CATEGORIAS_COMUNICADO,
 ];
 
+const TRIMESTRES_COLA: { valor: TrimestreSegmentacion | ''; etiqueta: string }[] = [
+  { valor: '', etiqueta: 'Todos' },
+  ...TRIMESTRES_SEGMENTACION.map((valor) => ({
+    valor,
+    etiqueta: etiquetaTrimestre(valor),
+  })),
+];
+
 const COLUMNAS: ColumnaTabla[] = [
   { titulo: 'Publicación', flex: 2.2 },
   { titulo: 'Estado', width: 118 },
@@ -102,16 +123,6 @@ const COLUMNAS: ColumnaTabla[] = [
   { titulo: 'Lecturas', width: 104, align: 'right' },
   { titulo: '', width: 48, align: 'right' },
 ];
-
-function etiquetaAudienciaComunicado(
-  decanatoIds: number[],
-  nombres: ReadonlyMap<number, string>,
-): string {
-  if (decanatoIds.length === 0) return 'Toda la universidad';
-  return decanatoIds
-    .map((id) => nombres.get(id) ?? `Decanato ${id}`)
-    .join(', ');
-}
 
 export interface ComunicadosSeccionProps {
   /** El estado lo dueña la consola (deep-link ?estado=). */
@@ -135,15 +146,33 @@ export function ComunicadosSeccion({ estado, onEstado }: ComunicadosSeccionProps
   const permisos = usePermisos();
   const usuario = useSesionStore((s) => s.usuario);
   const decanatos = useDecanatos();
+  const carreras = useCarreras();
   const nombresDecanatos = useMemo(
     () => new Map((decanatos.data ?? []).map((d) => [d.id, d.nombre])),
     [decanatos.data],
+  );
+  const nombresCarreras = useMemo(
+    () => new Map((carreras.data ?? []).map((c) => [c.id, c.nombre])),
+    [carreras.data],
   );
 
   const [textoBusqueda, setTextoBusqueda] = useState('');
   const busqueda = useDebouncedValue(textoBusqueda.trim());
   const [categoria, setCategoria] = useState<CategoriaComunicado | ''>('');
   const [decanatoFiltro, setDecanatoFiltro] = useState<number | null>(null);
+  const [carreraFiltro, setCarreraFiltro] = useState<number | null>(null);
+  const [trimestreFiltro, setTrimestreFiltro] = useState<TrimestreSegmentacion | ''>('');
+
+  const decanatoParaCarreras = permisos.esAdmin
+    ? decanatoFiltro
+    : (usuario?.decanato_id ?? null);
+  const carrerasFiltroDisponibles = useMemo(
+    () =>
+      decanatoParaCarreras !== null
+        ? (carreras.data ?? []).filter((c) => c.decanatoId === decanatoParaCarreras)
+        : [],
+    [carreras.data, decanatoParaCarreras],
+  );
 
   // 'DEVUELTO' baja a BORRADOR en la query y se afina en cliente.
   const estadoQuery: EstadoComunicado | null =
@@ -154,6 +183,8 @@ export function ComunicadosSeccion({ estado, onEstado }: ComunicadosSeccionProps
     q: busqueda || undefined,
     categoria: categoria || undefined,
     decanatoId: permisos.esAdmin && decanatoFiltro !== null ? decanatoFiltro : undefined,
+    carreraId: carreraFiltro !== null ? carreraFiltro : undefined,
+    trimestre: trimestreFiltro || undefined,
   });
   const comunicados = aplanarPaginas(query.data?.pages).filter(
     (c) => visibleEnColaGestion(c, usuario?.id) && (soloDevueltos ? esDevuelto(c) : true),
@@ -287,7 +318,13 @@ export function ComunicadosSeccion({ estado, onEstado }: ComunicadosSeccionProps
   }
 
   function renderItem({ item }: ListRenderItemInfo<Comunicado>) {
-    const audiencia = etiquetaAudienciaComunicado(item.decanatoIds, nombresDecanatos);
+    const audiencia = etiquetaSegmentacionComunicado({
+      decanatoIds: item.decanatoIds,
+      carreraIds: item.carreraIds,
+      trimestres: item.trimestres,
+      nombresDecanatos,
+      nombresCarreras,
+    });
     if (esDesktop) {
       return (
         <FilaCola
@@ -376,13 +413,45 @@ export function ComunicadosSeccion({ estado, onEstado }: ComunicadosSeccionProps
                 { valor: null, etiqueta: 'Todos' },
                 ...(decanatos.data ?? []).map((d) => ({ valor: d.id, etiqueta: d.nombre })),
               ]}
-              onChange={setDecanatoFiltro}
+              onChange={(valor) => {
+                setDecanatoFiltro(valor);
+                setCarreraFiltro(null);
+              }}
               placeholder="Decanato"
               valorPlaceholder={null}
               titulo="Decanato"
             />
           </View>
         ) : null}
+        {carrerasFiltroDisponibles.length > 0 ? (
+          <View style={estilos.selectCarrera}>
+            <Select<number | null>
+              valor={carreraFiltro}
+              opciones={[
+                { valor: null, etiqueta: 'Todas', icono: BooksIcon },
+                ...carrerasFiltroDisponibles.map((c) => ({
+                  valor: c.id,
+                  etiqueta: c.nombre,
+                  icono: iconoDeCarrera(c.nombre),
+                })),
+              ]}
+              onChange={setCarreraFiltro}
+              placeholder="Carrera"
+              valorPlaceholder={null}
+              titulo="Carrera"
+            />
+          </View>
+        ) : null}
+        <View style={[estilos.selectTrimestre, !esDesktop && estilos.selectMovil]}>
+          <Select<TrimestreSegmentacion | ''>
+            valor={trimestreFiltro}
+            opciones={TRIMESTRES_COLA}
+            onChange={setTrimestreFiltro}
+            placeholder="Trimestre"
+            valorPlaceholder=""
+            titulo="Trimestre"
+          />
+        </View>
         {!query.isPending && !query.isError ? (
           <ThemedText variant="caption" tone="secondary" style={estilos.totalCola}>
             {etiquetaTotal}
@@ -412,7 +481,11 @@ export function ComunicadosSeccion({ estado, onEstado }: ComunicadosSeccionProps
             ]}
             ListHeaderComponent={esDesktop ? (comunicados.length > 0 ? <CabeceraTabla /> : null) : null}
             ListEmptyComponent={
-              textoBusqueda || categoria || (decanatoFiltro !== null && permisos.esAdmin) ? (
+              textoBusqueda ||
+              categoria ||
+              carreraFiltro !== null ||
+              trimestreFiltro !== '' ||
+              (decanatoFiltro !== null && permisos.esAdmin) ? (
                 <EstadoCentrado>
                   <ThemedText variant="bodyLg" weight="semibold">
                     Sin resultados
@@ -830,7 +903,9 @@ const estilos = StyleSheet.create({
     // aporta su propio paddingTop encima).
     paddingBottom: spacing.sm,
   },
-  selectDecanato: { minWidth: 220, maxWidth: 320, flexShrink: 1 },
+  selectDecanato: { minWidth: 200, maxWidth: 280, flexShrink: 1 },
+  selectCarrera: { minWidth: 180, maxWidth: 260, flexShrink: 1 },
+  selectTrimestre: { minWidth: 160, maxWidth: 220, flexShrink: 1 },
   selectEstado: { minWidth: 170, maxWidth: 220, flexShrink: 1 },
   selectCategoria: { minWidth: 160, maxWidth: 220, flexShrink: 1 },
   /** Estado + Categoría comparten fila en móvil; el 48% fuerza el wrap de Decanato. */

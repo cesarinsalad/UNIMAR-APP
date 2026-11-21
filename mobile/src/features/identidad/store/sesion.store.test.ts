@@ -60,6 +60,7 @@ function crearTokenJwt(
     | 'COMUNICADOR'
     | 'ADMIN'
     | 'ADMIN_SISTEMA' = 'ESTUDIANTE',
+  extra: Record<string, unknown> = {},
 ): string {
   const nowSec = Math.floor(Date.now() / 1000);
   const header = encodeBase64Url(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
@@ -71,6 +72,7 @@ function crearTokenJwt(
       nombre: 'Ana Pérez',
       iat: nowSec,
       exp: nowSec + expOffsetSec,
+      ...extra,
     }),
   );
   return `${header}.${payload}.firma`;
@@ -253,5 +255,27 @@ describe('useSesionStore — seguridad biométrica', () => {
     expect(estado.biometriaActiva).toBe(true);
     expect(estado.bloqueadoPorBiometria).toBe(true);
     expect(queryClient.clear).not.toHaveBeenCalled();
+  });
+
+  it('decodifica carrera_id, trimestre y es_egresado con defaults seguros si faltan', async () => {
+    const tokenConSeg = crearTokenJwt(3600, 'ESTUDIANTE', {
+      carrera_id: 10,
+      trimestre: null,
+      es_egresado: true,
+    });
+    await useSesionStore.getState().setSesion(tokenConSeg);
+    expect(useSesionStore.getState().usuario).toMatchObject({
+      carrera_id: 10,
+      trimestre: null,
+      es_egresado: true,
+    });
+
+    const tokenLegado = crearTokenJwt(3600, 'ESTUDIANTE');
+    await useSesionStore.getState().setSesion(tokenLegado);
+    expect(useSesionStore.getState().usuario).toMatchObject({
+      carrera_id: null,
+      trimestre: null,
+      es_egresado: false,
+    });
   });
 });

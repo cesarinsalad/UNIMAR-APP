@@ -16,6 +16,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { fuenteImagen } from '@/features/comunicaciones/api/adjuntos.api';
 import { CuerpoMarkdown } from '@/features/comunicaciones/components/CuerpoMarkdown';
 import { SeccionAdjuntos } from '@/features/comunicaciones/components/SeccionAdjuntos';
+import { SeccionInteres } from '@/features/comunicaciones/components/SeccionInteres';
 import { estadoCargaPortada } from '@/features/comunicaciones/helpers';
 import {
   etiquetaLecturas,
@@ -200,6 +201,16 @@ function DetalleLector({
             portadaPath={comunicado.imagenPath}
             puedeEditar={false}
           />
+
+          {/* Confirmación positiva opcional del lector. Solo en publicaciones
+              PUBLICADAS y nunca para el propio autor (su fila ensuciaría la
+              métrica); la segunda barrera es la RLS del BFF. */}
+          {comunicado.estado === 'PUBLICADO' && usuario?.id !== comunicado.autorId ? (
+            <SeccionInteres
+              comunicadoId={comunicadoId}
+              marcado={comunicado.interesMarcado === true}
+            />
+          ) : null}
 
           <View style={estilos.footer}>
             <ThemedText variant="caption" tone="tertiary">

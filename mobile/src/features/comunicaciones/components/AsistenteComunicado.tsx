@@ -23,12 +23,14 @@ import { useAdjuntos } from '../hooks/useAdjuntos';
 import { usePortada } from '../hooks/usePortada';
 import {
   clampAudiencia,
+  filtrarCarrerasPorDecanatos,
   tieneErrores,
   validarAvisoDecanato,
   validarFormularioComunicado,
 } from '../hooks/formulario';
 import { useMutacionComunicado } from '../hooks/useMutacionComunicado';
 import { useHistorialEditor } from '../hooks/useHistorialEditor';
+import { useCarreras } from '@/features/identidad/hooks/useCarreras';
 import { useDecanatos } from '@/features/identidad/hooks/useDecanatos';
 import { useSesionStore } from '@/features/identidad/store/sesion.store';
 import { ApiError } from '@/shared/api/axios';
@@ -36,7 +38,8 @@ import { volverA } from '@/shared/lib/navegacion';
 import { ModalConfirmacion } from '@/shared/ui/ModalConfirmacion';
 import { colors, spacing } from '@/shared/ui/theme';
 import { etiquetaCategoriaComunicado, type CategoriaComunicado } from '../categorias';
-import type { Adjunto, Comunicado, TipoComunicado } from '../types';
+import { etiquetaSegmentacionComunicado, ordenarTrimestres } from '../helpers';
+import type { Adjunto, Comunicado, TipoComunicado, TrimestreSegmentacion } from '../types';
 import { CLAVES_COMUNICADOS } from '../hooks/queryKeys';
 
 import { CabeceraAsistente, type PasoAsistente } from './CabeceraAsistente';
@@ -57,6 +60,10 @@ function serializarSeleccion(seleccion: number[] | null): string {
   return seleccion === null ? 'null' : [...seleccion].sort((a, b) => a - b).join(',');
 }
 
+function serializarTrimestres(trimestres: readonly TrimestreSegmentacion[]): string {
+  return ordenarTrimestres(trimestres).join(',');
+}
+
 /**
  * Orquestador del asistente de comunicados. Mantiene el borrador vivo entre
  * pasos, hace explícito el guardado y conserva el contrato de mutaciones,
@@ -69,6 +76,7 @@ export function AsistenteComunicado({ id, datosIniciales }: Props) {
   const queryClient = useQueryClient();
   const usuario = useSesionStore((s) => s.usuario);
   const decanatos = useDecanatos();
+  const carreras = useCarreras();
 
   const [paso, setPaso] = useState<PasoAsistente>(1);
   const [titulo, setTitulo] = useState(datosIniciales?.titulo ?? '');
@@ -78,6 +86,12 @@ export function AsistenteComunicado({ id, datosIniciales }: Props) {
   );
   const [seleccion, setSeleccion] = useState<number[] | null>(
     datosIniciales?.decanatoIds ?? null,
+  );
+  const [carreraIds, setCarreraIds] = useState<number[]>(
+    datosIniciales?.carreraIds ?? [],
+  );
+  const [trimestres, setTrimestres] = useState<TrimestreSegmentacion[]>(
+    datosIniciales?.trimestres ?? [],
   );
   const [categoria, setCategoria] = useState<CategoriaComunicado | null>(
     datosIniciales?.categoria ?? null,
@@ -160,6 +174,8 @@ export function AsistenteComunicado({ id, datosIniciales }: Props) {
     cuerpo: datosIniciales?.cuerpo ?? '',
     tipo: datosIniciales?.tipo ?? 'COMUNICADO',
     seleccion: serializarSeleccion(datosIniciales?.decanatoIds ?? null),
+    carreraIds: serializarSeleccion(datosIniciales?.carreraIds ?? []),
+    trimestres: serializarTrimestres(datosIniciales?.trimestres ?? []),
     categoria: datosIniciales?.categoria ?? null,
   });
   const dirty =
@@ -167,6 +183,8 @@ export function AsistenteComunicado({ id, datosIniciales }: Props) {
     sesion.valor !== inicialRef.current.cuerpo ||
     tipo !== inicialRef.current.tipo ||
     serializarSeleccion(seleccion) !== inicialRef.current.seleccion ||
+    serializarSeleccion(carreraIds) !== inicialRef.current.carreraIds ||
+    serializarTrimestres(trimestres) !== inicialRef.current.trimestres ||
     categoria !== inicialRef.current.categoria ||
     portadaLocal !== null ||
     quitarPortadaActual ||
@@ -212,6 +230,13 @@ export function AsistenteComunicado({ id, datosIniciales }: Props) {
   function cambiarAudiencia(nueva: number[]) {
     if (usuario?.rol !== 'ADMIN') return;
     setSeleccion(nueva);
+    if (nueva.length === 0) {
+      setCarreraIds([]);
+    } else if (carreras.data) {
+      setCarreraIds((actual) =>
+        filtrarCarrerasPorDecanatos(actual, nueva, carreras.data!),
+      );
+    }
   }
 
   function cambiarTipo(nuevo: TipoComunicado) {
@@ -219,7 +244,13 @@ export function AsistenteComunicado({ id, datosIniciales }: Props) {
     setTipo(nuevo);
     setErrorServidor(null);
     if (nuevo === 'AVISO_DECANATO' && usuario.decanato_id !== null) {
-      setSeleccion([usuario.decanato_id]);
+      const decanatosAviso = [usuario.decanato_id];
+      setSeleccion(decanatosAviso);
+      if (carreras.data) {
+        setCarreraIds((actual) =>
+          filtrarCarrerasPorDecanatos(actual, decanatosAviso, carreras.data!),
+        );
+      }
     }
   }
 
@@ -353,6 +384,12 @@ export function AsistenteComunicado({ id, datosIniciales }: Props) {
       seleccionEfectiva ?? [],
       tipo,
     );
+    const carrerasFinales =
+      audiencia.length === 0
+        ? []
+        : carreras.data
+          ? filtrarCarrerasPorDecanatos(carreraIds, audiencia, carreras.data)
+          : carreraIds;
 
     const idExistente = id ?? idGuardado;
     let entidadGuardada = false;
@@ -367,6 +404,8 @@ export function AsistenteComunicado({ id, datosIniciales }: Props) {
               titulo: titulo.trim(),
               cuerpo: sesion.valor,
               decanatoIds: audiencia,
+              carreraIds: carrerasFinales,
+              trimestres,
               categoria,
             },
           })
@@ -374,6 +413,8 @@ export function AsistenteComunicado({ id, datosIniciales }: Props) {
             titulo: titulo.trim(),
             cuerpo: sesion.valor,
             decanatoIds: audiencia,
+            carreraIds: carrerasFinales,
+            trimestres,
             categoria,
             tipo,
           });
@@ -493,6 +534,15 @@ export function AsistenteComunicado({ id, datosIniciales }: Props) {
     setGuardandoTodo(false);
   }
 
+  const nombresDecanatos = useMemo(
+    () => new Map((decanatos.data ?? []).map((d) => [d.id, d.nombre])),
+    [decanatos.data],
+  );
+  const nombresCarreras = useMemo(
+    () => new Map((carreras.data ?? []).map((c) => [c.id, c.nombre])),
+    [carreras.data],
+  );
+
   if (!usuario) return null;
 
   const portadaUri =
@@ -502,15 +552,13 @@ export function AsistenteComunicado({ id, datosIniciales }: Props) {
   const audiencia =
     seleccionEfectiva === null
       ? 'Sin audiencia aún'
-      : seleccionEfectiva.length === 0
-        ? 'Toda la universidad'
-        : seleccionEfectiva
-            .map(
-              (idDecanato) =>
-                decanatos.data?.find((d) => d.id === idDecanato)?.nombre ??
-                `Decanato ${idDecanato}`,
-            )
-            .join(', ');
+      : etiquetaSegmentacionComunicado({
+          decanatoIds: seleccionEfectiva,
+          carreraIds,
+          trimestres,
+          nombresDecanatos,
+          nombresCarreras,
+        });
 
   const categoriaEtiqueta = etiquetaCategoriaComunicado(categoria);
 
@@ -563,6 +611,11 @@ export function AsistenteComunicado({ id, datosIniciales }: Props) {
           ? 'Elige toda la universidad o al menos un decanato.'
           : null
       }
+      carreras={carreras.data ?? []}
+      carreraIds={carreraIds}
+      onCambiarCarreras={setCarreraIds}
+      trimestres={trimestres}
+      onCambiarTrimestres={setTrimestres}
       categoria={categoria}
       onCambiarCategoria={setCategoria}
       errorCategoria={

@@ -5,7 +5,7 @@ import { listarComunicados } from '../api/comunicados.api';
 import { CLAVES_COMUNICADOS } from './queryKeys';
 import { PAGE_SIZE_COMUNICADOS } from './useComunicadosFeed';
 import type { CategoriaComunicado } from '../categorias';
-import type { EstadoComunicado } from '../types';
+import type { EstadoComunicado, TrimestreSegmentacion } from '../types';
 
 /**
  * Listado de gestión por estado o "todos" (null = sin recorte de estado).
@@ -13,13 +13,19 @@ import type { EstadoComunicado } from '../types';
  * cola global (acá vive "Por revisar"); un COMUNICADOR solo los autores
  * de su decanato; un ESTUDIANTE obtiene lista vacía para BORRADOR/PENDIENTE.
  *
- * `filtro.q` (búsqueda server-side: título O cuerpo), `filtro.categoria` y
- * `filtro.decanatoId` (recorte del ADMIN) entran en la queryKey, así cada
- * combinación tiene caché propia.
+ * `filtro.q` (búsqueda server-side: título O cuerpo), `filtro.categoria`,
+ * `filtro.decanatoId` (recorte del ADMIN), `filtro.carreraId` y
+ * `filtro.trimestre` entran en la queryKey, así cada combinación tiene caché propia.
  */
 export function useMisComunicados(
   estado: EstadoComunicado | null,
-  filtro: { q?: string; categoria?: CategoriaComunicado; decanatoId?: number } = {},
+  filtro: {
+    q?: string;
+    categoria?: CategoriaComunicado;
+    decanatoId?: number;
+    carreraId?: number;
+    trimestre?: TrimestreSegmentacion;
+  } = {},
 ) {
   const query = useInfiniteQuery({
     queryKey: [
@@ -27,6 +33,8 @@ export function useMisComunicados(
       filtro.q ?? '',
       filtro.categoria ?? '',
       filtro.decanatoId ?? '',
+      filtro.carreraId ?? '',
+      filtro.trimestre ?? '',
     ],
     initialPageParam: 0,
     queryFn: ({ pageParam }) =>
@@ -35,6 +43,8 @@ export function useMisComunicados(
         q: filtro.q || undefined,
         categoria: filtro.categoria || undefined,
         decanatoId: filtro.decanatoId,
+        carreraId: filtro.carreraId,
+        trimestre: filtro.trimestre,
         gestion: true,
         limit: PAGE_SIZE_COMUNICADOS,
         offset: pageParam as number,
