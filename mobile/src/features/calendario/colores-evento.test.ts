@@ -3,6 +3,7 @@ import {
   contarDiasPorTipo,
   etiquetaResumenFiltro,
   filtrarGruposPorTipo,
+  puntosPorDia,
 } from './colores-evento';
 
 describe('clasificarEventoVisual', () => {
@@ -68,5 +69,40 @@ describe('etiquetaResumenFiltro', () => {
     expect(etiquetaResumenFiltro('CAMPUS', 0)).toBe('Resaltando Campus · sin días este mes');
     expect(etiquetaResumenFiltro('DECANATO', 1)).toBe('Resaltando Decanato · 1 día este mes');
     expect(etiquetaResumenFiltro('PERSONAL', 3)).toBe('Resaltando Personal · 3 días este mes');
+  });
+});
+
+describe('puntosPorDia', () => {
+  function evento(id: string, tipo: 'OFICIAL' | 'PERSONAL' | 'INSTITUCIONAL' | 'FERIADO', decanatoIds: number[] = []) {
+    return {
+      id,
+      titulo: `Evento ${id}`,
+      tipo,
+      inicioAt: '2026-11-20T10:00:00.000Z',
+      diaCompleto: false,
+      lugar: null,
+      decanatoIds,
+    };
+  }
+
+  it('una entrada por día con las naturalezas presentes en orden canónico', () => {
+    const puntos = puntosPorDia([
+      {
+        clave: '2026-11-20',
+        eventos: [
+          evento('1', 'PERSONAL'),
+          evento('2', 'OFICIAL'),
+          evento('3', 'OFICIAL', [2]),
+        ],
+      },
+      { clave: '2026-11-27', eventos: [evento('4', 'FERIADO')] },
+    ]);
+
+    expect(puntos.get('2026-11-20')).toEqual({
+      tipos: ['CAMPUS', 'DECANATO', 'PERSONAL'],
+      cantidad: 3,
+    });
+    expect(puntos.get('2026-11-27')).toEqual({ tipos: ['FERIADO'], cantidad: 1 });
+    expect(puntos.size).toBe(2);
   });
 });

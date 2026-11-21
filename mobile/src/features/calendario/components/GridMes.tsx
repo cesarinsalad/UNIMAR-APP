@@ -8,16 +8,12 @@ import {
   type TipoEventoCalendario,
 } from '@/shared/ui/theme';
 import { ThemedText } from '@/shared/ui/ThemedText';
-import { type CeldaDia, desdeClave } from '../calendario-calculo';
+import { type CeldaDia, type InfoDia, desdeClave } from '../calendario-calculo';
 
 const DIAS_SEMANA = ['LUN', 'MAR', 'MIE', 'JUE', 'VIE', 'SAB', 'DOM'];
 
-/** Info del día para los puntos de color y el label de accesibilidad. */
-export interface InfoDia {
-  /** Naturalezas visuales presentes ese día (orden canónico, sin repetir). */
-  tipos: TipoEventoCalendario[];
-  cantidad: number;
-}
+/** Re-export del contrato del grid (definido en el cálculo puro). */
+export type { InfoDia };
 
 interface Props {
   semanas: CeldaDia[][];

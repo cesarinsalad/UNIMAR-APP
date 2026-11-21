@@ -1,5 +1,6 @@
 import { PALETA_CALENDARIO_UNIMAR, type TipoEventoCalendario } from '@/shared/ui/theme';
 import type { Evento } from './types';
+import type { GrupoDia, InfoDia } from './calendario-calculo';
 
 /**
  * Etiqueta visual de un evento: traduce el `tipo` del wire a las 5
@@ -26,6 +27,21 @@ export const ORDEN_PUNTOS: readonly TipoEventoCalendario[] = [
   'FERIADO',
   'PERSONAL',
 ];
+
+/**
+ * Puntos del grid mensual: un día → naturalezas presentes (sin repetir, en el
+ * orden canónico de la paleta) + cantidad de eventos. Es la única fuente de
+ * los indicadores de color, tanto en la Agenda como en cada hoja del pager.
+ */
+export function puntosPorDia(grupos: readonly GrupoDia[]): Map<string, InfoDia> {
+  const mapa = new Map<string, InfoDia>();
+  for (const grupo of grupos) {
+    const presentes = new Set(grupo.eventos.map(clasificarEventoVisual));
+    const tipos = ORDEN_PUNTOS.filter((t) => presentes.has(t));
+    mapa.set(grupo.clave, { tipos, cantidad: grupo.eventos.length });
+  }
+  return mapa;
+}
 
 export function nombreVisual(tipo: TipoEventoCalendario): string {
   return PALETA_CALENDARIO_UNIMAR[tipo].nombre;

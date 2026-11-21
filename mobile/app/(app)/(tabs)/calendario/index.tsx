@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   RefreshControl,
@@ -12,25 +12,28 @@ import { CaretLeftIcon, CaretRightIcon, PlusIcon, XIcon } from 'phosphor-react-n
 
 import {
   agruparPorDia,
-  matrizMes,
-  mesAnterior,
-  mesSiguiente,
-  ventanaMes,
   claveDia,
   desdeClave,
+  indiceDeMes,
+  matrizMes,
+  rangoMeses,
+  ventanaMes,
   type GrupoDia,
+  type MesCalendario,
 } from '@/features/calendario/calendario-calculo';
 import {
-  clasificarEventoVisual,
   contarDiasPorTipo,
   filtrarGruposPorTipo,
-  ORDEN_PUNTOS,
+  puntosPorDia,
 } from '@/features/calendario/colores-evento';
 import { aplanarPaginas } from '@/shared/lib/paginar';
 import { useAgenda } from '@/features/calendario/hooks/useAgenda';
 import { EventosDelDia } from '@/features/calendario/components/EventosDelDia';
 import { FiltroTiposCalendario } from '@/features/calendario/components/FiltroTiposCalendario';
-import { GridMes, type InfoDia } from '@/features/calendario/components/GridMes';
+import {
+  PaginadorMeses,
+  type PaginadorMesesHandle,
+} from '@/features/calendario/components/PaginadorMeses';
 import { HojaEvento } from '@/features/calendario/components/HojaEvento';
 import { TarjetaProximoEvento } from '@/features/calendario/components/TarjetaProximoEvento';
 import { colors, layout, radius, spacing, type TipoEventoCalendario } from '@/shared/ui';
@@ -45,6 +48,10 @@ import {
   ThemedButton,
   ThemedText,
 } from '@/shared/ui';
+
+/** Rango del pager de meses: seis años atrás y seis adelante del mes actual. */
+const MESES_ATRAS = 72;
+const MESES_ADELANTE = 72;
 
 /**
  * Tab Agenda con la voz del calendario académico institucional: header de
@@ -65,6 +72,31 @@ export default function CalendarioScreen() {
    *  animación de salida (onDismiss→aquí) para que la hoja no parpadee. */
   const [eventoIdHoja, setEventoIdHoja] = useState<string | null>(null);
 
+  const pagerRef = useRef<PaginadorMesesHandle>(null);
+  /**
+   * Día tocado en un mes vecino: la selección se aplica cuando el pager
+   * asienta el mes destino (no en el camino).
+   */
+  const seleccionPendiente = useRef<string | null>(null);
+  /** Índice destino de un salto en curso: dos flechas rápidas suman, no compiten. */
+  const indiceObjetivo = useRef<number | null>(null);
+
+  /** El rango se calcula UNA vez: cambiar de mes no debe remontar el pager. */
+  const meses = useMemo(
+    () =>
+      rangoMeses(
+        { year: hoy.getFullYear(), mesLocal: hoy.getMonth() },
+        MESES_ATRAS,
+        MESES_ADELANTE,
+      ),
+    [hoy],
+  );
+  const indiceInicial = useMemo(
+    () => Math.max(0, indiceDeMes(meses, hoy.getFullYear(), hoy.getMonth())),
+    [meses, hoy],
+  );
+  const indiceActual = Math.max(0, indiceDeMes(meses, posicion[0], posicion[1]));
+
   const ventana = useMemo(() => ventanaMes(posicion[0], posicion[1]), [posicion]);
   const agenda = useAgenda({ desde: ventana.desde, hasta: ventana.hasta, clave: ventana.clave });
 
@@ -73,17 +105,9 @@ export default function CalendarioScreen() {
   const eventosMes = aplanarPaginas(agenda.data?.pages);
   const grupos = useMemo(() => agruparPorDia(eventosMes), [eventosMes]);
 
-  const puntos = useMemo(() => {
-    const mapa = new Map<string, InfoDia>();
-    for (const grupo of grupos) {
-      // Naturalezas visuales presentes ese día, sin repetir y en el orden
-      // canónico de la paleta: un punto de color por tipo en el grid.
-      const presentes = new Set(grupo.eventos.map(clasificarEventoVisual));
-      const tipos = ORDEN_PUNTOS.filter((t) => presentes.has(t));
-      mapa.set(grupo.clave, { tipos, cantidad: grupo.eventos.length });
-    }
-    return mapa;
-  }, [grupos]);
+  // Puntos del mes visible: alimentan el contador del filtro de tipos. Cada
+  // hoja del pager calcula los suyos con la misma query cacheada por mes.
+  const puntos = useMemo(() => puntosPorDia(grupos), [grupos]);
 
   const proximos = useMemo(() => {
     const claveHoy = claveDia(hoy);
@@ -104,16 +128,42 @@ export default function CalendarioScreen() {
   const seleccion = diaSeleccionado ?? diaInicialDeMatriz(matriz, hoy);
 
   function navegar(delta: -1 | 1) {
-    const [y, m] = (delta === -1 ? mesAnterior : mesSiguiente)(posicion[0], posicion[1]);
-    setPosicion([y, m]);
+    const base = indiceObjetivo.current ?? indiceActual;
+    const destino = base + delta;
+    if (destino < 0 || destino >= meses.length) return; // borde del rango
+    seleccionPendiente.current = null;
+    // Las flechas pasan página con la misma animación que el dedo; si el
+    // pager aún no está medido (primer frame), el estado es la verdad.
+    if (pagerRef.current?.irAIndice(destino)) {
+      indiceObjetivo.current = destino;
+      return;
+    }
+    const mes = meses[destino];
+    if (!mes) return;
+    setPosicion([mes.year, mes.mesLocal]);
     setDiaSeleccionado(null);
+  }
+
+  /** El pager asentó un mes: la pantalla entera sigue a la página visible. */
+  function cambiarMes(mes: MesCalendario) {
+    indiceObjetivo.current = null;
+    setPosicion([mes.year, mes.mesLocal]);
+    const pendiente = seleccionPendiente.current;
+    if (!pendiente) {
+      setDiaSeleccionado(null);
+      return;
+    }
+    const fecha = desdeClave(pendiente);
+    if (fecha.getFullYear() === mes.year && fecha.getMonth() === mes.mesLocal) {
+      setDiaSeleccionado(pendiente);
+      seleccionPendiente.current = null;
+    }
   }
 
   /**
    * Tocar un celda: del mes mostrado → selección directa; de otro mes →
-   * salta a ese mes dejándolo seleccionado (la agenda re-carga la ventana
-   * y sus puntos aparecen con el fetch). Las flechas del header no van por
-   * aquí: mantienen su propia navegación sin selección pre-cargada.
+   * viaja a esa página del pager y deja el día seleccionado al asentar (la
+   * agenda de ese mes ya viene precargada por la hoja).
    */
   function seleccionar(clave: string) {
     const fecha = desdeClave(clave);
@@ -121,6 +171,14 @@ export default function CalendarioScreen() {
       setDiaSeleccionado(clave);
       return;
     }
+    const indice = indiceDeMes(meses, fecha.getFullYear(), fecha.getMonth());
+    if (indice < 0) return; // borde del rango del pager
+    seleccionPendiente.current = clave;
+    if (pagerRef.current?.irAIndice(indice)) {
+      indiceObjetivo.current = indice;
+      return;
+    }
+    seleccionPendiente.current = null;
     setPosicion([fecha.getFullYear(), fecha.getMonth()]);
     setDiaSeleccionado(clave);
   }
@@ -199,12 +257,21 @@ export default function CalendarioScreen() {
         </View>
 
         <Card style={estilos.tarjetaCalendario} paddingV="md">
-          <GridMes
-            semanas={matriz}
-            puntos={puntos}
-            seleccionado={seleccion}
+          <PaginadorMeses
+            ref={pagerRef}
+            meses={meses}
+            indiceInicial={indiceInicial}
+            indiceActual={indiceActual}
+            seleccion={seleccion}
             tipoDestacado={tipoDestacado}
+            hoy={hoy}
+            onCambiarMes={cambiarMes}
             onSeleccionar={seleccionar}
+            onInicioArrastre={() => {
+              // Un gesto manual cancela el salto pendiente de un toque.
+              seleccionPendiente.current = null;
+              indiceObjetivo.current = null;
+            }}
           />
           <FiltroTiposCalendario
             seleccionado={tipoDestacado}

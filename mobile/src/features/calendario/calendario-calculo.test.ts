@@ -7,6 +7,8 @@ import {
   mesSiguiente,
   tituloDia,
   ventanaMes,
+  rangoMeses,
+  indiceDeMes,
 } from './calendario-calculo';
 
 const HOY_FIJO = new Date('2026-09-16T10:00:00');
@@ -125,8 +127,7 @@ describe('claveDia', () => {
     expect(claveDia(new Date(2026, 8, 4))).toBe('2026-09-04');
   });
 });
-describe('ventanaDias', () => {
-  it('desde 00:00 local; hasta último ms del día N-1; clave por día inicio', () => {
+describe('ventanaDias', () => {  it('desde 00:00 local; hasta último ms del día N-1; clave por día inicio', () => {
     const desde = new Date(2026, 9, 7); // mié 7 oct
     const v = ventanaDias(desde, 30);
     expect(new Date(v.desde).getTime()).toBe(new Date(2026, 9, 7, 0, 0, 0, 0).getTime());
@@ -144,5 +145,34 @@ describe('ventanaDias', () => {
     const a = ventanaDias(new Date(2026, 9, 7, 8), 30);
     const b = ventanaDias(new Date(2026, 9, 7, 22), 30);
     expect(a.clave).toBe(b.clave);
+  });
+});
+
+describe('rangoMeses', () => {
+  it('el mes base queda exactamente en el índice `atras`', () => {
+    const meses = rangoMeses({ year: 2026, mesLocal: 10 }, 36, 36);
+    expect(meses).toHaveLength(73);
+    expect(meses[36]).toEqual({ year: 2026, mesLocal: 10, clave: '2026-11' });
+  });
+
+  it('cruza años en ambos sentidos sin saltos ni duplicados', () => {
+    const meses = rangoMeses({ year: 2026, mesLocal: 0 }, 2, 1);
+    expect(meses.map((m) => m.clave)).toEqual([
+      '2025-11',
+      '2025-12',
+      '2026-01',
+      '2026-02',
+    ]);
+  });
+
+  it('diciembre + 1 → enero del año siguiente', () => {
+    const meses = rangoMeses({ year: 2026, mesLocal: 11 }, 0, 1);
+    expect(meses.map((m) => m.clave)).toEqual(['2026-12', '2027-01']);
+  });
+
+  it('indiceDeMes encuentra el mes y devuelve -1 fuera del rango', () => {
+    const meses = rangoMeses({ year: 2026, mesLocal: 10 }, 1, 1);
+    expect(indiceDeMes(meses, 2026, 10)).toBe(1);
+    expect(indiceDeMes(meses, 2027, 4)).toBe(-1);
   });
 });

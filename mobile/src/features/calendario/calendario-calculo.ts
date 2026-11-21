@@ -6,6 +6,8 @@
  * El parámetro `hoy` es inyectable para testear sin fusionar con Date.now.
  */
 
+import type { TipoEventoCalendario } from '@/shared/ui/theme';
+
 /** Días máximos de ventana remota permitidos por el contrato (90). */
 export const DIAS_DISCOVERY = 90;
 
@@ -42,6 +44,21 @@ export interface CeldaDia {
   esHoy: boolean;
 }
 
+/** Info del día para los puntos de color y el label de accesibilidad del grid. */
+export interface InfoDia {
+  /** Naturalezas visuales presentes ese día (orden canónico, sin repetir). */
+  tipos: TipoEventoCalendario[];
+  cantidad: number;
+}
+
+/** Un mes del pager de Agenda (mismo `clave` que la query de la ventana). */
+export interface MesCalendario {
+  year: number;
+  /** Mes local 0–11. */
+  mesLocal: number;
+  clave: string;
+}
+
 export interface MatrizMes {
   semanas: CeldaDia[][];
   /** Claves con al menos un evento (para los puntos del grid). */
@@ -71,8 +88,43 @@ export function ventanaMes(year: number, mesLocal: number): VentanaMes {
     desde: desde.toISOString(),
     hasta: hasta.toISOString(),
     etiqueta: etiqueta.charAt(0).toUpperCase() + etiqueta.slice(1),
-    clave: `${year}-${pad(mesLocal + 1)}`,
+    clave: claveMes(year, mesLocal),
   };
+}
+
+/** Clave estable de un mes: 'yyyy-mm' (la misma de la query de agenda). */
+export function claveMes(year: number, mesLocal: number): string {
+  return `${year}-${pad(mesLocal + 1)}`;
+}
+
+/**
+ * Ventana de meses consecutivos para el pager de Agenda: `atras` meses antes
+ * del mes base, el base y `adelante` después. El índice del mes base es
+ * siempre `atras` (p. ej. 36 con ±3 años).
+ */
+export function rangoMeses(
+  base: { year: number; mesLocal: number },
+  atras: number,
+  adelante: number,
+): MesCalendario[] {
+  const total = atras + adelante + 1;
+  const meses: MesCalendario[] = [];
+  for (let i = 0; i < total; i += 1) {
+    const desplazamiento = i - atras;
+    const year = base.year + Math.floor((base.mesLocal + desplazamiento) / 12);
+    const mesLocal = (((base.mesLocal + desplazamiento) % 12) + 12) % 12;
+    meses.push({ year, mesLocal, clave: claveMes(year, mesLocal) });
+  }
+  return meses;
+}
+
+/** Índice del mes dentro del rango; -1 si queda fuera (no se puede paginar). */
+export function indiceDeMes(
+  meses: readonly MesCalendario[],
+  year: number,
+  mesLocal: number,
+): number {
+  return meses.findIndex((mes) => mes.year === year && mes.mesLocal === mesLocal);
 }
 
 /** Mes anterior (devuelve [year, mesLocal] normalizados). */
