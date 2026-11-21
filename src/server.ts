@@ -12,8 +12,13 @@ import {
   ListarDecanatos,
   ObtenerPreferencias,
   ActualizarPreferencias,
+  ListarUsuariosAdmin,
+  ObtenerResumenRoles,
+  CrearUsuarioAdmin,
+  ActualizarUsuarioAdmin,
   decanatosRouter,
   preferenciasRouter,
+  adminUsuariosRouter,
 } from './modules/identidad';
 import {
   BUCKET_ADJUNTOS,
@@ -138,6 +143,10 @@ const listarDecanatos = new ListarDecanatos(
 );
 const obtenerPreferencias = new ObtenerPreferencias(usuarioRepo, uow);
 const actualizarPreferencias = new ActualizarPreferencias(usuarioRepo, uow);
+const listarUsuariosAdmin = new ListarUsuariosAdmin(usuarioRepo, uow);
+const obtenerResumenRoles = new ObtenerResumenRoles(usuarioRepo, uow);
+const crearUsuarioAdmin = new CrearUsuarioAdmin(usuarioRepo, uow);
+const actualizarUsuarioAdmin = new ActualizarUsuarioAdmin(usuarioRepo, uow);
 
 const app = createApp({
   authService,
@@ -148,6 +157,13 @@ const app = createApp({
     jwtService,
     obtener: obtenerPreferencias,
     actualizar: actualizarPreferencias,
+  }),
+  adminUsuariosRouter: adminUsuariosRouter({
+    jwtService,
+    listar: listarUsuariosAdmin,
+    resumenRoles: obtenerResumenRoles,
+    crear: crearUsuarioAdmin,
+    actualizar: actualizarUsuarioAdmin,
   }),
   comunicacionesRouter: comunicacionesModule.router,
   notificacionesRouter: notificacionesModule.router,

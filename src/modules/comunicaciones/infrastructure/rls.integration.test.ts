@@ -490,14 +490,7 @@ describe.skipIf(!RUN_DB_TESTS)('RLS Comunicaciones (ABAC)', () => {
       await withTx(async (c) => {
         const u = await seedUsuarios(c);
         const coms = await seedComunicados(c, u);
-        // Crear otro comunicador
-        const ts = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-        const other = await c.query<{ id: string }>(
-          "INSERT INTO usuarios (cedula, nombre, email, rol_id, decanato_id) VALUES ($1, 'Other', $2, (SELECT id FROM roles WHERE nombre='COMUNICADOR'), 3) RETURNING id",
-          [`TEST-${ts}-OTHER`, `other-${ts}@test.ve`],
-        );
-        const otherId = other.rows[0]!.id;
-        await setClaims(c, claimsFor(otherId, 'COMUNICADOR', 3, 'Other'));
+        await setClaims(c, claimsFor(u.com3, 'COMUNICADOR', 3, 'COM3'));
 
         const result = await c.query(
           "UPDATE comunicados SET titulo = 'hack' WHERE id = $1",
@@ -747,13 +740,7 @@ describe.skipIf(!RUN_DB_TESTS)('RLS Comunicaciones (ABAC)', () => {
       await withTx(async (c) => {
         const u = await seedUsuarios(c);
         const coms = await seedComunicados(c, u);
-        const ts = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-        const other = await c.query<{ id: string }>(
-          "INSERT INTO usuarios (cedula, nombre, email, rol_id, decanato_id) VALUES ($1, 'Other', $2, (SELECT id FROM roles WHERE nombre='COMUNICADOR'), 3) RETURNING id",
-          [`TEST-${ts}-OTHER`, `other-${ts}@test.ve`],
-        );
-        const otherId = other.rows[0]!.id;
-        await setClaims(c, claimsFor(otherId, 'COMUNICADOR', 3, 'Other'));
+        await setClaims(c, claimsFor(u.com3, 'COMUNICADOR', 3, 'COM3'));
 
         const result = await c.query(
           'DELETE FROM comunicado_audiencias WHERE comunicado_id = $1',
@@ -899,13 +886,7 @@ describe.skipIf(!RUN_DB_TESTS)('RLS Comunicaciones (ABAC)', () => {
       await withTx(async (c) => {
         const u = await seedUsuarios(c);
         const coms = await seedComunicados(c, u);
-        const ts = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-        const other = await c.query<{ id: string }>(
-          "INSERT INTO usuarios (cedula, nombre, email, rol_id, decanato_id) VALUES ($1, 'Other', $2, (SELECT id FROM roles WHERE nombre='COMUNICADOR'), 3) RETURNING id",
-          [`TEST-${ts}-OTHER`, `other-${ts}@test.ve`],
-        );
-        const otherId = other.rows[0]!.id;
-        await setClaims(c, claimsFor(otherId, 'COMUNICADOR', 3, 'Other'));
+        await setClaims(c, claimsFor(u.com3, 'COMUNICADOR', 3, 'COM3'));
 
         await expect(
           c.query(
@@ -974,13 +955,7 @@ describe.skipIf(!RUN_DB_TESTS)('RLS Comunicaciones (ABAC)', () => {
           "INSERT INTO comunicado_adjuntos (comunicado_id, storage_path, nombre, mime_type) VALUES ($1, 'path/adj1', 'a.png', 'image/png') RETURNING id",
           [coms.borrador5],
         );
-        const ts = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-        const other = await c.query<{ id: string }>(
-          "INSERT INTO usuarios (cedula, nombre, email, rol_id, decanato_id) VALUES ($1, 'Other', $2, (SELECT id FROM roles WHERE nombre='COMUNICADOR'), 3) RETURNING id",
-          [`TEST-${ts}-OTHER`, `other-${ts}@test.ve`],
-        );
-        const otherId = other.rows[0]!.id;
-        await setClaims(c, claimsFor(otherId, 'COMUNICADOR', 3, 'Other'));
+        await setClaims(c, claimsFor(u.com3, 'COMUNICADOR', 3, 'COM3'));
 
         const result = await c.query('DELETE FROM comunicado_adjuntos WHERE id = $1', [adj.rows[0]!.id]);
         expect(result.rowCount).toBe(0);

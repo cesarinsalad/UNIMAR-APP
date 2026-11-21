@@ -11,10 +11,25 @@ export type { LoginResult } from './application/authService';
 export { ListarDecanatos } from './application/listarDecanatos';
 export { ObtenerPreferencias } from './application/obtenerPreferencias';
 export { ActualizarPreferencias } from './application/actualizarPreferencias';
-export type { PreferenciasUsuario, IPreferenciasRepository } from './domain/ports';
+export { ListarUsuariosAdmin } from './application/listarUsuariosAdmin';
+export { ObtenerResumenRoles } from './application/obtenerResumenRoles';
+export { CrearUsuarioAdmin } from './application/crearUsuarioAdmin';
+export { ActualizarUsuarioAdmin } from './application/actualizarUsuarioAdmin';
+export type {
+  ActualizarUsuarioAdminInput,
+  CrearUsuarioAdminInput,
+  FiltroUsuariosAdmin,
+  IPreferenciasRepository,
+  ListaUsuariosAdmin,
+  PreferenciasUsuario,
+  ResumenRol,
+  ResumenRolesAdmin,
+  UsuarioAdmin,
+} from './domain/ports';
 export { MockUniversityAuthService } from './infrastructure/mockUniversityAuthService';
 export { PostgresUsuarioRepository } from './infrastructure/postgresUsuarioRepository';
 export { PostgresDecanatoRepository } from './infrastructure/postgresDecanatoRepository';
 export { authRouter } from './http/authRoutes';
 export { decanatosRouter } from './http/decanatosRoutes';
 export { preferenciasRouter } from './http/preferenciasRoutes';
+export { adminUsuariosRouter } from './http/adminUsuariosRoutes';

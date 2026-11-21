@@ -4,6 +4,24 @@ import type {
   IUsuarioIdResolver,
 } from '../../../shared/kernel/cedulaResolver';
 import type { Decanato } from './decanato';
+import type {
+  CrearUsuarioAdminInput,
+  FiltroUsuariosAdmin,
+  ListaUsuariosAdmin,
+  ResumenRol,
+  UsuarioAdmin,
+} from './administracion';
+import type { Role } from '../../../shared/security/rbac';
+
+export type {
+  ActualizarUsuarioAdminInput,
+  CrearUsuarioAdminInput,
+  FiltroUsuariosAdmin,
+  ListaUsuariosAdmin,
+  ResumenRol,
+  ResumenRolesAdmin,
+  UsuarioAdmin,
+} from './administracion';
 
 export interface CredencialesUniversitarias {
   email: string;
@@ -78,4 +96,26 @@ export interface IUsuarioRepository extends ICedulaResolver, IUsuarioIdResolver 
  */
 export interface IDecanatoRepository {
   listar(tx: DbTx): Promise<Decanato[]>;
+}
+
+/**
+ * Puerto de administración de usuarios y roles (consola de ADMIN_SISTEMA).
+ */
+export interface IAdminUsuariosRepository {
+  listarUsuarios(tx: DbTx, filtro: FiltroUsuariosAdmin): Promise<ListaUsuariosAdmin>;
+  contarPorRol(tx: DbTx): Promise<ResumenRol[]>;
+  obtenerUsuarioPorId(tx: DbTx, id: string): Promise<UsuarioAdmin | null>;
+  crearUsuario(tx: DbTx, input: CrearUsuarioAdminInput): Promise<UsuarioAdmin>;
+  actualizarUsuario(
+    tx: DbTx,
+    id: string,
+    cambios: {
+      rol: Role;
+      decanatoId: number | null;
+      nombre: string;
+      email: string | null;
+    },
+  ): Promise<UsuarioAdmin>;
+  contarUsuariosPorRol(tx: DbTx, rol: Role): Promise<number>;
+  existeDecanato(tx: DbTx, decanatoId: number): Promise<boolean>;
 }

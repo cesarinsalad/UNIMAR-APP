@@ -174,4 +174,158 @@ describe.skipIf(!RUN_DB_TESTS)('PostgresUsuarioRepository (ABAC)', () => {
       expect(suscritos).not.toContain(com.rows[0]!.id);
     });
   });
+
+  describe('administración de usuarios y protección RLS/trigger', () => {
+    function claimsJson(
+      sub: string,
+      role: 'ESTUDIANTE' | 'PROFESOR' | 'PERSONAL' | 'COMUNICADOR' | 'ADMIN' | 'ADMIN_SISTEMA',
+      decanatoId: number | null,
+    ): string {
+      return JSON.stringify({ sub, role, decanato_id: decanatoId, nombre: 'Test RLS' });
+    }
+
+    async function setClaims(client: PoolClient, json: string): Promise<void> {
+      await client.query('SELECT set_config($1, $2, true)', ['request.jwt.claims', json]);
+    }
+
+    async function seedConRol(
+      client: PoolClient,
+      cedula: string,
+      rol: 'ESTUDIANTE' | 'COMUNICADOR' | 'ADMIN' | 'ADMIN_SISTEMA',
+      decanatoId: number | null,
+    ): Promise<string> {
+      const result = await client.query<{ id: string }>(
+        `INSERT INTO usuarios (cedula, nombre, email, rol_id, decanato_id)
+         VALUES ($1, $2, $3, (SELECT id FROM roles WHERE nombre = $4), $5)
+         RETURNING id`,
+        [cedula, `Nombre ${cedula}`, `${cedula.toLowerCase()}@test.ve`, rol, decanatoId],
+      );
+      return result.rows[0]!.id;
+    }
+
+    it('ADMIN_SISTEMA puede crear, listar con filtros, contar por rol y editar otro usuario', async () => {
+      const repo = new PostgresUsuarioRepository();
+      await withTx(async (c) => {
+        const ts = Date.now();
+        const sysId = await seedConRol(c, `SYS-${ts}`, 'ADMIN_SISTEMA', null);
+        await setClaims(c, claimsJson(sysId, 'ADMIN_SISTEMA', null));
+
+        const creado = await repo.crearUsuario(c, {
+          cedula: `PRE-${ts}`,
+          nombre: 'Pre Aprovisionado',
+          email: `pre-${ts}@unimar.edu.ve`,
+          rol: 'COMUNICADOR',
+          decanatoId: 5,
+        });
+        expect(creado.rol).toBe('COMUNICADOR');
+        expect(creado.decanatoId).toBe(5);
+
+        const lista = await repo.listarUsuarios(c, {
+          q: `PRE-${ts}`,
+          rol: 'COMUNICADOR',
+          decanatoId: 5,
+          limit: 10,
+          offset: 0,
+        });
+        expect(lista.total).toBe(1);
+        expect(lista.items[0]?.id).toBe(creado.id);
+
+        const resumen = await repo.contarPorRol(c);
+        expect(resumen.some((r) => r.rol === 'ADMIN_SISTEMA' && r.total >= 1)).toBe(true);
+
+        const actualizado = await repo.actualizarUsuario(c, creado.id, {
+          rol: 'ADMIN',
+          decanatoId: null,
+          nombre: 'Promovido Dirección',
+          email: null,
+        });
+        expect(actualizado.rol).toBe('ADMIN');
+        expect(actualizado.decanatoId).toBeNull();
+        expect(actualizado.nombre).toBe('Promovido Dirección');
+      });
+    });
+
+    it('ADMIN_SISTEMA no puede cambiar su propio rol en BD (trigger 42501)', async () => {
+      const repo = new PostgresUsuarioRepository();
+      await withTx(async (c) => {
+        const ts = Date.now();
+        const sysId = await seedConRol(c, `SELF-${ts}`, 'ADMIN_SISTEMA', null);
+        await setClaims(c, claimsJson(sysId, 'ADMIN_SISTEMA', null));
+
+        await expect(
+          repo.actualizarUsuario(c, sysId, {
+            rol: 'ADMIN',
+            decanatoId: null,
+            nombre: 'Intento Autodegradación',
+            email: null,
+          }),
+        ).rejects.toThrow();
+      });
+    });
+
+    it.each(['ESTUDIANTE', 'COMUNICADOR', 'ADMIN'] as const)(
+      '%s no puede insertar usuarios con claims activos (RLS)',
+      async (rol) => {
+        const repo = new PostgresUsuarioRepository();
+        await withTx(async (c) => {
+          const ts = Date.now();
+          const decanato = rol === 'ADMIN' ? null : 5;
+          const actorId = await seedConRol(c, `ACT-${rol}-${ts}`, rol, decanato);
+          await setClaims(c, claimsJson(actorId, rol, decanato));
+
+          await expect(
+            repo.crearUsuario(c, {
+              cedula: `NO-${ts}`,
+              nombre: 'Bloqueado',
+              email: null,
+              rol: 'PERSONAL',
+              decanatoId: null,
+            }),
+          ).rejects.toThrow();
+        });
+      },
+    );
+
+    it.each(['ESTUDIANTE', 'COMUNICADOR', 'ADMIN'] as const)(
+      '%s no puede modificar rol o identidad propia (trigger 42501)',
+      async (rol) => {
+        const repo = new PostgresUsuarioRepository();
+        await withTx(async (c) => {
+          const ts = Date.now();
+          const decanato = rol === 'ADMIN' ? null : 5;
+          const actorId = await seedConRol(c, `MOD-${rol}-${ts}`, rol, decanato);
+          await setClaims(c, claimsJson(actorId, rol, decanato));
+
+          await expect(
+            repo.actualizarUsuario(c, actorId, {
+              rol: 'ADMIN_SISTEMA',
+              decanatoId: null,
+              nombre: 'Escalada',
+              email: null,
+            }),
+          ).rejects.toThrow();
+        });
+      },
+    );
+
+    it('upsertDesdePerfil conserva rol_id y decanato_id para usuarios no-ESTUDIANTE', async () => {
+      const repo = new PostgresUsuarioRepository();
+      await withTx(async (c) => {
+        const ts = Date.now();
+        const cedula = `UPS-${ts}`;
+        await seedConRol(c, cedula, 'COMUNICADOR', 5);
+
+        const resultado = await repo.upsertDesdePerfil(c, {
+          cedula,
+          nombre: 'Comunicador Actualizado',
+          decanatoId: null,
+          email: `nuevo-${ts}@unimar.edu.ve`,
+        });
+
+        expect(resultado.rolNombre).toBe('COMUNICADOR');
+        expect(resultado.decanatoId).toBe(5);
+        expect(resultado.nombre).toBe('Comunicador Actualizado');
+      });
+    });
+  });
 });
