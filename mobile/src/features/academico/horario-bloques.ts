@@ -417,6 +417,16 @@ export function alturaFilasHorario(
   return total;
 }
 
+/**
+ * Índice de la página que debe quedar asentada tras un gesto: redondea el
+ * offset al intervalo más cercano y lo acota a [0, total - 1]. Un offset que
+ * quedó entre dos páginas (snap interrumpido) siempre resuelve a una.
+ */
+export function indiceAsentado(offset: number, intervalo: number, total: number): number {
+  if (intervalo <= 0 || total <= 0) return 0;
+  return Math.max(0, Math.min(total - 1, Math.round(offset / intervalo)));
+}
+
 /** Altura total de la grilla completa (21 bloques + 3 recesos). */
 export function alturaTotalGrid(altoBloque: number, altoReceso: number): number {
   return alturaFilasHorario(FILAS_HORARIO_UNIMAR, altoBloque, altoReceso);

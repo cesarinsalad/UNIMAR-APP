@@ -1,6 +1,7 @@
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import {
   FlatList,
+  Platform,
   StyleSheet,
   View,
   type LayoutChangeEvent,
@@ -20,8 +21,19 @@ import { puntosPorDia } from '../colores-evento';
 import { useAgenda } from '../hooks/useAgenda';
 import { GridMes } from './GridMes';
 
-/** Silencio tras el último evento de scroll para dar el mes por asentado. */
-const ESPERA_ASENTAR_MS = 120;
+/** Silencio tras el último evento de scroll para dar el mes por asentado en web. */
+const ESPERA_ASENTAR_WEB_MS = 120;
+/**
+ * Watchdog nativo: se rearma con cada evento de scroll y solo dispara cuando el
+ * pager lleva este tiempo en silencio. Cubre un `onMomentumScrollEnd` perdido
+ * (un gesto interrumpido puede no emitirlo). Nunca corre con el dedo apoyado.
+ */
+const ESPERA_ASENTAR_NATIVO_MS = 240;
+/**
+ * Suelta sin fling (el snap ya cayó en la página): se asienta casi enseguida.
+ * Si arranca momentum, el watchdog largo toma el control.
+ */
+const ESPERA_ASENTAR_AL_SOLTAR_MS = 90;
 
 export interface PaginadorMesesHandle {
   /** Viaja a un mes del rango. Devuelve false si el pager aún no está medido. */
@@ -69,7 +81,11 @@ export const PaginadorMeses = forwardRef<PaginadorMesesHandle, PaginadorMesesPro
   ) {
     const [anchoPagina, setAnchoPagina] = useState(0);
     const listaRef = useRef<FlatList<MesCalendario>>(null);
+    /** Debounce del asentamiento (web) / watchdog (nativo). */
     const temporizador = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const ultimoOffset = useRef(0);
+    /** True mientras el dedo está apoyado: en ese lapso no se asienta nada. */
+    const arrastrando = useRef(false);
     const anchoPrevio = useRef(0);
     // El handler de scroll se recrea en cada render; el índice vigente se lee
     // del ref para no depender del closure.
@@ -118,27 +134,86 @@ export const PaginadorMeses = forwardRef<PaginadorMesesHandle, PaginadorMesesPro
     }
 
     /**
-     * El mes se asienta cuando el gesto se detiene: así un fling largo no
-     * dispara una query por cada mes que cruza (solo la del destino). Se usa
-     * un debounce en vez de `onMomentumScrollEnd` porque la web no emite
-     * eventos de momentum.
+     * El mes se asienta cuando el gesto se detiene de verdad: así un fling
+     * largo no dispara una query por cada mes que cruza (solo la del
+     * destino). Con el dedo apoyado no se asienta nunca; en web manda el
+     * debounce (react-native-web no emite eventos de momentum ni de drag).
+     * Si el snap quedó entre dos páginas, se corrige al múltiplo exacto antes
+     * de dar el mes por asentado.
      */
     function alDesplazar(evento: NativeSyntheticEvent<NativeScrollEvent>) {
       if (anchoPagina <= 0) return;
-      const indice = Math.round(evento.nativeEvent.contentOffset.x / anchoPagina);
-      const acotado = Math.max(0, Math.min(mesesRef.current.length - 1, indice));
+      ultimoOffset.current = evento.nativeEvent.contentOffset.x;
+      if (Platform.OS !== 'web' && arrastrando.current) return;
+      programarAsentamiento(ultimoOffset.current);
+    }
+
+    /** Programa el asentamiento para cuando el pager quede quieto. */
+    function programarAsentamiento(
+      offset: number,
+      espera = Platform.OS === 'web' ? ESPERA_ASENTAR_WEB_MS : ESPERA_ASENTAR_NATIVO_MS,
+    ) {
+      ultimoOffset.current = offset;
       // Cualquier evento de scroll invalida el asentamiento pendiente: si el
       // usuario vuelve a la página actual, el timer viejo no debe ganar.
+      cancelarAsentamiento();
+      temporizador.current = setTimeout(asentar, espera);
+    }
+
+    function cancelarAsentamiento() {
       if (temporizador.current) {
         clearTimeout(temporizador.current);
         temporizador.current = null;
       }
-      if (acotado === indiceActualRef.current) return;
-      temporizador.current = setTimeout(() => {
-        temporizador.current = null;
-        const mes = mesesRef.current[acotado];
-        if (mes) cambiarMesRef.current(mes);
-      }, ESPERA_ASENTAR_MS);
+    }
+
+    /** Dedos fuera: sin fling asienta enseguida; si lo hay, manda el watchdog. */
+    function alTerminarArrastre(evento: NativeSyntheticEvent<NativeScrollEvent>) {
+      arrastrando.current = false;
+      programarAsentamiento(evento.nativeEvent.contentOffset.x, ESPERA_ASENTAR_AL_SOLTAR_MS);
+    }
+
+    /**
+     * Arrancó el fling: se cancela el asentamiento corto de la suelta (no puede
+     * ganar a mitad de vuelo) y queda armado el watchdog por si el evento final
+     * nunca llega.
+     */
+    function alEmpezarMomento() {
+      // El momentum solo existe con el dedo fuera: si la suelta se perdió, aquí
+      // se recupera el estado.
+      arrastrando.current = false;
+      cancelarAsentamiento();
+      programarAsentamiento(ultimoOffset.current);
+    }
+
+    /** En nativo el momentum termina con el snap: asentamiento inmediato. */
+    function alTerminarMomento(evento: NativeSyntheticEvent<NativeScrollEvent>) {
+      arrastrando.current = false;
+      cancelarAsentamiento();
+      ultimoOffset.current = evento.nativeEvent.contentOffset.x;
+      asentar();
+    }
+
+    function asentar() {
+      temporizador.current = null;
+      if (anchoPagina <= 0) return;
+      const total = mesesRef.current.length;
+      if (total === 0) return;
+      const indice = Math.max(
+        0,
+        Math.min(total - 1, Math.round(ultimoOffset.current / anchoPagina)),
+      );
+      const objetivo = indice * anchoPagina;
+      if (Math.abs(ultimoOffset.current - objetivo) > 1) {
+        listaRef.current?.scrollToOffset({ offset: objetivo, animated: true });
+      }
+      if (indice === indiceActualRef.current) return;
+      const mes = mesesRef.current[indice];
+      if (!mes) return;
+      // Write-through: si dos asentamientos caen en el mismo batch, el segundo
+      // ya ve el índice que dejó el primero y el último mes no se descarta.
+      indiceActualRef.current = indice;
+      cambiarMesRef.current(mes);
     }
 
     const mesFallback = meses[indiceActual];
@@ -171,12 +246,21 @@ export const PaginadorMeses = forwardRef<PaginadorMesesHandle, PaginadorMesesPro
               index,
             })}
             initialScrollIndex={indiceInicial}
-            pagingEnabled
+            pagingEnabled={Platform.OS === 'web'}
             snapToInterval={anchoPagina}
+            disableIntervalMomentum={Platform.OS !== 'web'}
             decelerationRate="fast"
+            bounces={false}
             showsHorizontalScrollIndicator={false}
             onScroll={alDesplazar}
-            onScrollBeginDrag={onInicioArrastre}
+            onScrollBeginDrag={() => {
+              arrastrando.current = true;
+              cancelarAsentamiento();
+              onInicioArrastre?.();
+            }}
+            onScrollEndDrag={alTerminarArrastre}
+            onMomentumScrollBegin={alEmpezarMomento}
+            onMomentumScrollEnd={alTerminarMomento}
             scrollEventThrottle={16}
             initialNumToRender={2}
             maxToRenderPerBatch={3}

@@ -9,6 +9,7 @@ import {
   estaEnCurso,
   formatearHora12,
   formatearRango12,
+  indiceAsentado,
   obtenerVentanaHorarioDia,
   recesoCubiertoPorClase,
 } from './horario-bloques';
@@ -289,5 +290,29 @@ describe('recesoCubiertoPorClase y estaEnCurso', () => {
     expect(estaEnCurso(simulacionJueves, new Date(2026, 9, 8, 11, 50, 0, 0))).toBe(false);
     // Miércoles 2026-10-07 10:45 → otro día
     expect(estaEnCurso(simulacionJueves, new Date(2026, 9, 7, 10, 45, 0, 0))).toBe(false);
+  });
+});
+
+describe('indiceAsentado', () => {
+  const ANCHO = 300;
+  const TOTAL = 7;
+
+  it('redondea al múltiplo exacto más cercano', () => {
+    expect(indiceAsentado(0, ANCHO, TOTAL)).toBe(0);
+    expect(indiceAsentado(ANCHO, ANCHO, TOTAL)).toBe(1);
+    expect(indiceAsentado(ANCHO * 2.4, ANCHO, TOTAL)).toBe(2);
+    expect(indiceAsentado(ANCHO * 2.6, ANCHO, TOTAL)).toBe(3);
+  });
+
+  it('un offset entre páginas siempre resuelve a una sola', () => {
+    expect(indiceAsentado(ANCHO * 1.4, ANCHO, TOTAL)).toBe(1);
+    expect(indiceAsentado(ANCHO * 1.6, ANCHO, TOTAL)).toBe(2);
+  });
+
+  it('acota al rango y tolera intervalos inválidos', () => {
+    expect(indiceAsentado(-ANCHO, ANCHO, TOTAL)).toBe(0);
+    expect(indiceAsentado(ANCHO * 99, ANCHO, TOTAL)).toBe(TOTAL - 1);
+    expect(indiceAsentado(ANCHO, 0, TOTAL)).toBe(0);
+    expect(indiceAsentado(ANCHO, ANCHO, 0)).toBe(0);
   });
 });

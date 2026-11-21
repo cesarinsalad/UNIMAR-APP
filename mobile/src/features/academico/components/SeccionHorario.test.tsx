@@ -1,5 +1,7 @@
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
+import { StyleSheet } from 'react-native';
 
+import { ALTO_HOJA_SIN_CLASES } from '../horario-bloques';
 import type { MateriaActualDTO } from '../types';
 import { SeccionHorario } from './SeccionHorario';
 
@@ -16,6 +18,7 @@ jest.mock('react-native-reanimated', () => ({
   useReducedMotion: () => true,
   useSharedValue: (valor: unknown) => ({ value: valor }),
   useAnimatedStyle: (estilo: () => unknown) => estilo(),
+  cancelAnimation: jest.fn(),
   withTiming: (valor: unknown) => valor,
   Easing: { out: (fn: unknown) => fn, cubic: () => 0 },
 }));
@@ -136,7 +139,30 @@ function clasesDeLaHoja(arbol: ReactTestRenderer): string[] {
     .map((nodo) => String(nodo.props.accessibilityLabel));
 }
 
+function pager(arbol: ReactTestRenderer): ReactTestInstance {
+  return arbol.root.find(
+    (nodo) => nodo.props.horizontal === true && typeof nodo.props.onScroll === 'function',
+  );
+}
+
+/** Alto que el pager pide para la hoja activa (el `Animated.View` que la recorta). */
+function altoDeLaHoja(arbol: ReactTestRenderer): number {
+  const nodo = arbol.root.find((n) => {
+    if (!n.props.style) return false;
+    const plano = StyleSheet.flatten(n.props.style) as
+      | { overflow?: string; height?: number }
+      | undefined;
+    return plano?.overflow === 'hidden' && typeof plano.height === 'number';
+  });
+  const plano = StyleSheet.flatten(nodo.props.style) as { height: number };
+  return plano.height;
+}
+
 describe('SeccionHorario — tira semanal y jornada recortada', () => {
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
   it('abre hoy (Jueves), muestra metadata de aula + profesor y oculta la cabecera Día', () => {
     const arbol = montar();
 
@@ -206,29 +232,126 @@ describe('SeccionHorario — tira semanal y jornada recortada', () => {
     act(() => arbol.unmount());
   });
 
-  it('sincroniza el día activo con el swipe horizontal del pager', () => {
+  it('solo cambia de día cuando el pager asienta, no a mitad del gesto', () => {
     const arbol = montar();
-    const pager = arbol.root.find(
-      (nodo) => nodo.props.horizontal === true && typeof nodo.props.onScroll === 'function',
-    );
+    const pagerHorario = pager(arbol);
     const ANCHO = 260;
 
+    // Mitad del gesto: ni cabecera ni chips se mueven (el alto tampoco).
     act(() => {
-      pager.props.onScroll({
+      pagerHorario.props.onScroll({
+        nativeEvent: { contentOffset: { x: ANCHO * 1.4, y: 0 } },
+      });
+    });
+    expect(cabeceraDia(arbol)).toBe('Jueves');
+    expect(pestanasDia(arbol).map((t) => t.props.accessibilityState?.selected)).toEqual([
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+    ]);
+
+    // Asentamiento en la página 1 → Martes (sin clases en el fixture).
+    act(() => {
+      pagerHorario.props.onMomentumScrollEnd({
         nativeEvent: { contentOffset: { x: ANCHO, y: 0 } },
       });
     });
-    // Índice 1 = Martes: el fixture solo tiene clases lunes y jueves.
     expect(cabeceraDia(arbol)).toBe('Martes');
     expect(clasesDeLaHoja(arbol)).toEqual([]);
 
+    // Asentamiento en la página 3 → Jueves.
     act(() => {
-      pager.props.onScroll({
+      pagerHorario.props.onMomentumScrollEnd({
         nativeEvent: { contentOffset: { x: ANCHO * 3, y: 0 } },
       });
     });
     expect(cabeceraDia(arbol)).toBe('Jueves');
     expect(clasesDeLaHoja(arbol)).toHaveLength(2);
+
+    // Un offset entre dos páginas resuelve a la más cercana.
+    act(() => {
+      pagerHorario.props.onMomentumScrollEnd({
+        nativeEvent: { contentOffset: { x: ANCHO * 0.6, y: 0 } },
+      });
+    });
+    expect(cabeceraDia(arbol)).toBe('Martes');
+
+    act(() => arbol.unmount());
+  });
+
+  it('no asienta con el dedo abajo: espera a que el pager quede quieto', () => {
+    jest.useFakeTimers();
+    const arbol = montar();
+    const pagerHorario = pager(arbol);
+    const ANCHO = 260;
+
+    act(() => {
+      pagerHorario.props.onScrollBeginDrag({
+        nativeEvent: { contentOffset: { x: 0, y: 0 } },
+      });
+    });
+    act(() => {
+      pagerHorario.props.onScroll({
+        nativeEvent: { contentOffset: { x: ANCHO * 1.4, y: 0 } },
+      });
+    });
+    // Aunque pase de sobra el watchdog, el dedo sigue apoyado: nada se asienta.
+    act(() => {
+      jest.advanceTimersByTime(2000);
+    });
+    expect(cabeceraDia(arbol)).toBe('Jueves');
+
+    // Suelta el dedo: asienta el día donde la página quedó de verdad.
+    act(() => {
+      pagerHorario.props.onScrollEndDrag({
+        nativeEvent: { contentOffset: { x: ANCHO * 1.4, y: 0 } },
+      });
+    });
+    act(() => {
+      jest.advanceTimersByTime(2000);
+    });
+    expect(cabeceraDia(arbol)).toBe('Martes');
+
+    act(() => arbol.unmount());
+  });
+
+  it('si varios asentamientos caen en el mismo lote, gana el último', () => {
+    const arbol = montar();
+    const pagerHorario = pager(arbol);
+    const ANCHO = 260;
+
+    // El pager pasa por Martes y vuelve a Jueves (el día que ya estaba
+    // pintado). Descartar el segundo por "es el actual" dejaría la tarjeta en
+    // Martes con la hoja de Jueves a la vista.
+    act(() => {
+      pagerHorario.props.onMomentumScrollEnd({
+        nativeEvent: { contentOffset: { x: ANCHO, y: 0 } },
+      });
+      pagerHorario.props.onMomentumScrollEnd({
+        nativeEvent: { contentOffset: { x: ANCHO * 3, y: 0 } },
+      });
+    });
+    expect(cabeceraDia(arbol)).toBe('Jueves');
+    expect(
+      pestanasDia(arbol).map((t) => t.props.accessibilityState?.selected),
+    ).toEqual([false, false, false, true, false, false, false]);
+
+    act(() => arbol.unmount());
+  });
+
+  it('el alto de la tarjeta sigue al día asentado, no a un día intermedio', () => {
+    const arbol = montar();
+    expect(altoDeLaHoja(arbol)).toBeGreaterThan(ALTO_HOJA_SIN_CLASES);
+
+    act(() => pestanaPorDia(arbol, 'Martes').props.onPress());
+    expect(altoDeLaHoja(arbol)).toBe(ALTO_HOJA_SIN_CLASES);
+
+    act(() => pestanaPorDia(arbol, 'Jueves').props.onPress());
+    expect(altoDeLaHoja(arbol)).toBeGreaterThan(ALTO_HOJA_SIN_CLASES);
 
     act(() => arbol.unmount());
   });
