@@ -206,9 +206,6 @@ function DetalleLector({
               {comunicado.publicadoAt
                 ? `Publicado el ${FORMATO_FECHA_LARGA.format(new Date(comunicado.publicadoAt))}`
                 : null}
-              {comunicado.expiraAt && comunicado.estado !== 'ARCHIVADO'
-                ? ` · Se archivará el ${FORMATO_FECHA_LARGA.format(new Date(comunicado.expiraAt))}`
-                : null}
             </ThemedText>
           </View>
         </View>
