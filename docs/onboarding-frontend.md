@@ -161,26 +161,35 @@ enviarlo en el header `Authorization` de los demás requests.
 #### Comunicados — CRUD y ciclo de vida
 | Método | Ruta | Rol | Descripción |
 |--------|------|-----|-------------|
-| POST | `/comunicados` | COMUNICADOR | Crear (body: `titulo`, `cuerpo` [Markdown], `decanato_ids`[], **`categoria`** [obligatoria], `programado_para`?, `expira_at`?). `expira_at` es opcional: al publicar, si no se envía, se aplica **1 mes de vigencia** desde `programado_para` o la fecha de publicación. |
-| GET | `/comunicados?estado=&categoria=&q=&decanato_id=&gestion=&limit=&offset=` | todos | Listar visibles. **Wire: `{ items, total }`** — el total viene del count bajo las mismas claims (RLS), paginación con fin exacto. `q` busca por título **o cuerpo** (ILIKE, máx 100 chars). `gestion=true` acota al COMUNICADOR a autores de su decanato; el ADMIN conserva la cola global. `limit` 1-100 (default 20). |
+| POST | `/comunicados` | COMUNICADOR | Crear (body: `titulo`, `cuerpo` [Markdown], `decanato_ids`[], **`categoria`** [obligatoria], `tipo`?, `programado_para`?, `expira_at`?). `tipo` es `COMUNICADO` (default) o `AVISO_DECANATO`. En comunicados, `expira_at` explícito sigue siendo override; sin él se aplica **1 mes calendario**. Los avisos no admiten programación ni `expira_at`: se publican de inmediato y duran **14 días exactos**. |
+| GET | `/comunicados?estado=&categoria=&q=&decanato_id=&gestion=&limit=&offset=` | todos | Listar visibles. **Wire: `{ items, total }`** — el total viene del count bajo las mismas claims (RLS), paginación con fin exacto. `q` busca por título **o cuerpo** (ILIKE, máx 100 chars). `gestion=true` acota al COMUNICADOR a autores de su decanato y abre la cola de avisos al ADMIN; el feed del ADMIN excluye avisos ajenos. `limit` 1-100 (default 20). |
 | GET | `/comunicados/conteos` | COMUNICADOR/ADMIN | Resumen del Panel bajo RLS — `{ BORRADOR, PENDIENTE, PUBLICADO, ARCHIVADO, tasaLecturaPromedio30d, publicacionesAnalizadas, recientes[] }`. La tasa y los `recientes` agregan publicados de los últimos 30 días; la función SQL aplica el alcance del rol sin exponer lectores individuales. |
 | GET | `/comunicados/:id` | todos | Detalle (registra lectura si no eres autor) |
 | PATCH | `/comunicados/:id` | autor/ADMIN | Editar (solo BORRADOR/PUBLICADO) |
-| POST | `/comunicados/:id/solicitar-revision` | autor | BORRADOR → PENDIENTE |
-| POST | `/comunicados/:id/aprobar` | ADMIN | PENDIENTE → PUBLICADO (dispara fan-out) |
-| POST | `/comunicados/:id/rechazar` | ADMIN | PENDIENTE → BORRADOR con `motivo` |
-| POST | `/comunicados/:id/publicar` | ADMIN | BORRADOR → PUBLICADO directo |
+| POST | `/comunicados/:id/solicitar-revision` | autor | BORRADOR → PENDIENTE (solo comunicados normales) |
+| POST | `/comunicados/:id/aprobar` | ADMIN | PENDIENTE → PUBLICADO (dispara fan-out; solo normales) |
+| POST | `/comunicados/:id/rechazar` | ADMIN | PENDIENTE → BORRADOR con `motivo` (solo normales) |
+| POST | `/comunicados/:id/publicar` | autor/ADMIN | ADMIN publica un COMUNICADO normal; el COMUNICADOR autor publica directo su AVISO. Dispara fan-out. |
 | POST | `/comunicados/:id/archivar` | autor/ADMIN | PUBLICADO → ARCHIVADO |
 | POST | `/comunicados/:id/desarchivar` | autor/ADMIN | ARCHIVADO → BORRADOR (limpia `aprobadoPor`, `publicadoAt`, `programadoPara` y `expiraAt`; al republicar arranca una vigencia nueva) |
 | DELETE | `/comunicados/:id` | autor/ADMIN | Borrado **lógico** desde cualquier estado (`deleted_at`) → `204`. Deja de aparecer en listados, feed, conteos y dashboard; adjuntos/portada se conservan. |
 | GET | `/comunicados/:id/estadisticas` | autor/ADMIN | `{ lecturas: number }` |
 
-**Caducidad y archivado automático.** Todo comunicado `PUBLICADO` tiene una
+**Caducidad y archivado automático.** Un `COMUNICADO` publicado tiene una
 ventana visible de **un mes calendario** desde `programado_para` (si existe) o
-desde `publicado_at`. Al vencer, la RLS lo oculta al instante y un job del BFF
-lo pasa a `ARCHIVADO`; la fila **nunca se borra** (lecturas, adjuntos y portada
-se conservan). Autor y ADMIN siguen viéndolo en la cola de Archivados; los
-estudiantes no. `expira_at` explícito sigue funcionando como override.
+desde `publicado_at`; `expira_at` explícito sigue funcionando como override.
+Un `AVISO_DECANATO` publicado dura **14 días exactos** desde `publicado_at` y
+no admite overrides. Al vencer, la RLS lo oculta al instante y el mismo job lo
+pasa a `ARCHIVADO`; la fila **nunca se borra**. Autor y ADMIN lo siguen viendo
+en Archivados.
+
+**Aviso de Decanato.** Es independiente de `categoria`: solo lo crea y publica
+un `COMUNICADOR` con decanato; el emisor se deriva del JWT, no del body. Se
+guarda como borrador igual que un comunicado y se publica desde Gestión sin
+pasar por Dirección de Comunicación. Solo lo leen estudiantes del decanato
+emisor, solo ellos reciben la notificación y el wire lo distingue con
+`tipo: 'AVISO_DECANATO'` y `decanatoEmisorId`. `ADMIN` conserva acceso de
+supervisión en la consola, pero no lo emite ni lo publica. El tipo es inmutable.
 
 **Categorías editoriales** (`categoria`, **obligatoria** — el wire usa
 estas 12 claves ASCII; la UI muestra la etiqueta):
@@ -207,15 +216,19 @@ estas 12 claves ASCII; la UI muestra la etiqueta):
 | DELETE | `/comunicados/:id/portada` | autor/ADMIN | Quita la portada (`imagen_path = null`). |
 | GET | `/comunicados/:id/portada` | todos | `{ url }` firmada (TTL 300 s); 404 si no tiene. |
 
-- La respuesta de comunicados (crear/listar/obtener/patch) incluso incluye
-  `imagenPath: string | null` de la entidad.
+- La respuesta de comunicados (crear/listar/obtener/patch) incluye
+  `imagenPath: string | null`, `tipo: 'COMUNICADO' | 'AVISO_DECANATO'` y
+  `decanatoEmisorId: number | null` de la entidad.
 - El asset debe estar registrado como adjunto del propio comunicado con
   mime `image/png` o `image/jpeg`; de lo contrario el PUT falla con 400.
 - Proporción de recorte recomendada en el cliente: **3:2**.
 
-**Regla de audiencia:** `decanato_ids` vacío (`[]`) = **GLOBAL** (toda la
-universidad). Con decanatos = solo esos. Un COMUNICADOR solo puede publicar a
-**su propio** decanato; el ADMIN a cualquiera o global.
+**Regla de audiencia:** en un `COMUNICADO`, `decanato_ids` determina a quién
+se notifica y destaca; la lectura es abierta para toda la comunidad si está
+vigente. `[]` = notificación **GLOBAL** (toda la universidad). Un COMUNICADOR
+solo puede dirigir un comunicado a **su propio** decanato; el ADMIN a cualquiera
+o global. Un `AVISO_DECANATO` no usa `decanato_ids` como autoridad: su emisor
+único define lectura, notificación y destacado.
 
 #### Adjuntos (subida en dos fases)
 | Método | Ruta | Rol | Descripción |
@@ -366,7 +379,8 @@ El rol se deriva del JWT; la UI debe ocultar/mostrar acciones según el rol.
 
 Acciones actuales:
 - Solo `COMUNICADOR`/`ADMIN`: crear/editar comunicados y eventos oficiales.
-- Solo `ADMIN`: aprobar/rechazar/publicar comunicados, crear institucionales/feriados.
+- `COMUNICADOR`: además, crear y publicar directamente sus **Avisos de Decanato**.
+- Solo `ADMIN`: aprobar/rechazar/publicar comunicados normales, crear institucionales/feriados.
 - `ESTUDIANTE`: académico, cuotas y experiencia completa de la app.
 - `PROFESOR`, `PERSONAL` y `ADMIN_SISTEMA`: por ahora la app muestra una pantalla
   única **“En desarrollo”** con cierre de sesión. No tienen funciones propias.
@@ -374,10 +388,12 @@ Acciones actuales:
   notificaciones y eventos personales.
 - Web: solo `COMUNICADOR` y `ADMIN`; el resto se bloquea como los estudiantes.
 
-### Audiencias: "0 filas = GLOBAL"
-En comunicados y eventos oficiales, la ausencia de audiencia significa que va
-dirigido a **toda la universidad**. Si hay decanatos listados, solo a ellos. El
-cliente debe representar esto (p. ej. etiqueta "Toda la universidad").
+### Audiencias: notificación vs lectura
+En eventos oficiales y en la **notificación/destacado** de comunicados, la
+ausencia de audiencia significa alcance global. En comunicados normales ya no
+restringe la lectura; en avisos el emisor es la autoridad y no hay pivote de
+audiencia. El cliente debe representar el destino (p. ej. "Toda la
+universidad") sin prometer que un comunicado segmentado es privado.
 
 ### DTO discriminado de materias (unión discriminada)
 `GET /academico/materias` devuelve objetos con el discriminador `es_actual`:

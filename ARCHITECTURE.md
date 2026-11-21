@@ -48,9 +48,12 @@ API institucional a través del BFF.
   rol se deriva siempre del JWT, nunca del cliente. Los roles no-estudiante se
   pre-aprovisionan por seed/administración; el login nunca los sobrescribe.
 - **ABAC** (en PostgreSQL con RLS): segmentación por decanato.
-  - Lectura: lectores solo ven comunicados/eventos de su decanato o globales;
-    `PERSONAL` no pertenece a un decanato y solo ve contenido global.
+  - Lectura: todo COMUNICADO vigente es legible por la comunidad; sus
+    audiencias solo determinan notificación/destacado. Los AVISOS DE DECANATO
+    son la excepción: solo los lee el estudiantado del decanato emisor.
+    Los eventos conservan lectura por audiencia o global.
   - Escritura: el COMUNICADOR solo publica a **su** decanato; el ADMIN, a cualquiera.
+    El aviso solo lo emite y publica el COMUNICADOR de ese decanato.
 - **RLS real vía BFF**: conexión con rol de DB dedicado **sin bypass de RLS**.
   Cada request abre una transacción y ejecuta
   `set_config('request.jwt.claims', '<claims>', true)`; las políticas leen los
@@ -92,9 +95,11 @@ dispositivos(id, usuario_id → usuarios, push_token UNIQUE, plataforma,
              registrado_at, ultimo_uso_at)
 
 comunicados(id, titulo, cuerpo, autor_id → usuarios,
-            estado CHECK (BORRADOR|PUBLICADO|ARCHIVADO),
+            tipo CHECK (COMUNICADO|AVISO_DECANATO),
+            decanato_emisor_id → decanatos,               -- NOT NULL solo en avisos
+            estado CHECK (BORRADOR|PENDIENTE|PUBLICADO|ARCHIVADO),
             publicado_at, programado_para, expira_at, created_at, updated_at)
-comunicado_audiencias(comunicado_id, decanato_id)          -- PK compuesta; 0 filas = GLOBAL
+comunicado_audiencias(comunicado_id, decanato_id)          -- solo COMUNICADO; 0 filas = GLOBAL
 comunicado_adjuntos(id, comunicado_id, storage_path, nombre, mime_type)
 comunicado_lecturas(comunicado_id, usuario_id, leido_at)   -- PK compuesta
 
@@ -117,22 +122,33 @@ Notas de modelado:
 - **Audiencias normalizadas** con tablas pivote (sin arrays): integridad
   referencial, RLS indexable vía `EXISTS`, catálogos editables sin migrar datos.
 - Un solo mecanismo de audiencias reutilizado por comunicados y eventos
-  (candidato a *shared kernel* DSBC).
+  (candidato a *shared kernel* DSBC). La excepción es `AVISO_DECANATO`: su
+  emisor es la fuente única de lectura y fan-out y no escribe la pivot, para
+  que nunca pueda degradar a GLOBAL.
+- **`comunicados.tipo`** es independiente de `categoria`: `DECANATOS` sigue
+  siendo una temática editorial, no un control de acceso. Tipo y emisor son
+  inmutables después de crear la publicación.
 - Sin recurrencia en eventos (decisión de alcance v1, documentada).
 - Adjuntos en **Supabase Storage**; el BFF genera URLs firmadas (coherente con
   "Solo BFF").
 
 ## 5. Políticas RLS clave (en migraciones SQL versionadas)
 
-- `comunicados SELECT`: `estado = PUBLICADO` ∧ no expirado ∧ (audiencia global ∨
-  `decanato_id` del claim ∈ audiencias). COMUNICADOR/ADMIN ven sus propios en
-  cualquier estado. Los eliminados lógicamente (`deleted_at`) no los ve el
-  público; autor/ADMIN conservan acceso directo y el repositorio filtra
-  `deleted_at IS NULL` en toda la app. Restaurar es SQL manual con `postgres`.
+- `comunicados SELECT`: un `COMUNICADO` vigente lo lee toda la comunidad
+  (sus audiencias solo afectan notificación/destacado). Un `AVISO_DECANATO`
+  solo lo lee el rol `ESTUDIANTE` cuyo `decanato_id` coincide con
+  `decanato_emisor_id`. COMUNICADOR/ADMIN ven sus propios en cualquier estado
+  y ADMIN conserva acceso de supervisión; el feed del ADMIN excluye avisos,
+  que solo aparecen en `gestion=true`. Los eliminados lógicamente
+  (`deleted_at`) no los ve el público; autor/ADMIN conservan acceso directo y
+  el repositorio filtra `deleted_at IS NULL` en toda la app. Restaurar es SQL
+  manual con `postgres`.
 - `comunicados INSERT/UPDATE`: COMUNICADOR solo si audiencia ⊆ su decanato;
-  ADMIN sin restricción. `ADMIN_SISTEMA` queda fuera de la escritura editorial.
-  `UPDATE` exige `deleted_at IS NULL` (un eliminado no se edita ni se
-  "resucita" vía `app_bff`).
+  ADMIN sin restricción. Un AVISO solo lo inserta un COMUNICADOR con
+  `decanato_emisor_id = decanato_id` del JWT, y no puede cambiar tipo/emisor.
+  `ADMIN_SISTEMA` queda fuera de la escritura editorial. `UPDATE` exige
+  `deleted_at IS NULL` (un eliminado no se edita ni se "resucita" vía
+  `app_bff`).
 - `comunicados DELETE`: no existe (borrado físico prohibido). El retiro total
   es el soft delete (`deleted_at`, autor/ADMIN, cualquier estado).
 - `eventos SELECT`: ADMIN ve todo MENOS el PERSONAL de otros (los PERSONAL
@@ -144,9 +160,11 @@ Notas de modelado:
   conocido con `usuario_id = claim.sub`. Las políticas usan
   `public.rol_editorial()` / `public.rol_conocido()` para no repetir listas de
   roles; `ADMIN_SISTEMA` tiene rango editorial -1 (fail-closed).
-- `alcance_comunicados()`: la audiencia objetivo cuenta `ESTUDIANTE`,
-  `PROFESOR` y `PERSONAL`; `PERSONAL` solo suma en comunicados globales porque
-  su `decanato_id` es NULL.
+- `alcance_comunicados()`: en comunicados normales la audiencia objetivo cuenta
+  `ESTUDIANTE`, `PROFESOR` y `PERSONAL` (`PERSONAL` solo en globales por su
+  `decanato_id` NULL); en avisos cuenta únicamente estudiantes del emisor.
+  El COMUNICADOR solo ve agregados de su decanato/globales/autores propios;
+  el ADMIN ve la consola global.
 - `eventos UPDATE/DELETE`: PERSONAL solo el dueño; OFICIAL solo ADMIN o el
   COMUNICADOR que lo creó.
 - `evento_audiencias INSERT`: ADMIN sin límite; COMUNICADOR solo su decanato.

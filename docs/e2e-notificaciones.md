@@ -56,6 +56,17 @@ obtiene una notificación:
 }
 ```
 
+### 3b. Aviso de decanato (sin aprobación)
+
+1. Flavio crea `POST /api/v1/comunicados` con `tipo: "AVISO_DECANATO"` y
+   `decanato_ids: [5]`; queda en `BORRADOR`.
+2. Flavio publica directo (`POST /api/v1/comunicados/:id/publicar`) sin pasar
+   por la admin. El BFF fija caducidad de 14 días y emite
+   `COMUNICADO_PUBLICADO` con `tipoComunicado: "AVISO_DECANATO"`.
+3. Solo los estudiantes con `decanato_id = 5` reciben la notificación y pueden
+   abrir el detalle; un estudiante del decanato 3 obtiene 404. La admin lo ve
+   en la consola (`gestion=true`), no en su feed personal.
+
 ### 4. Marcado de lectura
 
 - `POST /api/v1/notificaciones/:id/leer` → `leida = true`.

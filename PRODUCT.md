@@ -18,8 +18,9 @@ Estudiante activo de la Universidad de Margarita (UNIMAR) — consulta en su
 teléfono sus materias y notas por trimestres, comunicados/noticias del campus,
 agenda de eventos y notificaciones push con deep-links. Otras audiencias parte
 del mismo producto: COMUNICADOR (equipo de comunicaciones de cada decanato —
-publica y gestiona comunicados y eventos oficiales) y ADMIN (gestiona audiencias
-y moderación). Medida principal de éxito: el estudiante encuentra su clase y su
+publica y gestiona comunicados, avisos directos de su decanato y eventos
+oficiales) y ADMIN (Dirección de Comunicación; gestiona audiencias, revisión y
+moderación). Medida principal de éxito: el estudiante encuentra su clase y su
 próxima evaluación en menos de 2 toques.
 
 ## Product Purpose
@@ -58,6 +59,10 @@ el calendario de trimestres UNIMAR.
   notificaciones; cada feature móvil espeja 1:1 su módulo (fronteras
   estrictas — features nunca se importan entre sí; lo común vive en
   `mobile/src/shared/`).
+- Comunicados vs Avisos de Decanato: un comunicado dirigido se notifica y
+  destaca en su audiencia pero lo puede leer toda la comunidad; un aviso solo
+  lo leen estudiantes de su decanato, se publica sin revisión y caduca a los
+  14 días (el comunicado normal dura un mes calendario).
 - Wire mixto snake/camelCase en académico (`es_actual`, `nota_final` vs
   `semestreSugerido`): los DTOs espejan el contrato literal, sin normalizar.
 - Mock académico activo con `UNIMAR_API_URL` vacío (latencia simulada 300 ms);
