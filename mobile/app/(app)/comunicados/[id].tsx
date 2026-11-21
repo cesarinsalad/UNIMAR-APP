@@ -13,15 +13,10 @@ import { useEffect, useState } from 'react';
 import { ArrowLeft, ShareNetwork as ShareIcon } from 'phosphor-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 
-import {
-  desarchivarComunicado,
-  publicarComunicado,
-} from '@/features/comunicaciones/api/comunicados.api';
 import { fuenteImagen } from '@/features/comunicaciones/api/adjuntos.api';
 import { CuerpoMarkdown } from '@/features/comunicaciones/components/CuerpoMarkdown';
 import { EtiquetaTipoComunicado } from '@/features/comunicaciones/components/EtiquetaTipoComunicado';
 import { SeccionAdjuntos } from '@/features/comunicaciones/components/SeccionAdjuntos';
-import { accionesPermitidas } from '@/features/comunicaciones/hooks/accionesPermitidas';
 import { estadoCargaPortada } from '@/features/comunicaciones/helpers';
 import {
   etiquetaLecturas,
@@ -30,14 +25,13 @@ import {
 } from '@/features/comunicaciones/hooks/estadisticas';
 import { useComunicadoDetalle } from '@/features/comunicaciones/hooks/useComunicadoDetalle';
 import { usePortada } from '@/features/comunicaciones/hooks/usePortada';
-import { useTransicionComunicado } from '@/features/comunicaciones/hooks/useMutacionComunicado';
 import { useSesionStore } from '@/features/identidad/store/sesion.store';
 import type { Comunicado } from '@/features/comunicaciones/types';
 import { ApiError } from '@/shared/api/axios';
 import { volverA } from '@/shared/lib/navegacion';
 import { haceRelativo, minutosLectura } from '@/shared/lib/tiempo';
 import { colors, elevation, layout, radius, spacing } from '@/shared/ui';
-import { EstadoCentrado, ThemedButton, ThemedText, ThemedView } from '@/shared/ui';
+import { EstadoCentrado, ThemedText, ThemedView } from '@/shared/ui';
 import { Skeleton, SkeletonGroup } from '@/shared/ui';
 
 const FORMATO_FECHA_LARGA = new Intl.DateTimeFormat('es-VE', {
@@ -53,13 +47,9 @@ const ORIGEN_DETALLE: Parameters<typeof volverA>[0] =
   Platform.OS === 'web' ? '/gestion?seccion=comunicados' : '/comunicados';
 
 /**
- * Transiciones del ciclo editorial que el DETALLE ofrece: publicar y
- * desarchivar. Aprobar, rechazar y solicitar revisión NO están aquí (canal
- * exclusivo de la consola de gestión) — editar y archivar tampoco: el
- * detalle es lectura del estado editorial para todos los roles.
+ * El detalle es exclusivamente de lectura. Todas las transiciones
+ * editoriales viven en el menú de tres puntos del listado de Gestión.
  */
-type AccionDetalle = 'publicar' | 'desarchivar';
-
 export default function ComunicadoDetalleScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const query = useComunicadoDetalle(id);
@@ -142,8 +132,8 @@ function VerLecturas({
  * Detalle tipo lector (Figma): portada 3:2 con pie opcional sobre
  * gradiente; badge de categoría; título headline; tarjeta de autor con
  * lecturas; divisor sutil; cuerpo Markdown; adjuntos; footer de publicación.
- * Las acciones de gestión viven en una fila compacta (visible solo con
- * permisos); rechazo con modal confirmatorio intacto.
+ * Sin acciones editoriales: publicar, archivar, desarchivar, editar, etc.
+ * se ejecutan únicamente desde el menú del listado de Gestión.
  */
 function DetalleLector({
   comunicado,
@@ -153,56 +143,9 @@ function DetalleLector({
   comunicadoId: string;
 }) {
   const usuario = useSesionStore((s) => s.usuario);
-  const acciones = accionesPermitidas({
-    rol: usuario?.rol ?? null,
-    esAutor: comunicado.autorId === usuario?.id,
-    estado: comunicado.estado,
-    tipo: comunicado.tipo,
-  });
-  /**
-   * La fila de botones solo considera las transiciones SURFACED en el
-   * detalle — los flags puedeEditar/puedeArchivar del RBAC completo
-   * quedan para `veGestion` (info de staff) y la sección de adjuntos,
-   * así la fila nunca se renderiza vacía. Aprobar y rechazar NO están
-   * aquí: son canal exclusivo de la consola de gestión (colas).
-   */
-  const hayAcciones = acciones.puedePublicar || acciones.puedeDesarchivar;
-
-  /**
-   * UNA mutación de transición (optimista) para las 2 acciones del ciclo
-   * que el detalle ofrece: la fila sale de las listas cacheadas al
-   * instante y el detalle se pisa con la entidad devuelta; rollback
-   * exacto si el BFF rechaza.
-   */
-  const transicion = useTransicionComunicado<{ accion: AccionDetalle; id: string }>(
-    (id, _motivo, args) => {
-      switch (args.accion) {
-        case 'publicar':
-          return publicarComunicado(id);
-        case 'desarchivar':
-          return desarchivarComunicado(id);
-      }
-    },
-  );
-
-  const [errorMutacion, setErrorMutacion] = useState<string | null>(null);
-
-  const algunaPendiente = transicion.isPending;
-
-  async function ejecutarAccion(accion: AccionDetalle) {
-    setErrorMutacion(null);
-    try {
-      await transicion.mutateAsync({ accion, id: comunicadoId });
-    } catch (e) {
-      if (e instanceof ApiError) {
-        setErrorMutacion(e.message);
-      } else {
-        setErrorMutacion('Error de red. Verifica tu conexión.');
-      }
-    }
-  }
-
-  const veGestion = acciones.puedeEditar || usuario?.rol === 'ADMIN';
+  const veGestion =
+    usuario?.rol === 'ADMIN' ||
+    (usuario?.rol === 'COMUNICADOR' && comunicado.autorId === usuario.id);
 
   return (
     <View style={estilos.flex}>
@@ -224,39 +167,6 @@ function DetalleLector({
       <ScrollView
         contentContainerStyle={estilos.scroll}
         showsVerticalScrollIndicator={false}>
-        {hayAcciones ? (
-          <View style={estilos.acciones}>
-            {acciones.puedePublicar ? (
-              <ThemedButton
-                title={
-                  comunicado.tipo === 'AVISO_DECANATO'
-                    ? 'Publicar aviso'
-                    : 'Publicar ahora'
-                }
-                variant="ghost"
-                size="sm"
-                disabled={algunaPendiente}
-                onPress={() => void ejecutarAccion('publicar')}
-              />
-            ) : null}
-            {acciones.puedeDesarchivar ? (
-              <ThemedButton
-                title="Desarchivar"
-                variant="ghost"
-                size="sm"
-                disabled={algunaPendiente}
-                onPress={() => void ejecutarAccion('desarchivar')}
-              />
-            ) : null}
-          </View>
-        ) : null}
-
-        {errorMutacion ? (
-          <ThemedText variant="caption" style={estilos.errorTexto}>
-            {errorMutacion}
-          </ThemedText>
-        ) : null}
-
         {/* ── Portada con pie sobre gradiente ── */}
         {comunicado.imagenPath ? (
           <PortadaDetalle comunicadoId={comunicadoId} pie={comunicado.imagenPie} />
@@ -473,11 +383,6 @@ const estilos = StyleSheet.create({
     paddingVertical: spacing.xs,
     borderRadius: radius.sm,
   },
-  acciones: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.sm,
-  },
   motivoBox: {
     borderColor: colors.status.danger,
     borderWidth: 1,
@@ -510,5 +415,4 @@ const estilos = StyleSheet.create({
     flexWrap: 'wrap',
   },
   footer: { marginTop: spacing.xs },
-  errorTexto: { color: colors.status.danger },
 });
