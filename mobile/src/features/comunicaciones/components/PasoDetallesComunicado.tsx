@@ -11,6 +11,7 @@ import { Skeleton, SkeletonGroup } from '@/shared/ui/Skeleton';
 import { ThemedButton } from '@/shared/ui/ThemedButton';
 import { ThemedText } from '@/shared/ui/ThemedText';
 import { colors, layout, radius, spacing } from '@/shared/ui/theme';
+import type { Rol } from '@/features/identidad/types';
 
 import { SeccionAdjuntosPaso, type ArchivoAdjuntoCola } from './SeccionAdjuntosPaso';
 import { SelectorAudiencia } from './SelectorAudiencia';
@@ -33,7 +34,7 @@ interface Props {
 
   seleccion: number[] | null;
   seleccionEfectiva: number[] | null;
-  rol: 'ESTUDIANTE' | 'COMUNICADOR' | 'ADMIN';
+  rol: Rol;
   decanatoUsuario: number | null;
   decanatos: readonly Decanato[];
   onCambiarAudiencia: (seleccion: number[]) => void;

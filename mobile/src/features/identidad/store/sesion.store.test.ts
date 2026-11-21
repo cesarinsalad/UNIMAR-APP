@@ -51,13 +51,22 @@ function encodeBase64Url(json: string): string {
     .replace(/=+$/g, '');
 }
 
-function crearTokenJwt(expOffsetSec = 3600): string {
+function crearTokenJwt(
+  expOffsetSec = 3600,
+  role:
+    | 'ESTUDIANTE'
+    | 'PROFESOR'
+    | 'PERSONAL'
+    | 'COMUNICADOR'
+    | 'ADMIN'
+    | 'ADMIN_SISTEMA' = 'ESTUDIANTE',
+): string {
   const nowSec = Math.floor(Date.now() / 1000);
   const header = encodeBase64Url(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
   const payload = encodeBase64Url(
     JSON.stringify({
       sub: 'user-123',
-      role: 'ESTUDIANTE',
+      role,
       decanato_id: 1,
       nombre: 'Ana Pérez',
       iat: nowSec,
@@ -94,6 +103,18 @@ beforeEach(() => {
     hidratado: false,
     loggingOut: false,
   });
+});
+
+describe('useSesionStore — roles', () => {
+  it.each(['PROFESOR', 'PERSONAL', 'COMUNICADOR', 'ADMIN', 'ADMIN_SISTEMA'] as const)(
+    'setSesion hidrata el rol %s desde el JWT',
+    async (rol) => {
+      const token = crearTokenJwt(3600, rol);
+      await useSesionStore.getState().setSesion(token);
+
+      expect(useSesionStore.getState().usuario?.rol).toBe(rol);
+    },
+  );
 });
 
 describe('useSesionStore — seguridad biométrica', () => {

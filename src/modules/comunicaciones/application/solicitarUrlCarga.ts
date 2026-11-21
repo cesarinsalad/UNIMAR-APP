@@ -1,6 +1,7 @@
 import type { Claims } from '../../../shared/security/jwt';
 import type { UnitOfWork } from '../../../shared/kernel/unitOfWork';
 import { BadRequestError, ForbiddenError, NotFoundError } from '../../../shared/errors';
+import { hasRole } from '../../../shared/security/rbac';
 import type { IComunicadoRepository } from '../domain/ports';
 import type { IStorageService } from '../domain/ports';
 import {
@@ -39,7 +40,7 @@ export class SolicitarUrlCarga {
   ) {}
 
   async ejecutar(claims: Claims, input: SolicitarUrlCargaInput): Promise<UrlCargaResult> {
-    if (claims.role === 'ESTUDIANTE') {
+    if (!hasRole(claims.role, 'COMUNICADOR')) {
       throw new ForbiddenError('Solo comunicadores o administradores pueden adjuntar archivos');
     }
 

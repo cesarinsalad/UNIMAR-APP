@@ -51,11 +51,14 @@ describe('evaluarAccesoWeb', () => {
     expect(evaluarAccesoWeb('/gestion', null)).toBe('pasar');
   });
 
-  it('estudiante autenticado en web: bloquear (screen "solo móvil")', () => {
-    expect(evaluarAccesoWeb('/', 'ESTUDIANTE')).toBe('bloquear');
-    expect(evaluarAccesoWeb('/comunicados', 'ESTUDIANTE')).toBe('bloquear');
-    expect(evaluarAccesoWeb('/gestion', 'ESTUDIANTE')).toBe('bloquear');
-  });
+  it.each(['ESTUDIANTE', 'PROFESOR', 'PERSONAL', 'ADMIN_SISTEMA'] as const)(
+    '%s autenticado en web: bloquear (screen "solo móvil")',
+    (rol) => {
+      expect(evaluarAccesoWeb('/', rol)).toBe('bloquear');
+      expect(evaluarAccesoWeb('/comunicados', rol)).toBe('bloquear');
+      expect(evaluarAccesoWeb('/gestion', rol)).toBe('bloquear');
+    },
+  );
 
   it('staff: fuera de gestión/notificaciones → irGestion (también desde /)', () => {
     expect(evaluarAccesoWeb('/', 'ADMIN')).toBe('irGestion');
@@ -82,15 +85,24 @@ describe('rutaInicioAutenticado', () => {
     expect(rutaInicioAutenticado('COMUNICADOR', true)).toBe('/gestion');
   });
 
-  it('en web dirige a ESTUDIANTE o sin rol a /', () => {
-    expect(rutaInicioAutenticado('ESTUDIANTE', true)).toBe('/');
+  it('en web dirige a roles no editoriales o sin rol a /', () => {
+    for (const rol of ['ESTUDIANTE', 'PROFESOR', 'PERSONAL', 'ADMIN_SISTEMA'] as const) {
+      expect(rutaInicioAutenticado(rol, true)).toBe('/');
+    }
     expect(rutaInicioAutenticado(null, true)).toBe('/');
   });
 
   it('en nativo dirige a / para cualquier rol', () => {
-    expect(rutaInicioAutenticado('ADMIN', false)).toBe('/');
-    expect(rutaInicioAutenticado('COMUNICADOR', false)).toBe('/');
-    expect(rutaInicioAutenticado('ESTUDIANTE', false)).toBe('/');
+    for (const rol of [
+      'ADMIN',
+      'COMUNICADOR',
+      'ESTUDIANTE',
+      'PROFESOR',
+      'PERSONAL',
+      'ADMIN_SISTEMA',
+    ] as const) {
+      expect(rutaInicioAutenticado(rol, false)).toBe('/');
+    }
     expect(rutaInicioAutenticado(null, false)).toBe('/');
   });
 });

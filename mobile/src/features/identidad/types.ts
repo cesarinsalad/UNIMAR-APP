@@ -1,12 +1,39 @@
-export type Rol = 'ESTUDIANTE' | 'COMUNICADOR' | 'ADMIN';
+export type Rol =
+  | 'ESTUDIANTE'
+  | 'PROFESOR'
+  | 'PERSONAL'
+  | 'COMUNICADOR'
+  | 'ADMIN'
+  | 'ADMIN_SISTEMA';
 
-export const ROLES: readonly Rol[] = ['ESTUDIANTE', 'COMUNICADOR', 'ADMIN'] as const;
+export const ROLES: readonly Rol[] = [
+  'ESTUDIANTE',
+  'PROFESOR',
+  'PERSONAL',
+  'COMUNICADOR',
+  'ADMIN',
+  'ADMIN_SISTEMA',
+] as const;
 
-export const RANK_ROL: Record<Rol, number> = {
-  ESTUDIANTE: 0,
-  COMUNICADOR: 1,
-  ADMIN: 2,
-};
+/** Roles que consumen contenido institucional (audiencia). */
+export const ROLES_LECTOR: readonly Rol[] = ['ESTUDIANTE', 'PROFESOR', 'PERSONAL'] as const;
+
+/** Roles con acceso a la consola editorial. */
+export const ROLES_EDITORIAL: readonly Rol[] = ['COMUNICADOR', 'ADMIN'] as const;
+
+/**
+ * Roles cuyas funciones aún no están implementadas: la app les muestra una
+ * pantalla única "En desarrollo" en lugar de montar tabs ni llamar a APIs.
+ */
+export const ROLES_EN_DESARROLLO: readonly Rol[] = [
+  'PROFESOR',
+  'PERSONAL',
+  'ADMIN_SISTEMA',
+] as const;
+
+export function estaEnDesarrollo(rol: Rol | null | undefined): boolean {
+  return rol ? ROLES_EN_DESARROLLO.includes(rol) : false;
+}
 
 export interface Usuario {
   id: string;

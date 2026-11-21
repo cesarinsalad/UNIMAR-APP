@@ -14,24 +14,13 @@ import { useSesionStore } from '@/features/identidad/store/sesion.store';
 import { colors, radius, spacing, touchTarget } from '@/shared/ui';
 import { BotonCircular, ThemedText, ThemedView, useBreakpoint } from '@/shared/ui';
 import { useDecanatos } from '@/features/identidad/hooks/useDecanatos';
-import type { Rol } from '@/features/identidad/types';
+import { etiquetaRol } from '@/features/identidad/etiquetas-rol';
 import type { EstadoComunicado } from '@/features/comunicaciones/types';
 import { ResumenSeccion } from '@/pantallas/gestion/ResumenSeccion';
 import { ComunicadosSeccion, type EstadoCola } from '@/pantallas/gestion/ComunicadosSeccion';
 import { EventosSeccion, type ModoEventos } from '@/pantallas/gestion/EventosSeccion';
 
 type Seccion = 'resumen' | 'comunicados' | 'eventos';
-
-/** Roles del wire → etiquetas presentables (Sentence Case, STYLE.md §2). */
-const ETIQUETAS_ROL: Record<Rol, string> = {
-  ESTUDIANTE: 'Estudiante',
-  COMUNICADOR: 'Comunicador',
-  ADMIN: 'Administrador',
-};
-
-function etiquetaRol(rol: Rol | undefined): string {
-  return rol ? ETIQUETAS_ROL[rol] : '';
-}
 
 /** Nav de la consola; hrefs/fila únicos, sin navegadores anidados. */
 const NAV: { clave: Seccion; etiqueta: string; icono: typeof SquaresFourIcon }[] = [

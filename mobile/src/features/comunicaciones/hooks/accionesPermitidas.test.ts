@@ -1,6 +1,8 @@
+import type { Rol } from '@/features/identidad/types';
+
 import { accionesPermitidas } from './accionesPermitidas';
 
-function contexto(rol: 'ESTUDIANTE' | 'COMUNICADOR' | 'ADMIN' | null, esAutor: boolean) {
+function contexto(rol: Rol | null, esAutor: boolean) {
   return { rol, esAutor };
 }
 
@@ -20,17 +22,20 @@ describe('accionesPermitidas', () => {
     expect(accionesPermitidas({ ...contexto(null, false), estado: 'BORRADOR' })).toEqual(sinAcciones);
   });
 
-  it('ESTUDIANTE nunca ve acciones (aunque sea del staff ajeno)', () => {
-    const todas: Array<'BORRADOR' | 'PENDIENTE' | 'PUBLICADO' | 'ARCHIVADO'> = [
-      'BORRADOR',
-      'PENDIENTE',
-      'PUBLICADO',
-      'ARCHIVADO',
-    ];
-    for (const estado of todas) {
-      expect(accionesPermitidas({ ...contexto('ESTUDIANTE', false), estado })).toEqual(sinAcciones);
-    }
-  });
+  it.each(['ESTUDIANTE', 'PROFESOR', 'PERSONAL', 'ADMIN_SISTEMA'] as const)(
+    '%s nunca ve acciones (aunque sea del staff ajeno)',
+    (rol) => {
+      const todas: Array<'BORRADOR' | 'PENDIENTE' | 'PUBLICADO' | 'ARCHIVADO'> = [
+        'BORRADOR',
+        'PENDIENTE',
+        'PUBLICADO',
+        'ARCHIVADO',
+      ];
+      for (const estado of todas) {
+        expect(accionesPermitidas({ ...contexto(rol, false), estado })).toEqual(sinAcciones);
+      }
+    },
+  );
 
   it('COMUNICADOR autor en BORRADOR → editar, solicitar revisión y archivar NO aplican', () => {
     const r = accionesPermitidas({

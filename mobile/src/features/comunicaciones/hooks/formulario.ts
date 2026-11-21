@@ -3,6 +3,7 @@ import {
   MIMES_PERMITIDOS,
   TAMANO_MAX_MB,
 } from '../types';
+import type { Rol } from '@/features/identidad/types';
 import type { InputComunicado } from '../api/comunicados.api';
 import type { MimePermitido } from '../types';
 
@@ -63,7 +64,7 @@ export function tieneErrores(e: ErroresFormulario): boolean {
  * ADMIN no tiene esta restricción.
  */
 export function clampAudiencia(
-  rol: 'ESTUDIANTE' | 'COMUNICADOR' | 'ADMIN',
+  rol: Rol,
   decanato_id: number | null,
   seleccion: number[],
 ): number[] {

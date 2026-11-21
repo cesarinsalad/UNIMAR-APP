@@ -1,6 +1,7 @@
 import type { Claims } from '../../../shared/security/jwt';
 import type { UnitOfWork } from '../../../shared/kernel/unitOfWork';
 import { BadRequestError, ForbiddenError } from '../../../shared/errors';
+import { hasRole } from '../../../shared/security/rbac';
 import type { IComunicadoRepository } from '../domain/ports';
 import type { Comunicado, CrearComunicadoInput } from '../domain/comunicado';
 
@@ -18,7 +19,7 @@ export class CrearComunicado {
   ) {}
 
   async ejecutar(claims: Claims, input: CrearComunicadoInput): Promise<Comunicado> {
-    if (claims.role === 'ESTUDIANTE') {
+    if (!hasRole(claims.role, 'COMUNICADOR')) {
       throw new ForbiddenError('Solo comunicadores o administradores pueden crear comunicados');
     }
 

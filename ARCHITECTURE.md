@@ -40,11 +40,16 @@ API institucional a través del BFF.
   - El swap se hace por inyección de dependencias sin tocar el dominio (DIP).
 
 ### 3.3 Modelo de seguridad híbrido RBAC + ABAC
-- **RBAC** (en BFF): un rol por usuario, catálogo `roles` extensible, jerarquía
-  `ADMIN > COMUNICADOR > ESTUDIANTE`. El rol se deriva siempre del JWT, nunca
-  del cliente. El primer ADMIN nace por seed; los roles los gestiona el ADMIN.
+- **RBAC** (en BFF): un rol por usuario, catálogo `roles` extensible. La
+  escalera editorial es `ADMIN > COMUNICADOR > lectores`, donde `ADMIN` es la
+  **Dirección de Comunicación** (aprueba/rechaza/publica) y los lectores son
+  `ESTUDIANTE`, `PROFESOR` y `PERSONAL`. `ADMIN_SISTEMA` es un rol ortogonal:
+  administra usuarios/roles/permisos y **no hereda** permisos editoriales. El
+  rol se deriva siempre del JWT, nunca del cliente. Los roles no-estudiante se
+  pre-aprovisionan por seed/administración; el login nunca los sobrescribe.
 - **ABAC** (en PostgreSQL con RLS): segmentación por decanato.
-  - Lectura: estudiantes solo ven comunicados/eventos de su decanato o globales.
+  - Lectura: lectores solo ven comunicados/eventos de su decanato o globales;
+    `PERSONAL` no pertenece a un decanato y solo ve contenido global.
   - Escritura: el COMUNICADOR solo publica a **su** decanato; el ADMIN, a cualquiera.
 - **RLS real vía BFF**: conexión con rol de DB dedicado **sin bypass de RLS**.
   Cada request abre una transacción y ejecuta
@@ -125,8 +130,9 @@ Notas de modelado:
   público; autor/ADMIN conservan acceso directo y el repositorio filtra
   `deleted_at IS NULL` en toda la app. Restaurar es SQL manual con `postgres`.
 - `comunicados INSERT/UPDATE`: COMUNICADOR solo si audiencia ⊆ su decanato;
-  ADMIN sin restricción. `UPDATE` exige `deleted_at IS NULL` (un eliminado no
-  se edita ni se "resucita" vía `app_bff`).
+  ADMIN sin restricción. `ADMIN_SISTEMA` queda fuera de la escritura editorial.
+  `UPDATE` exige `deleted_at IS NULL` (un eliminado no se edita ni se
+  "resucita" vía `app_bff`).
 - `comunicados DELETE`: no existe (borrado físico prohibido). El retiro total
   es el soft delete (`deleted_at`, autor/ADMIN, cualquier estado).
 - `eventos SELECT`: ADMIN ve todo MENOS el PERSONAL de otros (los PERSONAL
@@ -135,7 +141,12 @@ Notas de modelado:
   decanato del claim ∈ audiencias; INSTITUCIONAL/FERIADO universales.
 - `eventos INSERT`: OFICIAL solo ADMIN o COMUNICADOR (audiencia ⊆ su decanato
   enforced por la política de `evento_audiencias`). PERSONAL: cualquier rol
-  autenticado con `usuario_id = claim.sub`.
+  conocido con `usuario_id = claim.sub`. Las políticas usan
+  `public.rol_editorial()` / `public.rol_conocido()` para no repetir listas de
+  roles; `ADMIN_SISTEMA` tiene rango editorial -1 (fail-closed).
+- `alcance_comunicados()`: la audiencia objetivo cuenta `ESTUDIANTE`,
+  `PROFESOR` y `PERSONAL`; `PERSONAL` solo suma en comunicados globales porque
+  su `decanato_id` es NULL.
 - `eventos UPDATE/DELETE`: PERSONAL solo el dueño; OFICIAL solo ADMIN o el
   COMUNICADOR que lo creó.
 - `evento_audiencias INSERT`: ADMIN sin límite; COMUNICADOR solo su decanato.

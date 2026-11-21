@@ -47,6 +47,14 @@ function makeEstudianteClaims(sub = 'uuid-est', decanato_id = 5): Claims {
   return { sub, role: 'ESTUDIANTE', decanato_id, nombre: 'Estudiante' };
 }
 
+function makeLectorClaims(
+  role: 'ESTUDIANTE' | 'PROFESOR' | 'PERSONAL' | 'ADMIN_SISTEMA',
+  sub = 'uuid-lector',
+): Claims {
+  const decanato_id = role === 'PERSONAL' || role === 'ADMIN_SISTEMA' ? null : 5;
+  return { sub, role, decanato_id, nombre: role };
+}
+
 function makeComunicado(overrides: Partial<Comunicado> = {}): Comunicado {
   return {
     id: 'com-id',
@@ -238,18 +246,21 @@ describe('CrearComunicado', () => {
     ).resolves.toBeDefined();
   });
 
-  it('ESTUDIANTE -> ForbiddenError', async () => {
-    const { repo } = makeRepo();
-    const uc = new CrearComunicado(repo, makeUnitOfWork());
-    await expect(
-      uc.ejecutar(makeEstudianteClaims(), {
-        titulo: 't',
-        cuerpo: 'c',
-        decanatoIds: [5],
-        categoria: 'OTROS',
-      }),
-    ).rejects.toThrow(ForbiddenError);
-  });
+  it.each(['ESTUDIANTE', 'PROFESOR', 'PERSONAL', 'ADMIN_SISTEMA'] as const)(
+    '%s -> ForbiddenError',
+    async (rol) => {
+      const { repo } = makeRepo();
+      const uc = new CrearComunicado(repo, makeUnitOfWork());
+      await expect(
+        uc.ejecutar(makeLectorClaims(rol), {
+          titulo: 't',
+          cuerpo: 'c',
+          decanatoIds: [5],
+          categoria: 'OTROS',
+        }),
+      ).rejects.toThrow(ForbiddenError);
+    },
+  );
 });
 
 describe('EditarComunicado', () => {
@@ -523,11 +534,14 @@ describe('EliminarComunicado', () => {
     await expect(uc.ejecutar(makeComComunicador('uuid-c', 5), 'com-id')).rejects.toThrow(ForbiddenError);
   });
 
-  it('ESTUDIANTE -> ForbiddenError', async () => {
-    const { repo } = makeRepo(makeComunicado({ autorId: 'uuid-est', estado: 'BORRADOR' }));
-    const uc = new EliminarComunicado(repo, makeUnitOfWork());
-    await expect(uc.ejecutar(makeEstudianteClaims(), 'com-id')).rejects.toThrow(ForbiddenError);
-  });
+  it.each(['ESTUDIANTE', 'PROFESOR', 'PERSONAL', 'ADMIN_SISTEMA'] as const)(
+    '%s -> ForbiddenError',
+    async (rol) => {
+      const { repo } = makeRepo(makeComunicado({ autorId: 'uuid-lector', estado: 'BORRADOR' }));
+      const uc = new EliminarComunicado(repo, makeUnitOfWork());
+      await expect(uc.ejecutar(makeLectorClaims(rol), 'com-id')).rejects.toThrow(ForbiddenError);
+    },
+  );
 
   it('No existe -> NotFoundError', async () => {
     const { repo } = makeRepo(null);

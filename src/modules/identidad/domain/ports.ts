@@ -64,8 +64,9 @@ export interface IPreferenciasRepository {
 export interface IUsuarioRepository extends ICedulaResolver, IUsuarioIdResolver {
   /**
    * Crea el usuario si no existe (rol por defecto ESTUDIANTE) o actualiza sus
-   * datos académicos. NUNCA sobrescribe el rol: la asignación de COMUNICADOR/ADMIN
-   * la hace el sistema (seed/admin), no la API universitaria.
+   * datos académicos. NUNCA sobrescribe el rol: la asignación de PROFESOR,
+   * PERSONAL, COMUNICADOR, ADMIN o ADMIN_SISTEMA la hace el sistema
+   * (seed/administración), no la API universitaria.
    */
   upsertDesdePerfil(tx: DbTx, perfil: PerfilUniversitario): Promise<Usuario>;
 }

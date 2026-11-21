@@ -8,7 +8,13 @@ const DATABASE_URL =
 
 function claimsFor(
   userId: string,
-  role: 'ADMIN' | 'COMUNICADOR' | 'ESTUDIANTE',
+  role:
+    | 'ESTUDIANTE'
+    | 'PROFESOR'
+    | 'PERSONAL'
+    | 'COMUNICADOR'
+    | 'ADMIN'
+    | 'ADMIN_SISTEMA',
   decanatoId: number | null,
   nombre: string,
 ) {
@@ -25,6 +31,9 @@ interface TestUsuarios {
   com3: string;
   est5: string;
   est3: string;
+  prof5: string;
+  personal: string;
+  adminSistema: string;
 }
 
 interface TestEventos {
@@ -96,12 +105,27 @@ describe.skipIf(!RUN_DB_TESTS)('RLS Calendario (ABAC)', () => {
       "INSERT INTO usuarios (cedula, nombre, email, rol_id, decanato_id) VALUES ($1, 'EST 3', $2, (SELECT id FROM roles WHERE nombre='ESTUDIANTE'), 3) RETURNING id",
       [`TEST-${ts}-E3`, `est3-${ts}@test.ve`],
     );
+    const prof5 = await client.query<{ id: string }>(
+      "INSERT INTO usuarios (cedula, nombre, email, rol_id, decanato_id) VALUES ($1, 'PROF 5', $2, (SELECT id FROM roles WHERE nombre='PROFESOR'), 5) RETURNING id",
+      [`TEST-${ts}-P5`, `prof5-${ts}@test.ve`],
+    );
+    const personal = await client.query<{ id: string }>(
+      "INSERT INTO usuarios (cedula, nombre, email, rol_id, decanato_id) VALUES ($1, 'PERSONAL', $2, (SELECT id FROM roles WHERE nombre='PERSONAL'), NULL) RETURNING id",
+      [`TEST-${ts}-PERS`, `personal-${ts}@test.ve`],
+    );
+    const adminSistema = await client.query<{ id: string }>(
+      "INSERT INTO usuarios (cedula, nombre, email, rol_id, decanato_id) VALUES ($1, 'ADMIN SISTEMA', $2, (SELECT id FROM roles WHERE nombre='ADMIN_SISTEMA'), NULL) RETURNING id",
+      [`TEST-${ts}-SYS`, `admin-sistema-${ts}@test.ve`],
+    );
     return {
       adminId: admin.rows[0]!.id,
       com5: com5.rows[0]!.id,
       com3: com3.rows[0]!.id,
       est5: est5.rows[0]!.id,
       est3: est3.rows[0]!.id,
+      prof5: prof5.rows[0]!.id,
+      personal: personal.rows[0]!.id,
+      adminSistema: adminSistema.rows[0]!.id,
     };
   }
 
@@ -237,6 +261,53 @@ describe.skipIf(!RUN_DB_TESTS)('RLS Calendario (ABAC)', () => {
         expect(result.rows.map((r) => r.id)).not.toContain(evs.personalEst);
       });
     });
+
+    it('PROFESOR ve OFICIAL de su decanato + GLOBAL, no PERSONAL ajeno', async () => {
+      await withTx(async (c) => {
+        const u = await seedUsuarios(c);
+        const evs = await seedEventos(c, u);
+        await setClaims(c, claimsFor(u.prof5, 'PROFESOR', 5, 'PROF5'));
+
+        const result = await c.query<{ id: string }>('SELECT id FROM eventos');
+        const ids = result.rows.map((r) => r.id);
+        expect(ids).toContain(evs.oficialCom5);
+        expect(ids).toContain(evs.oficialAdmin5);
+        expect(ids).toContain(evs.oficialAdminGlobal);
+        expect(ids).not.toContain(evs.personalEst);
+        expect(ids).not.toContain(evs.personalAdmin);
+      });
+    });
+
+    it('PERSONAL sin decanato solo ve OFICIAL GLOBAL', async () => {
+      await withTx(async (c) => {
+        const u = await seedUsuarios(c);
+        const evs = await seedEventos(c, u);
+        await setClaims(c, claimsFor(u.personal, 'PERSONAL', null, 'PERSONAL'));
+
+        const result = await c.query<{ id: string }>('SELECT id FROM eventos');
+        const ids = result.rows.map((r) => r.id);
+        expect(ids).toContain(evs.oficialAdminGlobal);
+        expect(ids).not.toContain(evs.oficialCom5);
+        expect(ids).not.toContain(evs.oficialAdmin5);
+        expect(ids).not.toContain(evs.personalEst);
+      });
+    });
+
+    it('ADMIN_SISTEMA no hereda la vista global del ADMIN editorial', async () => {
+      await withTx(async (c) => {
+        const u = await seedUsuarios(c);
+        const evs = await seedEventos(c, u);
+        await setClaims(c, claimsFor(u.adminSistema, 'ADMIN_SISTEMA', null, 'SYS'));
+
+        const result = await c.query<{ id: string }>('SELECT id FROM eventos');
+        const ids = result.rows.map((r) => r.id);
+        expect(ids).toContain(evs.oficialAdminGlobal);
+        expect(ids).not.toContain(evs.oficialCom5);
+        expect(ids).not.toContain(evs.oficialAdmin5);
+        expect(ids).not.toContain(evs.personalEst);
+        expect(ids).not.toContain(evs.personalAdmin);
+      });
+    });
   });
 
   // ──────────────────────────────────────────────────────────
@@ -307,6 +378,43 @@ describe.skipIf(!RUN_DB_TESTS)('RLS Calendario (ABAC)', () => {
           [u.adminId],
         );
         expect(result.rows[0]!.id).toBeDefined();
+      });
+    });
+
+    it.each([
+      ['PROFESOR', 'prof5', 5],
+      ['PERSONAL', 'personal', null],
+      ['ADMIN_SISTEMA', 'adminSistema', null],
+    ] as const)('%s inserta su PERSONAL OK', async (rol, usuario, decanato) => {
+      await withTx(async (c) => {
+        const u = await seedUsuarios(c);
+        const userId = u[usuario];
+        await setClaims(c, claimsFor(userId, rol, decanato, rol));
+
+        const result = await c.query<{ id: string }>(
+          "INSERT INTO eventos (titulo, tipo, usuario_id, inicio_at) VALUES ('t', 'PERSONAL', $1, now() + interval '1 day') RETURNING id",
+          [userId],
+        );
+        expect(result.rows[0]!.id).toBeDefined();
+      });
+    });
+
+    it.each([
+      ['PROFESOR', 'prof5', 5],
+      ['PERSONAL', 'personal', null],
+      ['ADMIN_SISTEMA', 'adminSistema', null],
+    ] as const)('%s intenta insertar OFICIAL -> 42501', async (rol, usuario, decanato) => {
+      await withTx(async (c) => {
+        const u = await seedUsuarios(c);
+        const userId = u[usuario];
+        await setClaims(c, claimsFor(userId, rol, decanato, rol));
+
+        await expect(
+          c.query(
+            "INSERT INTO eventos (titulo, tipo, usuario_id, inicio_at) VALUES ('t', 'OFICIAL', $1, now() + interval '1 day')",
+            [userId],
+          ),
+        ).rejects.toMatchObject({ code: '42501' });
       });
     });
   });

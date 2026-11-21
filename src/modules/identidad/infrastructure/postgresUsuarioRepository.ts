@@ -22,8 +22,9 @@ interface UsuarioRow {
  * Implementación de IUsuarioRepository sobre PostgreSQL.
  *
  * Detalle clave del upsert: `ON CONFLICT (cedula) DO UPDATE` actualiza nombre,
- * decanato y email, pero **nunca toca `rol_id`**. Los roles COMUNICADOR/ADMIN
- * solo los asigna el sistema (seed o administración); la API de la universidad
+ * decanato y email, pero **nunca toca `rol_id`**. Los roles distintos de
+ * ESTUDIANTE (PROFESOR, PERSONAL, COMUNICADOR, ADMIN, ADMIN_SISTEMA) solo los
+ * pre-aprovisiona el sistema (seed o administración); la API de la universidad
  * no tiene por qué conocer los roles internos de la app, así que un login no
  * puede "bajar" ni "subir" de rol a nadie.
  */

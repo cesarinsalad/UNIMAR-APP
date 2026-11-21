@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 
 import { useSesionStore } from '../store/sesion.store';
-import { RANK_ROL, type Rol } from '../types';
+import { estaEnDesarrollo as rolEnDesarrollo, type Rol } from '../types';
 
 export interface Permisos {
   puedeCrearComunicado: boolean;
@@ -12,6 +12,10 @@ export interface Permisos {
   esAdmin: boolean;
   esComunicador: boolean;
   esEstudiante: boolean;
+  esProfesor: boolean;
+  esPersonal: boolean;
+  esAdminSistema: boolean;
+  estaEnDesarrollo: boolean;
 }
 
 const permisosDefaultInvitado: Permisos = {
@@ -23,20 +27,39 @@ const permisosDefaultInvitado: Permisos = {
   esAdmin: false,
   esComunicador: false,
   esEstudiante: false,
+  esProfesor: false,
+  esPersonal: false,
+  esAdminSistema: false,
+  estaEnDesarrollo: false,
 };
 
+/**
+ * Espejo del RBAC del BFF:
+ *  - COMUNICADOR y ADMIN (Dirección de Comunicación) forman la escalera
+ *    editorial.
+ *  - ADMIN es el único que aprueba/rechaza/publica.
+ *  - ADMIN_SISTEMA queda fuera de la editorial: su alcance es la futura
+ *    gestión de usuarios/roles/permisos.
+ *  - PROFESOR, PERSONAL y ADMIN_SISTEMA ven "En desarrollo" por ahora.
+ */
 function construirPermisos(rol: Rol | null | undefined): Permisos {
   if (!rol) return permisosDefaultInvitado;
-  const rank = RANK_ROL[rol];
+  const esAdmin = rol === 'ADMIN';
+  const esComunicador = rol === 'COMUNICADOR';
+  const esStaffEditorial = esAdmin || esComunicador;
   return {
-    puedeCrearComunicado: rank >= RANK_ROL.COMUNICADOR,
-    puedeAprobar: rank >= RANK_ROL.ADMIN,
-    puedeRechazar: rank >= RANK_ROL.ADMIN,
-    puedeArchivar: rank >= RANK_ROL.COMUNICADOR,
-    puedeCrearEventoOficial: rank >= RANK_ROL.COMUNICADOR,
-    esAdmin: rank >= RANK_ROL.ADMIN,
-    esComunicador: rank >= RANK_ROL.COMUNICADOR,
-    esEstudiante: rank >= RANK_ROL.ESTUDIANTE,
+    puedeCrearComunicado: esStaffEditorial,
+    puedeAprobar: esAdmin,
+    puedeRechazar: esAdmin,
+    puedeArchivar: esStaffEditorial,
+    puedeCrearEventoOficial: esStaffEditorial,
+    esAdmin,
+    esComunicador,
+    esEstudiante: rol === 'ESTUDIANTE',
+    esProfesor: rol === 'PROFESOR',
+    esPersonal: rol === 'PERSONAL',
+    esAdminSistema: rol === 'ADMIN_SISTEMA',
+    estaEnDesarrollo: rolEnDesarrollo(rol),
   };
 }
 

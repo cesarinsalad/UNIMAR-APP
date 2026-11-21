@@ -26,9 +26,12 @@ describe('puedeVerEstadisticas', () => {
     expect(puedeVerEstadisticas('COMUNICADOR', false, [5], null)).toBe(false);
   });
 
-  it('ESTUDIANTE ajeno → no (ni con su decanato en la audiencia)', () => {
-    expect(puedeVerEstadisticas('ESTUDIANTE', false, [5], 5)).toBe(false);
-  });
+  it.each(['ESTUDIANTE', 'PROFESOR', 'PERSONAL', 'ADMIN_SISTEMA'] as const)(
+    '%s ajeno → no (ni con su decanato en la audiencia)',
+    (rol) => {
+      expect(puedeVerEstadisticas(rol, false, [5], 5)).toBe(false);
+    },
+  );
 
   it('esAutor gana aunque el rol sea bajo (fiel al caso de uso del BFF)', () => {
     // En la práctica un ESTUDIANTE nunca es autor, pero la regla server-side

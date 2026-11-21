@@ -1,6 +1,7 @@
 import type { Claims } from '../../../shared/security/jwt';
 import type { UnitOfWork } from '../../../shared/kernel/unitOfWork';
 import { BadRequestError, ForbiddenError, NotFoundError } from '../../../shared/errors';
+import { hasRole } from '../../../shared/security/rbac';
 import type { Adjunto } from '../domain/adjunto';
 import type { IComunicadoRepository, IAdjuntoRepository, IStorageService } from '../domain/ports';
 import { MAX_TAMANO_ADJUNTO_BYTES, MIMES_PERMITIDOS, type MimePermitido } from '../domain/adjunto';
@@ -30,7 +31,7 @@ export class RegistrarAdjunto {
   ) {}
 
   async ejecutar(claims: Claims, input: RegistrarAdjuntoInput): Promise<Adjunto> {
-    if (claims.role === 'ESTUDIANTE') {
+    if (!hasRole(claims.role, 'COMUNICADOR')) {
       throw new ForbiddenError('Solo comunicadores o administradores pueden registrar adjuntos');
     }
 

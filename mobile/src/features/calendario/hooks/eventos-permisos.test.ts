@@ -10,7 +10,18 @@ describe('accionesPermitidasEvento', () => {
   it('PERSONAL ajeno (cualquier rol) → nada', () => {
     expect(accionesPermitidasEvento({ rol: 'ESTUDIANTE', esDueno: false, tipo: 'PERSONAL' })).toEqual(sinAcciones);
     expect(accionesPermitidasEvento({ rol: 'ADMIN', esDueno: false, tipo: 'PERSONAL' })).toEqual(sinAcciones);
+    expect(accionesPermitidasEvento({ rol: 'ADMIN_SISTEMA', esDueno: false, tipo: 'PERSONAL' })).toEqual(sinAcciones);
   });
+
+  it.each(['PROFESOR', 'PERSONAL', 'ADMIN_SISTEMA'] as const)(
+    'PERSONAL del %s dueño → edita y elimina',
+    (rol) => {
+      expect(accionesPermitidasEvento({ rol, esDueno: true, tipo: 'PERSONAL' })).toEqual({
+        puedeEditar: true,
+        puedeEliminar: true,
+      });
+    },
+  );
 
   it('PERSONAL de un ESTUDIANTE dueño → edita y elimina', () => {
     expect(accionesPermitidasEvento({ rol: 'ESTUDIANTE', esDueno: true, tipo: 'PERSONAL' })).toEqual({
@@ -37,9 +48,12 @@ describe('accionesPermitidasEvento', () => {
     });
   });
 
-  it('OFICIAL: ESTUDIANTE (dueño o no, imposible por contrato) → nada', () => {
-    expect(accionesPermitidasEvento({ rol: 'ESTUDIANTE', esDueno: true, tipo: 'OFICIAL' })).toEqual(sinAcciones);
-  });
+  it.each(['ESTUDIANTE', 'PROFESOR', 'PERSONAL', 'ADMIN_SISTEMA'] as const)(
+    'OFICIAL: %s (dueño o no, imposible por contrato) → nada',
+    (rol) => {
+      expect(accionesPermitidasEvento({ rol, esDueno: true, tipo: 'OFICIAL' })).toEqual(sinAcciones);
+    },
+  );
 });
 
 /**

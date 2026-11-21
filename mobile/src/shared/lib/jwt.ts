@@ -7,7 +7,13 @@
 
 export interface JwtClaims {
   sub: string;
-  role: 'ESTUDIANTE' | 'COMUNICADOR' | 'ADMIN';
+  role:
+    | 'ESTUDIANTE'
+    | 'PROFESOR'
+    | 'PERSONAL'
+    | 'COMUNICADOR'
+    | 'ADMIN'
+    | 'ADMIN_SISTEMA';
   decanato_id: number | null;
   nombre: string;
   exp: number;
@@ -38,7 +44,12 @@ function isJwtClaims(value: unknown): value is JwtClaims {
   const v = value as Record<string, unknown>;
   return (
     typeof v.sub === 'string' &&
-    (v.role === 'ESTUDIANTE' || v.role === 'COMUNICADOR' || v.role === 'ADMIN') &&
+    (v.role === 'ESTUDIANTE' ||
+      v.role === 'PROFESOR' ||
+      v.role === 'PERSONAL' ||
+      v.role === 'COMUNICADOR' ||
+      v.role === 'ADMIN' ||
+      v.role === 'ADMIN_SISTEMA') &&
     (typeof v.decanato_id === 'number' || v.decanato_id === null) &&
     typeof v.nombre === 'string' &&
     typeof v.exp === 'number' &&

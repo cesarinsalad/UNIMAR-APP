@@ -129,4 +129,54 @@ describe.skipIf(!RUN_DB_TESTS)('Repo Comunicados: alcance agregado', () => {
       expect(titulos(comRows)).not.toContain(`${marker} dec2`);
     });
   });
+
+  it('la audiencia cuenta PROFESOR y PERSONAL (PERSONAL solo en global)', async () => {
+    await withTx(async (c) => {
+      const tx = c as unknown as DbTx;
+      const ts = Date.now();
+      const admin = await c.query<{ id: string }>(
+        "INSERT INTO usuarios (cedula, nombre, email, rol_id) VALUES ($1, 'Admin roles', $2, (SELECT id FROM roles WHERE nombre='ADMIN')) RETURNING id",
+        [`ALC-ROLES-${ts}-A`, `alcance-roles-${ts}-a@test.ve`],
+      );
+      await c.query(
+        "INSERT INTO usuarios (cedula, nombre, email, rol_id, decanato_id) VALUES ($1, 'Prof 5', $2, (SELECT id FROM roles WHERE nombre='PROFESOR'), 5)",
+        [`ALC-ROLES-${ts}-P5`, `alcance-roles-${ts}-p5@test.ve`],
+      );
+      await c.query(
+        "INSERT INTO usuarios (cedula, nombre, email, rol_id, decanato_id) VALUES ($1, 'Prof 3', $2, (SELECT id FROM roles WHERE nombre='PROFESOR'), 3)",
+        [`ALC-ROLES-${ts}-P3`, `alcance-roles-${ts}-p3@test.ve`],
+      );
+      await c.query(
+        "INSERT INTO usuarios (cedula, nombre, email, rol_id, decanato_id) VALUES ($1, 'Personal', $2, (SELECT id FROM roles WHERE nombre='PERSONAL'), NULL)",
+        [`ALC-ROLES-${ts}-PERS`, `alcance-roles-${ts}-personal@test.ve`],
+      );
+      const adminId = admin.rows[0]!.id;
+      await setClaims(c, adminId, 'ADMIN', null);
+
+      const marker = `ALC-ROLES-${ts}`;
+      await crearPublicado(c, `${marker} global`, adminId, null);
+      await crearPublicado(c, `${marker} dec5`, adminId, 5);
+
+      const rows = await repo.listarAlcanceComunicados(tx, 30);
+      const global = rows.find((i) => i.titulo === `${marker} global`);
+      const dec5 = rows.find((i) => i.titulo === `${marker} dec5`);
+
+      const lectoresGlobal = await c.query<{ count: number }>(
+        `SELECT count(*)::int AS count
+           FROM usuarios u
+           JOIN roles r ON r.id = u.rol_id
+          WHERE r.nombre IN ('ESTUDIANTE', 'PROFESOR', 'PERSONAL')`,
+      );
+      const lectoresDec5 = await c.query<{ count: number }>(
+        `SELECT count(*)::int AS count
+           FROM usuarios u
+           JOIN roles r ON r.id = u.rol_id
+          WHERE r.nombre IN ('ESTUDIANTE', 'PROFESOR', 'PERSONAL')
+            AND u.decanato_id = 5`,
+      );
+
+      expect(global?.audiencia).toBe(lectoresGlobal.rows[0]!.count);
+      expect(dec5?.audiencia).toBe(lectoresDec5.rows[0]!.count);
+    });
+  });
 });

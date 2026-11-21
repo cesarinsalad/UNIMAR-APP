@@ -220,7 +220,7 @@ export function notaRecordatorioEstandar(diaCompleto: boolean): string {
  * [] (GLOBAL).
  */
 export function audienciaParaEvento(
-  rol: Rol | 'ESTUDIANTE',
+  rol: Rol,
   tipo: TipoEvento,
   decanato_id: number | null,
   seleccion: number[] | null,

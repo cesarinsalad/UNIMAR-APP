@@ -19,8 +19,10 @@ describe('categoriasConsola', () => {
     expect(categoriasConsola('COMUNICADOR')).toEqual(['DECANATO']);
   });
 
-  it('ESTUDIANTE y sin rol: nada (el guard de la consola ya rebota, esto es defensa)', () => {
-    expect(categoriasConsola('ESTUDIANTE')).toEqual([]);
+  it('roles sin consola y sin rol: nada (el guard de la consola ya rebota, esto es defensa)', () => {
+    for (const rol of ['ESTUDIANTE', 'PROFESOR', 'PERSONAL', 'ADMIN_SISTEMA'] as const) {
+      expect(categoriasConsola(rol)).toEqual([]);
+    }
     expect(categoriasConsola(null)).toEqual([]);
     expect(categoriasConsola(undefined)).toEqual([]);
   });

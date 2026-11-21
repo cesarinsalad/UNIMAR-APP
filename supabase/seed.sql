@@ -1,4 +1,7 @@
-INSERT INTO roles (nombre) VALUES ('ESTUDIANTE'), ('COMUNICADOR'), ('ADMIN');
+INSERT INTO roles (nombre) VALUES
+  ('ESTUDIANTE'), ('PROFESOR'), ('PERSONAL'),
+  ('COMUNICADOR'), ('ADMIN'), ('ADMIN_SISTEMA')
+ON CONFLICT (nombre) DO NOTHING;
 
 -- Catálogo espejo del que fija la migración 20261119140000 (ids canónicos).
 -- Postgrado y Extensión van al final para no desplazar al decanato 5
@@ -15,13 +18,22 @@ ON CONFLICT (nombre) DO NOTHING;
 
 -- Los roles no-estudiante se pre-aprovisionan: la API de UNIMAR no conoce
 -- los roles de la app; el upsert de login NUNCA sobrescribe el rol.
+-- ADMIN = Dirección de Comunicación; ADMIN_SISTEMA = administrador del
+-- sistema (sin permisos editoriales). PERSONAL no pertenece a un decanato.
 INSERT INTO usuarios (cedula, nombre, email, rol_id, decanato_id) VALUES
   ('20123456', 'Ana Administradora', 'ana.admin@unimar.edu.ve',
      (SELECT id FROM roles WHERE nombre = 'ADMIN'), NULL),
   ('17420667', 'Flavio Rosales (Comunicador)', 'flavio.rosales@unimar.edu.ve',
      (SELECT id FROM roles WHERE nombre = 'COMUNICADOR'), 5),
   ('30065516', 'César García', 'cgarcia.5516@unimar.edu.ve',
-     (SELECT id FROM roles WHERE nombre = 'ESTUDIANTE'), 5);
+     (SELECT id FROM roles WHERE nombre = 'ESTUDIANTE'), 5),
+  ('19876543', 'María Docente', 'maria.docente@unimar.edu.ve',
+     (SELECT id FROM roles WHERE nombre = 'PROFESOR'), 5),
+  ('18765432', 'Luis Personal', 'luis.personal@unimar.edu.ve',
+     (SELECT id FROM roles WHERE nombre = 'PERSONAL'), NULL),
+  ('11223344', 'Sofía Sistema', 'sofia.sistema@unimar.edu.ve',
+     (SELECT id FROM roles WHERE nombre = 'ADMIN_SISTEMA'), NULL)
+ON CONFLICT (cedula) DO NOTHING;
 
 -- Población demo para que el dashboard de gestión tenga denominadores de
 -- audiencia reales (el login real hace upsert de estudiantes desde la API

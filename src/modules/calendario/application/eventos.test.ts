@@ -42,6 +42,14 @@ function makeEstClaims(sub = 'uuid-est', decanato_id: number | null = 5): Claims
   return { sub, role: 'ESTUDIANTE', decanato_id, nombre: 'Est' };
 }
 
+function makeLectorClaims(
+  role: 'PROFESOR' | 'PERSONAL' | 'ADMIN_SISTEMA',
+  sub = 'uuid-lector',
+): Claims {
+  const decanato_id = role === 'PROFESOR' ? 5 : null;
+  return { sub, role, decanato_id, nombre: role };
+}
+
 function makeEvento(overrides: Partial<Evento> = {}): Evento {
   return {
     id: 'evt-id',
@@ -187,6 +195,51 @@ describe('CrearEvento', () => {
       }),
     ).rejects.toThrow(ForbiddenError);
   });
+
+  it.each(['PROFESOR', 'PERSONAL', 'ADMIN_SISTEMA'] as const)(
+    'PERSONAL: %s crea su evento privado OK',
+    async (rol) => {
+      const { repo, calls } = makeRepo();
+      const uc = new CrearEvento(repo, makeUnitOfWork());
+      await uc.ejecutar(makeLectorClaims(rol), {
+        titulo: 'privado',
+        tipo: 'PERSONAL',
+        inicioAt: '2030-01-01T10:00:00Z',
+      });
+      expect(calls.some((c) => c.method === 'crear')).toBe(true);
+    },
+  );
+
+  it.each(['PROFESOR', 'PERSONAL', 'ADMIN_SISTEMA'] as const)(
+    'OFICIAL: %s -> ForbiddenError',
+    async (rol) => {
+      const { repo } = makeRepo();
+      const uc = new CrearEvento(repo, makeUnitOfWork());
+      await expect(
+        uc.ejecutar(makeLectorClaims(rol), {
+          titulo: 't',
+          tipo: 'OFICIAL',
+          inicioAt: '2030-01-01T10:00:00Z',
+          decanatoIds: [5],
+        }),
+      ).rejects.toThrow(ForbiddenError);
+    },
+  );
+
+  it.each(['PROFESOR', 'PERSONAL', 'ADMIN_SISTEMA'] as const)(
+    'INSTITUCIONAL: %s -> ForbiddenError',
+    async (rol) => {
+      const { repo } = makeRepo();
+      const uc = new CrearEvento(repo, makeUnitOfWork());
+      await expect(
+        uc.ejecutar(makeLectorClaims(rol), {
+          titulo: 't',
+          tipo: 'INSTITUCIONAL',
+          inicioAt: '2030-01-01T10:00:00Z',
+        }),
+      ).rejects.toThrow(ForbiddenError);
+    },
+  );
 
   it('OFICIAL: ADMIN GLOBAL (audiencia vacía) OK', async () => {
     const { repo, calls } = makeRepo();

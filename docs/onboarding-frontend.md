@@ -134,12 +134,19 @@ enviarlo en el header `Authorization` de los demás requests.
 
 | Usuario | Correo | Rol | Decanato |
 |---------|--------|-----|----------|
-| Ana | ana.admin@unimar.edu.ve | ADMIN | null |
+| Ana | ana.admin@unimar.edu.ve | ADMIN (Dirección de Comunicación) | null |
 | Bruno | bruno.otra@unimar.edu.ve | ESTUDIANTE | 3 |
 | Flavio | flavio.rosales@unimar.edu.ve | COMUNICADOR | 5 |
 | César | cgarcia.5516@unimar.edu.ve | ESTUDIANTE | 5 |
+| María | maria.docente@unimar.edu.ve | PROFESOR | 5 |
+| Luis | luis.personal@unimar.edu.ve | PERSONAL | null |
+| Sofía | sofia.sistema@unimar.edu.ve | ADMIN_SISTEMA | null |
 
 (Todas las contraseñas: `unimar123`)
+
+> `ADMIN` en este contrato significa **Dirección de Comunicación**.
+> `ADMIN_SISTEMA` no accede a la consola editorial ni a sus endpoints; su
+> gestión de usuarios/roles/permisos queda para una fase futura.
 
 #### Preferencias de usuario
 | Método | Ruta | Rol | Descripción |
@@ -156,7 +163,7 @@ enviarlo en el header `Authorization` de los demás requests.
 |--------|------|-----|-------------|
 | POST | `/comunicados` | COMUNICADOR | Crear (body: `titulo`, `cuerpo` [Markdown], `decanato_ids`[], **`categoria`** [obligatoria], `programado_para`?, `expira_at`?). `expira_at` es opcional: al publicar, si no se envía, se aplica **1 mes de vigencia** desde `programado_para` o la fecha de publicación. |
 | GET | `/comunicados?estado=&categoria=&q=&decanato_id=&gestion=&limit=&offset=` | todos | Listar visibles. **Wire: `{ items, total }`** — el total viene del count bajo las mismas claims (RLS), paginación con fin exacto. `q` busca por título **o cuerpo** (ILIKE, máx 100 chars). `gestion=true` acota al COMUNICADOR a autores de su decanato; el ADMIN conserva la cola global. `limit` 1-100 (default 20). |
-| GET | `/comunicados/conteos` | COMUNICADOR | Resumen del Panel bajo RLS — `{ BORRADOR, PENDIENTE, PUBLICADO, ARCHIVADO, tasaLecturaPromedio30d, publicacionesAnalizadas, recientes[] }`. La tasa y los `recientes` agregan publicados de los últimos 30 días; la función SQL aplica el alcance del rol sin exponer lectores individuales. |
+| GET | `/comunicados/conteos` | COMUNICADOR/ADMIN | Resumen del Panel bajo RLS — `{ BORRADOR, PENDIENTE, PUBLICADO, ARCHIVADO, tasaLecturaPromedio30d, publicacionesAnalizadas, recientes[] }`. La tasa y los `recientes` agregan publicados de los últimos 30 días; la función SQL aplica el alcance del rol sin exponer lectores individuales. |
 | GET | `/comunicados/:id` | todos | Detalle (registra lectura si no eres autor) |
 | PATCH | `/comunicados/:id` | autor/ADMIN | Editar (solo BORRADOR/PUBLICADO) |
 | POST | `/comunicados/:id/solicitar-revision` | autor | BORRADOR → PENDIENTE |
@@ -346,11 +353,26 @@ envío real; `mock` lo loguea.
 ## 5. Conceptos de dominio que el cliente debe conocer
 
 ### Roles y jerarquía
-`ESTUDIANTE` (0) < `COMUNICADOR` (1) < `ADMIN` (2). El rol se deriva del JWT;
-la UI debe ocultar/mostrar acciones según el rol:
+El rol se deriva del JWT; la UI debe ocultar/mostrar acciones según el rol.
+
+**Escalera editorial:** `COMUNICADOR` (1) < `ADMIN` (2). `ADMIN` es la
+**Dirección de Comunicación** (no el administrador de sistema).
+
+**Roles lectores:** `ESTUDIANTE`, `PROFESOR` y `PERSONAL`.
+- `PROFESOR` ve su decanato + global.
+- `PERSONAL` no pertenece a un decanato: solo ve contenido global.
+- `ADMIN_SISTEMA` es ortogonal a la editorial: administra usuarios/roles/permisos
+  (función futura) y **no** hereda permisos de `ADMIN`.
+
+Acciones actuales:
 - Solo `COMUNICADOR`/`ADMIN`: crear/editar comunicados y eventos oficiales.
-- Solo `ADMIN`: aprobar/rechazar/publicar comunicados, crear oficiales globales.
-- Cualquier rol: bandeja de notificaciones, eventos personales, académico.
+- Solo `ADMIN`: aprobar/rechazar/publicar comunicados, crear institucionales/feriados.
+- `ESTUDIANTE`: académico, cuotas y experiencia completa de la app.
+- `PROFESOR`, `PERSONAL` y `ADMIN_SISTEMA`: por ahora la app muestra una pantalla
+  única **“En desarrollo”** con cierre de sesión. No tienen funciones propias.
+- Roles con app habilitada (`ESTUDIANTE`, `COMUNICADOR`, `ADMIN`): bandeja de
+  notificaciones y eventos personales.
+- Web: solo `COMUNICADOR` y `ADMIN`; el resto se bloquea como los estudiantes.
 
 ### Audiencias: "0 filas = GLOBAL"
 En comunicados y eventos oficiales, la ausencia de audiencia significa que va

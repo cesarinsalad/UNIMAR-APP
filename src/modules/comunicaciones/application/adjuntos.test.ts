@@ -27,7 +27,17 @@ function makeUnitOfWork() {
   } as unknown as UnitOfWork;
 }
 
-function makeClaims(sub: string, role: 'COMUNICADOR' | 'ADMIN' | 'ESTUDIANTE', decanato_id: number | null = 5): Claims {
+function makeClaims(
+  sub: string,
+  role:
+    | 'ESTUDIANTE'
+    | 'PROFESOR'
+    | 'PERSONAL'
+    | 'COMUNICADOR'
+    | 'ADMIN'
+    | 'ADMIN_SISTEMA',
+  decanato_id: number | null = 5,
+): Claims {
   return { sub, role, decanato_id, nombre: 'U' };
 }
 
@@ -215,17 +225,20 @@ describe('SolicitarUrlCarga', () => {
     ).rejects.toThrow(BadRequestError);
   });
 
-  it('ESTUDIANTE -> ForbiddenError', async () => {
-    const comRepo = makeComRepo();
-    const { storage } = makeStorage();
-    const uc = new SolicitarUrlCarga(comRepo, storage, makeUnitOfWork());
-    await expect(
-      uc.ejecutar(
-        makeClaims('uuid-est', 'ESTUDIANTE', 5),
-        { comunicadoId: 'com-id', nombre: 'x.png', mimeType: 'image/png', tamano: 100 },
-      ),
-    ).rejects.toThrow(ForbiddenError);
-  });
+  it.each(['ESTUDIANTE', 'PROFESOR', 'PERSONAL', 'ADMIN_SISTEMA'] as const)(
+    '%s -> ForbiddenError',
+    async (rol) => {
+      const comRepo = makeComRepo();
+      const { storage } = makeStorage();
+      const uc = new SolicitarUrlCarga(comRepo, storage, makeUnitOfWork());
+      await expect(
+        uc.ejecutar(
+          makeClaims('uuid-lector', rol, rol === 'PERSONAL' || rol === 'ADMIN_SISTEMA' ? null : 5),
+          { comunicadoId: 'com-id', nombre: 'x.png', mimeType: 'image/png', tamano: 100 },
+        ),
+      ).rejects.toThrow(ForbiddenError);
+    },
+  );
 });
 
 describe('RegistrarAdjunto', () => {
@@ -305,24 +318,27 @@ describe('RegistrarAdjunto', () => {
     ).rejects.toThrow(ForbiddenError);
   });
 
-  it('ESTUDIANTE -> ForbiddenError', async () => {
-    const comRepo = makeComRepo();
-    const { storage } = makeStorage();
-    const { repo } = makeAdjuntoRepo();
-    const uc = new RegistrarAdjunto(comRepo, repo, storage, makeUnitOfWork());
-    await expect(
-      uc.ejecutar(
-        makeClaims('uuid-est', 'ESTUDIANTE', 5),
-        {
-          comunicadoId: 'com-id',
-          path: 'com-id/uuid-x.png',
-          nombre: 'x.png',
-          mimeType: 'image/png',
-          tamano: 100,
-        },
-      ),
-    ).rejects.toThrow(ForbiddenError);
-  });
+  it.each(['ESTUDIANTE', 'PROFESOR', 'PERSONAL', 'ADMIN_SISTEMA'] as const)(
+    '%s -> ForbiddenError',
+    async (rol) => {
+      const comRepo = makeComRepo();
+      const { storage } = makeStorage();
+      const { repo } = makeAdjuntoRepo();
+      const uc = new RegistrarAdjunto(comRepo, repo, storage, makeUnitOfWork());
+      await expect(
+        uc.ejecutar(
+          makeClaims('uuid-lector', rol, rol === 'PERSONAL' || rol === 'ADMIN_SISTEMA' ? null : 5),
+          {
+            comunicadoId: 'com-id',
+            path: 'com-id/uuid-x.png',
+            nombre: 'x.png',
+            mimeType: 'image/png',
+            tamano: 100,
+          },
+        ),
+      ).rejects.toThrow(ForbiddenError);
+    },
+  );
 });
 
 describe('ListarAdjuntos', () => {

@@ -39,6 +39,27 @@ const MOCK_USUARIOS: MockUsuario[] = [
     nombre: 'César García',
     decanatoId: 5,
   },
+  {
+    email: 'maria.docente@unimar.edu.ve',
+    password: 'unimar123',
+    cedula: '19876543',
+    nombre: 'María Docente',
+    decanatoId: 5,
+  },
+  {
+    email: 'luis.personal@unimar.edu.ve',
+    password: 'unimar123',
+    cedula: '18765432',
+    nombre: 'Luis Personal',
+    decanatoId: null,
+  },
+  {
+    email: 'sofia.sistema@unimar.edu.ve',
+    password: 'unimar123',
+    cedula: '11223344',
+    nombre: 'Sofía Sistema',
+    decanatoId: null,
+  },
 ];
 
 const LATENCIA_SIMULADA_MS = 400;

@@ -20,8 +20,18 @@ function makeUnitOfWork() {
   } as unknown as UnitOfWork & { _calls: typeof calls };
 }
 
-function makeClaims(role: 'ESTUDIANTE' | 'COMUNICADOR' | 'ADMIN' = 'ESTUDIANTE', sub = 'uuid-est'): Claims {
-  return { sub, role, decanato_id: role === 'ADMIN' ? null : 5, nombre: 'Usuario Test' };
+function makeClaims(
+  role:
+    | 'ESTUDIANTE'
+    | 'PROFESOR'
+    | 'PERSONAL'
+    | 'COMUNICADOR'
+    | 'ADMIN'
+    | 'ADMIN_SISTEMA' = 'ESTUDIANTE',
+  sub = 'uuid-est',
+): Claims {
+  const sinDecanato = role === 'ADMIN' || role === 'ADMIN_SISTEMA' || role === 'PERSONAL';
+  return { sub, role, decanato_id: sinDecanato ? null : 5, nombre: 'Usuario Test' };
 }
 
 describe('ObtenerPreferencias', () => {
@@ -70,7 +80,7 @@ describe('ActualizarPreferencias', () => {
     expect(actualizarRecordatorioCuotas).toHaveBeenNthCalledWith(2, fakeTx, 'uuid-est-2', false);
   });
 
-  it.each(['COMUNICADOR', 'ADMIN'] as const)(
+  it.each(['PROFESOR', 'PERSONAL', 'COMUNICADOR', 'ADMIN', 'ADMIN_SISTEMA'] as const)(
     'rechaza a %s con ForbiddenError sin consultar el repositorio',
     async (rol) => {
       const uow = makeUnitOfWork();

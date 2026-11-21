@@ -7,6 +7,7 @@ import { usePermisos } from '@/features/identidad/hooks/usePermisos';
 import { RegistrarDispositivoBoot } from '@/features/notificaciones/components/RegistrarDispositivoBoot';
 import { CampanaConBadge } from '@/features/notificaciones/components/CampanaConBadge';
 import { useNoLeidas } from '@/features/notificaciones/hooks/useNoLeidas';
+import { EnDesarrollo } from '@/pantallas/EnDesarrollo';
 import { tomarRutaPendiente } from '@/shared/notifications/pendingLink';
 import { BarraInstitucional } from '@/shared/ui/BarraInstitucional';
 import { colors, radius, spacing } from '@/shared/ui';
@@ -14,8 +15,10 @@ import { ThemedText } from '@/shared/ui/ThemedText';
 
 export default function AppLayout() {
   const token = useSesionStore((s) => s.token);
-  const totalNoLeidas = useNoLeidas();
+  const usuario = useSesionStore((s) => s.usuario);
   const permisos = usePermisos();
+  const enDesarrollo = permisos.estaEnDesarrollo;
+  const totalNoLeidas = useNoLeidas(!enDesarrollo);
   const pathname = usePathname();
   // Oculto no solo dentro de la consola, sino también en los editores de
   // staff (los [id]/nuevo ya traen la acción "Editar" o su propio header,
@@ -34,15 +37,25 @@ export default function AppLayout() {
     // Este layout solo está montado si hay sesión, así que al consumir la
     // cola sabemos que la hidratación y el router ya están listos.
     const ruta = tomarRutaPendiente();
-    if (!ruta) return;
+    // Los roles en desarrollo no tienen pantallas de destino: consumimos el
+    // deep-link y no navegamos (privacidad y evitar rutas fantasma).
+    if (!ruta || enDesarrollo) return;
     const t = setTimeout(() => {
       router.push(ruta as Parameters<typeof router.push>[0]);
     }, 0);
     return () => clearTimeout(t);
-  }, []);
+  }, [enDesarrollo]);
 
   if (!token) {
     return <Redirect href="/login" />;
+  }
+
+  if (enDesarrollo) {
+    return usuario ? (
+      <EnDesarrollo rol={usuario.rol} nombre={usuario.nombre} />
+    ) : (
+      <Redirect href="/login" />
+    );
   }
   return (
     <>

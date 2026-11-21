@@ -65,7 +65,7 @@ npm run test:db             # integration RLS; se salta si Supabase no está arr
 - Shared kernel en `src/shared/` (unitOfWork con `set_config('request.jwt.claims')`, RBAC, errores, bus de eventos).
 - **Fronteras**: los módulos NUNCA se importan entre sí; solo vía el `index.ts` público de cada módulo y el bus de eventos. Comunicación inter-módulos por puertos/eventos.
 - **Regla de disciplina**: ningún repo consulta fuera de transacción del UnitOfWork (`uow.runAs(claims)` inyecta claims; `uow.run` es modo sistema sin claims).
-- **Seguridad**: RBAC en BFF (`authorize()` con jerarquía ESTUDIANTE<COMUNICADOR<ADMIN) + ABAC con RLS en PostgreSQL. Segunda barrera: RLS.
+- **Seguridad**: RBAC en BFF (`authorize()` con escalera editorial COMUNICADOR<ADMIN y roles lectores ESTUDIANTE/PROFESOR/PERSONAL) + ABAC con RLS en PostgreSQL. `ADMIN` es la Dirección de Comunicación; `ADMIN_SISTEMA` es ortogonal (gestión de usuarios/roles/permisos, sin permisos editoriales). Segunda barrera: RLS.
 - Migraciones SQL versionadas en `supabase/migrations/` (`YYYYMMDDHHMMSS_nombre.sql`), seeds en `supabase/seed.sql`.
 
 ### Mobile: features + shared

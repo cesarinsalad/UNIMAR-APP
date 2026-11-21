@@ -46,7 +46,7 @@ export function categoriaDeEvento(
  * OFICIAL global (`[]`); Institucional y Feriado no aceptan audiencia (`null`).
  */
 export function audienciaDeCategoria(
-  rol: Rol | 'ESTUDIANTE',
+  rol: Rol,
   categoria: CategoriaEventoConsola,
   decanatoId: number | null,
   seleccion: number[] | null,
