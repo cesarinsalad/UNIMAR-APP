@@ -7,11 +7,13 @@
  * - Audiencias normalizadas (pivot `comunicado_audiencias`)
  * - Adjuntos (Supabase Storage + URLs firmadas)
  * - Lecturas (bandeja de confirmación de lectura)
+ * - Job de caducidad: archiva los PUBLICADO vencidos (nunca los borra).
  *
- * `createComunicacionesModule` compone los casos de uso y devuelve un único
- * `Router` para `/api/v1`, que a su vez monta los subrouters de comunicados
- * (`/comunicados`) y adjuntos (`/adjuntos`). Es la raíz de composición del
- * módulo (regla de dependencia de Clean Architecture).
+ * `createComunicacionesModule` compone los casos de uso y devuelve el `Router`
+ * para `/api/v1` (que a su vez monta los subrouters de comunicados
+ * (`/comunicados`) y adjuntos (`/adjuntos`)) junto con el job de caducidad.
+ * Es la raíz de composición del módulo (regla de dependencia de Clean
+ * Architecture); el job se inicia/detiene en el composition root del servidor.
  */
 import { Router } from 'express';
 import type { UnitOfWork } from '../../shared/kernel/unitOfWork';
@@ -32,6 +34,7 @@ import { EliminarComunicado } from './application/eliminarComunicado';
 import { EstadisticasComunicado } from './application/estadisticasComunicado';
 import { AsignarPortada } from './application/asignarPortada';
 import { UrlPortada } from './application/urlPortada';
+import { ArchivarComunicadosVencidosJob } from './application/archivarComunicadosVencidosJob';
 import { SolicitarUrlCarga } from './application/solicitarUrlCarga';
 import { RegistrarAdjunto } from './application/registrarAdjunto';
 import { ListarAdjuntos } from './application/listarAdjuntos';
@@ -60,6 +63,7 @@ export interface ComunicacionesModuleDeps {
 
 export interface ComunicacionesModule {
   router: Router;
+  archivarVencidosJob: ArchivarComunicadosVencidosJob;
 }
 
 export function createComunicacionesModule(deps: ComunicacionesModuleDeps): ComunicacionesModule {
@@ -137,7 +141,12 @@ export function createComunicacionesModule(deps: ComunicacionesModuleDeps): Comu
     }),
   );
 
-  return { router };
+  const archivarVencidosJob = new ArchivarComunicadosVencidosJob(
+    comunicadoRepo,
+    deps.uow,
+  );
+
+  return { router, archivarVencidosJob };
 }
 
 export { SupabaseStorageService, BUCKET_ADJUNTOS };

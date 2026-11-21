@@ -160,15 +160,18 @@ const server = app.listen(env.PORT, () => {
   console.log(`[server] UNIMARapp BFF corriendo en http://localhost:${env.PORT} (${env.NODE_ENV})`);
 });
 
-// Inicia los jobs en background (recordatorios de calendario + recordatorio mensual de cuotas).
+// Inicia los jobs en background (recordatorios de calendario, cuotas y
+// archivado automático de comunicados vencidos).
 calendarioModule.recordatoriosJob.iniciar();
 notificacionesModule.recordatorioCuotasJob.iniciar();
+comunicacionesModule.archivarVencidosJob.iniciar();
 
 // ─── Shutdown gracioso ───
 const shutdown = async (signal: string) => {
   console.log(`[server] ${signal} recibido. Cerrando conexiones...`);
   calendarioModule.recordatoriosJob.detener();
   notificacionesModule.recordatorioCuotasJob.detener();
+  comunicacionesModule.archivarVencidosJob.detener();
   server.close(async () => {
     await pool.end();
     process.exit(0);

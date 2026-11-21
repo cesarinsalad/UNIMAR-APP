@@ -3,7 +3,7 @@ import type { UnitOfWork } from '../../../shared/kernel/unitOfWork';
 import type { EventBus } from '../../../shared/kernel/eventos';
 import { BadRequestError, ForbiddenError, NotFoundError } from '../../../shared/errors';
 import type { IComunicadoRepository } from '../domain/ports';
-import type { Comunicado } from '../domain/comunicado';
+import { resolverExpiraAt, type Comunicado } from '../domain/comunicado';
 
 /**
  * Caso de uso: aprobar un comunicado PENDIENTE.
@@ -43,13 +43,29 @@ export class AprobarComunicado {
         throw new BadRequestError('Solo se puede aprobar un comunicado en revisión');
       }
 
+      const ahora = new Date();
+      // Preserva una programación/fecha ya guardada en el borrador cuando el
+      // aprobador no las envía; si no hay ninguna, aplica la vigencia estándar.
+      const programadoPara =
+        input.programadoPara !== undefined
+          ? input.programadoPara
+          : existente.programadoPara?.toISOString() ?? null;
+      const expiraAt = resolverExpiraAt({
+        expiraAt:
+          input.expiraAt !== undefined
+            ? input.expiraAt
+            : existente.expiraAt?.toISOString() ?? null,
+        programadoPara,
+        ahora,
+      });
+
       const actualizado = await this.repo.transicionarEstado(tx, id, {
         estado: 'PUBLICADO',
         aprobadoPor: claims.sub,
-        publicadoAt: new Date(),
+        publicadoAt: ahora,
         motivoRechazo: null,
-        programadoPara: input.programadoPara,
-        expiraAt: input.expiraAt,
+        programadoPara,
+        expiraAt,
       });
 
       if (!actualizado) {

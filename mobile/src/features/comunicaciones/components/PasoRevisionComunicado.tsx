@@ -113,6 +113,9 @@ export function PasoRevisionComunicado({
           ? 'Los cambios se aplican al comunicado actual.'
           : 'Se guardará como borrador. Podrás solicitar revisión desde Gestión.'}
       </ThemedText>
+      <ThemedText variant="caption" tone="tertiary" style={estilos.notaVigencia}>
+        Los comunicados se archivan automáticamente un mes después de publicarse.
+      </ThemedText>
     </ScrollView>
   );
 }
@@ -160,5 +163,9 @@ const estilos = StyleSheet.create({
   nota: {
     textAlign: 'center',
     marginTop: -spacing.sm,
+  },
+  notaVigencia: {
+    textAlign: 'center',
+    marginTop: -spacing.md,
   },
 });

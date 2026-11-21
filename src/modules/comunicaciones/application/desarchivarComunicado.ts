@@ -38,6 +38,10 @@ export class DesarchivarComunicado {
         estado: 'BORRADOR',
         aprobadoPor: null,
         publicadoAt: null,
+        // Un futuro pase a PUBLICADO debe estrenar ventana nueva: no se
+        // arrastran la caducidad ni la programación de la vida anterior.
+        programadoPara: null,
+        expiraAt: null,
       });
 
       if (!restaurado) {

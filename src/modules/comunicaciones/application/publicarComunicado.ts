@@ -3,7 +3,7 @@ import type { UnitOfWork } from '../../../shared/kernel/unitOfWork';
 import type { EventBus } from '../../../shared/kernel/eventos';
 import { BadRequestError, ForbiddenError, NotFoundError } from '../../../shared/errors';
 import type { IComunicadoRepository } from '../domain/ports';
-import type { Comunicado } from '../domain/comunicado';
+import { resolverExpiraAt, type Comunicado } from '../domain/comunicado';
 
 /**
  * Caso de uso: publicación directa por parte del ADMIN.
@@ -40,13 +40,27 @@ export class PublicarComunicado {
         throw new BadRequestError('Solo se puede publicar directamente desde BORRADOR');
       }
 
+      const ahora = new Date();
+      const programadoPara =
+        input.programadoPara !== undefined
+          ? input.programadoPara
+          : existente.programadoPara?.toISOString() ?? null;
+      const expiraAt = resolverExpiraAt({
+        expiraAt:
+          input.expiraAt !== undefined
+            ? input.expiraAt
+            : existente.expiraAt?.toISOString() ?? null,
+        programadoPara,
+        ahora,
+      });
+
       const actualizado = await this.repo.transicionarEstado(tx, id, {
         estado: 'PUBLICADO',
         aprobadoPor: claims.sub,
-        publicadoAt: new Date(),
+        publicadoAt: ahora,
         motivoRechazo: null,
-        programadoPara: input.programadoPara,
-        expiraAt: input.expiraAt,
+        programadoPara,
+        expiraAt,
       });
 
       if (!actualizado) {

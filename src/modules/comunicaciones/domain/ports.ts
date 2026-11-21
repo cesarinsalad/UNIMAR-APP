@@ -65,6 +65,14 @@ export interface IComunicadoRepository {
   contarPorEstado(tx: DbTx): Promise<Record<Estado, number>>;
 
   /**
+   * Archiva los PUBLICADO cuya ventana de visibilidad ya venció y devuelve
+   * cuántos pasaron a ARCHIVADO. Lo ejecuta el job del sistema dentro de
+   * `uow.run`; la función SQL es SECURITY DEFINER porque sin claims la
+   * política de UPDATE no permitiría tocar filas ajenas. Nunca borra.
+   */
+  archivarVencidos(tx: DbTx): Promise<number>;
+
+  /**
    * Agregados de lectura/audiencia de los publicados en los últimos
    * `dias`, calculados por la función SECURITY DEFINER
    * `alcance_comunicados`. La función aplica el alcance por rol sin exponer

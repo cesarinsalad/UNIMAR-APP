@@ -92,6 +92,7 @@ function makeRepos(store: Store) {
     registrarLectura: async () => undefined,
     contar: async () => 0,
     contarPorEstado: async () => ({ BORRADOR: 0, PENDIENTE: 0, PUBLICADO: 0, ARCHIVADO: 0 }),
+    archivarVencidos: async () => 0,
     contarLecturas: async () => 0,
     listarAlcanceComunicados: async () => [],
     asignarPortada: async (_tx, id, imagenPath, imagenPie) => {

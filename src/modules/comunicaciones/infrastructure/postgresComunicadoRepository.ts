@@ -223,6 +223,16 @@ export class PostgresComunicadoRepository implements IComunicadoRepository {
     return result.rows[0]?.n ?? 0;
   }
 
+  async archivarVencidos(tx: DbTx): Promise<number> {
+    // SECURITY DEFINER: el job corre sin claims (uow.run), así que la RLS de
+    // UPDATE no dejaría archivar filas de otros autores. La función solo toca
+    // PUBLICADO con expira_at <= now() y devuelve el conteo archivado.
+    const result = await tx.query<{ n: number }>(
+      'SELECT public.archivar_comunicados_vencidos() AS n',
+    );
+    return result.rows[0]?.n ?? 0;
+  }
+
   async contarPorEstado(tx: DbTx): Promise<Record<Estado, number>> {
     const conteos = Object.fromEntries(ESTADOS.map((e) => [e, 0])) as Record<Estado, number>;
     const result = await tx.query<{ estado: Estado; n: number }>(

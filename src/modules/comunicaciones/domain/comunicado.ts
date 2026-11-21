@@ -37,6 +37,47 @@ export const CATEGORIAS = [
 ] as const;
 export type Categoria = (typeof CATEGORIAS)[number];
 
+/**
+ * Vigencia por defecto de un comunicado publicado. La caducidad se cuenta
+ * desde `programado_para` (si existe) o desde la publicación.
+ */
+export const VIGENCIA_MESES = 1;
+
+/**
+ * Suma meses calendario en UTC conservando el día cuando existe en el mes
+ * destino (31 de enero + 1 mes = 28/29 de febrero, no 3 de marzo).
+ */
+export function calcularExpiraAt(base: Date, meses = VIGENCIA_MESES): Date {
+  const resultado = new Date(base.getTime());
+  const dia = resultado.getUTCDate();
+  resultado.setUTCDate(1);
+  resultado.setUTCMonth(resultado.getUTCMonth() + meses);
+  const ultimoDiaDelMes = new Date(
+    Date.UTC(resultado.getUTCFullYear(), resultado.getUTCMonth() + 1, 0),
+  ).getUTCDate();
+  resultado.setUTCDate(Math.min(dia, ultimoDiaDelMes));
+  return resultado;
+}
+
+/**
+ * Resuelve la fecha de expiración de una publicación.
+ *
+ * Prioridad: override explícito del cliente → fecha ya guardada en el
+ * borrador → un mes desde la activación (`programado_para` o `ahora`).
+ * Devuelve ISO string porque es el formato que acepta el repositorio.
+ */
+export function resolverExpiraAt(input: {
+  expiraAt?: string | null;
+  programadoPara?: string | null;
+  ahora?: Date;
+}): string {
+  if (input.expiraAt) return input.expiraAt;
+  const base = input.programadoPara
+    ? new Date(input.programadoPara)
+    : input.ahora ?? new Date();
+  return calcularExpiraAt(base).toISOString();
+}
+
 export interface Comunicado {
   id: string;
   titulo: string;
@@ -47,6 +88,11 @@ export interface Comunicado {
   motivoRechazo: string | null;
   publicadoAt: Date | null;
   programadoPara: Date | null;
+  /**
+   * Fin de la ventana visible. En PUBLICADO ya no es nullable: la migración
+   * de caducidad rellena un mes por defecto y el job archiva al vencer.
+   * Puede seguir siendo null en BORRADOR/PENDIENTE (aún no publicado).
+   */
   expiraAt: Date | null;
   /** Ruta del asset de portada en el bucket de adjuntos (image/png|jpeg,
    *  registrado como adjunto del propio comunicado). null = sin portada. */

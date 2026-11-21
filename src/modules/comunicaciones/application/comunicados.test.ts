@@ -116,6 +116,10 @@ function makeRepo(
       calls.push({ method: 'contarPorEstado', args: [] });
       return { BORRADOR: store && store.estado === 'BORRADOR' ? 1 : 0, PENDIENTE: 0, PUBLICADO: 0, ARCHIVADO: 0 };
     },
+    archivarVencidos: async (_tx) => {
+      calls.push({ method: 'archivarVencidos', args: [] });
+      return 0;
+    },
     actualizar: async (tx, id, input) => {
       calls.push({ method: 'actualizar', args: [id, input] });
       return store ? ({ ...store, ...input } as Comunicado) : null;

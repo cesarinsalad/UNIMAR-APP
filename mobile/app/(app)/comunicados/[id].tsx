@@ -292,7 +292,7 @@ function DetalleLector({
                 ? `Publicado el ${FORMATO_FECHA_LARGA.format(new Date(comunicado.publicadoAt))}`
                 : null}
               {comunicado.expiraAt && comunicado.estado !== 'ARCHIVADO'
-                ? ` · Vigente hasta ${FORMATO_FECHA_LARGA.format(new Date(comunicado.expiraAt))}`
+                ? ` · Se archivará el ${FORMATO_FECHA_LARGA.format(new Date(comunicado.expiraAt))}`
                 : null}
             </ThemedText>
           </View>
