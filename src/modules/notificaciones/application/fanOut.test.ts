@@ -13,12 +13,92 @@ import { FanOutComunicadoRechazado } from './fanOutComunicadoRechazado';
 interface UsuarioFake {
   id: string;
   decanatoId: number | null;
+  carreraId?: number | null;
+  trimestre?: number | null;
+  esEgresado?: boolean;
   rol?: 'ESTUDIANTE' | 'PROFESOR' | 'ADMIN';
 }
+
+const CARRERAS_DECANATOS: Record<number, number> = {
+  8: 3,
+  10: 5,
+  11: 5,
+};
 
 function makeTx(usuarios: UsuarioFake[]): DbTx {
   const query = async (sql: string, params: unknown[]) => {
     const autorId = params[0] as string;
+    if (sql.includes('FROM usuarios u') && !sql.includes('decanato_id = ANY')) {
+      // Consulta parametrizada de segmentación multinivel (o solo trimestres/carreras).
+      let idx = 1;
+      const soloEstudiantes = sql.includes("r.nombre = 'ESTUDIANTE'");
+      const carreraIds = sql.includes('u.carrera_id = ANY') ? (params[idx++] as number[]) : null;
+      const trimestres = sql.includes('EGRESADO') ? (params[idx] as string[]) : null;
+      const rows = usuarios
+        .filter((u) => {
+          if (u.id === autorId) return false;
+          if (soloEstudiantes && (u.rol ?? 'ESTUDIANTE') !== 'ESTUDIANTE') return false;
+          if (carreraIds) {
+            if (soloEstudiantes) {
+              if (u.carreraId == null || !carreraIds.includes(u.carreraId)) return false;
+            } else {
+              const restringe =
+                u.decanatoId !== null &&
+                carreraIds.some((cid) => CARRERAS_DECANATOS[cid] === u.decanatoId);
+              if (restringe && (u.carreraId == null || !carreraIds.includes(u.carreraId))) {
+                return false;
+              }
+            }
+          }
+          if (trimestres) {
+            const clave = u.esEgresado
+              ? 'EGRESADO'
+              : u.trimestre != null
+                ? String(u.trimestre)
+                : null;
+            if (!clave || !trimestres.includes(clave)) return false;
+          }
+          return true;
+        })
+        .map((u) => ({ id: u.id }));
+      return { rows };
+    }
+    if (sql.includes('FROM usuarios u') && sql.includes('decanato_id = ANY')) {
+      let idx = 1;
+      const decanatos = params[idx++] as number[];
+      const soloEstudiantes = sql.includes("r.nombre = 'ESTUDIANTE'");
+      const carreraIds = sql.includes('u.carrera_id = ANY') ? (params[idx++] as number[]) : null;
+      const trimestres = sql.includes('EGRESADO') ? (params[idx] as string[]) : null;
+      const rows = usuarios
+        .filter((u) => {
+          if (u.id === autorId) return false;
+          if (u.decanatoId === null || !decanatos.includes(u.decanatoId)) return false;
+          if (soloEstudiantes && (u.rol ?? 'ESTUDIANTE') !== 'ESTUDIANTE') return false;
+          if (carreraIds) {
+            if (soloEstudiantes) {
+              if (u.carreraId == null || !carreraIds.includes(u.carreraId)) return false;
+            } else {
+              const restringe = carreraIds.some(
+                (cid) => CARRERAS_DECANATOS[cid] === u.decanatoId,
+              );
+              if (restringe && (u.carreraId == null || !carreraIds.includes(u.carreraId))) {
+                return false;
+              }
+            }
+          }
+          if (trimestres) {
+            const clave = u.esEgresado
+              ? 'EGRESADO'
+              : u.trimestre != null
+                ? String(u.trimestre)
+                : null;
+            if (!clave || !trimestres.includes(clave)) return false;
+          }
+          return true;
+        })
+        .map((u) => ({ id: u.id }));
+      return { rows };
+    }
     if (sql.includes('decanato_id = ANY')) {
       const decanatos = params[1] as number[];
       const soloEstudiantes = sql.includes("r.nombre = 'ESTUDIANTE'");
@@ -242,6 +322,91 @@ describe('FanOutComunicadoPublicado', () => {
 
     await job!();
     expect(enviar).not.toHaveBeenCalled();
+  });
+
+  it('segmentación: multi-decanato aplica refinamiento por decanato en carreras', async () => {
+    const usuarios: UsuarioFake[] = [
+      { id: 'autor-1', decanatoId: null, rol: 'ADMIN' },
+      { id: 'sis', decanatoId: 5, carreraId: 10, trimestre: 12 },
+      { id: 'ind', decanatoId: 5, carreraId: 11, trimestre: 12 },
+      { id: 'post', decanatoId: 6, carreraId: null, trimestre: 1 },
+      { id: 'der', decanatoId: 4, carreraId: 7, trimestre: 5 },
+    ];
+    const { crearMasivo, repo } = makeNotifRepo();
+    const { repo: dispRepo } = makeDispRepo({});
+    const { service: push } = makePush();
+
+    const handler = new FanOutComunicadoPublicado(repo, dispRepo, push, makeUow());
+    await handler.manejar({
+      tipo: 'COMUNICADO_PUBLICADO',
+      tx: makeTx(usuarios),
+      comunicadoId: 'com-id',
+      titulo: 'Posgrado + Sistemas',
+      autorId: 'autor-1',
+      decanatoIds: [5, 6],
+      carreraIds: [10],
+      trimestres: [],
+    });
+
+    const args = crearMasivo.mock.calls[0]![1] as unknown as { usuarioIds: string[] };
+    expect(args.usuarioIds.sort()).toEqual(['post', 'sis']);
+  });
+
+  it('segmentación: GLOBAL solo para egresados excluye estudiantes regulares', async () => {
+    const usuarios: UsuarioFake[] = [
+      { id: 'autor-1', decanatoId: null, rol: 'ADMIN' },
+      { id: 'est-12', decanatoId: 5, carreraId: 10, trimestre: 12, esEgresado: false },
+      { id: 'egr-5', decanatoId: 5, carreraId: 10, trimestre: null, esEgresado: true },
+      { id: 'egr-3', decanatoId: 3, carreraId: 8, trimestre: null, esEgresado: true },
+    ];
+    const { crearMasivo, repo } = makeNotifRepo();
+    const { repo: dispRepo } = makeDispRepo({});
+    const { service: push } = makePush();
+
+    const handler = new FanOutComunicadoPublicado(repo, dispRepo, push, makeUow());
+    await handler.manejar({
+      tipo: 'COMUNICADO_PUBLICADO',
+      tx: makeTx(usuarios),
+      comunicadoId: 'com-id',
+      titulo: 'Acto de egresados',
+      autorId: 'autor-1',
+      decanatoIds: [],
+      carreraIds: [],
+      trimestres: ['EGRESADO'],
+    });
+
+    const args = crearMasivo.mock.calls[0]![1] as unknown as { usuarioIds: string[] };
+    expect(args.usuarioIds.sort()).toEqual(['egr-3', 'egr-5']);
+  });
+
+  it('segmentación: aviso por carrera y trimestre solo notifica a estudiantes exactos', async () => {
+    const usuarios: UsuarioFake[] = [
+      { id: 'autor-1', decanatoId: 5 },
+      { id: 'sis-11', decanatoId: 5, carreraId: 10, trimestre: 11, rol: 'ESTUDIANTE' },
+      { id: 'sis-12', decanatoId: 5, carreraId: 10, trimestre: 12, rol: 'ESTUDIANTE' },
+      { id: 'ind-12', decanatoId: 5, carreraId: 11, trimestre: 12, rol: 'ESTUDIANTE' },
+      { id: 'sis-egr', decanatoId: 5, carreraId: 10, trimestre: null, esEgresado: true, rol: 'ESTUDIANTE' },
+      { id: 'prof-5', decanatoId: 5, carreraId: 10, trimestre: 12, rol: 'PROFESOR' },
+    ];
+    const { crearMasivo, repo } = makeNotifRepo();
+    const { repo: dispRepo } = makeDispRepo({});
+    const { service: push } = makePush();
+
+    const handler = new FanOutComunicadoPublicado(repo, dispRepo, push, makeUow());
+    await handler.manejar({
+      tipo: 'COMUNICADO_PUBLICADO',
+      tx: makeTx(usuarios),
+      comunicadoId: 'com-id',
+      titulo: 'Defensa Sistemas',
+      autorId: 'autor-1',
+      tipoComunicado: 'AVISO_DECANATO',
+      decanatoIds: [5],
+      carreraIds: [10],
+      trimestres: ['12', 'EGRESADO'],
+    });
+
+    const args = crearMasivo.mock.calls[0]![1] as unknown as { usuarioIds: string[] };
+    expect(args.usuarioIds.sort()).toEqual(['sis-12', 'sis-egr']);
   });
 });
 
