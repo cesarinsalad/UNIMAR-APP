@@ -44,9 +44,12 @@ API institucional a través del BFF.
   escalera editorial es `ADMIN > COMUNICADOR > lectores`, donde `ADMIN` es la
   **Dirección de Comunicación** (aprueba/rechaza/publica) y los lectores son
   `ESTUDIANTE`, `PROFESOR` y `PERSONAL`. `ADMIN_SISTEMA` es un rol ortogonal:
-  administra usuarios/roles/permisos y **no hereda** permisos editoriales. El
-  rol se deriva siempre del JWT, nunca del cliente. Los roles no-estudiante se
-  pre-aprovisionan por seed/administración; el login nunca los sobrescribe.
+  administra usuarios, roles y adscripción decanal vía `/api/v1/admin` (con
+  protección anti-autodegradación y preservación de al menos un `ADMIN_SISTEMA`
+  activo) y **no hereda** permisos editoriales. El rol se deriva siempre del
+  JWT, nunca del cliente. Los roles no-estudiante se pre-aprovisionan por seed
+  o desde `/admin`; el login nunca sobrescribe el rol ni el `decanato_id` de los
+  roles no-estudiante.
 - **ABAC** (en PostgreSQL con RLS): segmentación por decanato.
   - Lectura: todo COMUNICADO vigente es legible por la comunidad; sus
     audiencias solo determinan notificación/destacado. Los AVISOS DE DECANATO
@@ -171,6 +174,14 @@ Notas de modelado:
 - `evento_recordatorios_enviados`: solo en modo sistema (sin claims).
 - `cuota_recordatorios_enviados`: solo en modo sistema (sin claims).
 - `notificaciones`, `comunicado_lecturas`, `dispositivos`: solo filas propias.
+- `usuarios` y `roles`: `SELECT` habilitado para `app_bff` (JOINs de autor,
+  resolución de cédula, jobs y consola de `ADMIN_SISTEMA`); `INSERT` en
+  `usuarios` solo en modo sistema o `ADMIN_SISTEMA`; `UPDATE` en `usuarios`
+  permitido a modo sistema, `ADMIN_SISTEMA` o el propio usuario (para sus
+  `preferencias`), resguardado por el trigger `proteger_campos_admin_usuario()`
+  que bloquea cambios de rol/decanato/identidad por otros roles y prohíbe la
+  autodegradación de `ADMIN_SISTEMA`; `DELETE` en `usuarios` y escrituras en
+  `roles` restringidos a modo sistema.
 - **`dispositivos` — excepción controlada de elevación:** la reasignación de un
   `push_token` al usuario activo (caso "mismo dispositivo físico, nuevo login")
   se hace exclusivamente vía la función `public.reasignar_dispositivo`

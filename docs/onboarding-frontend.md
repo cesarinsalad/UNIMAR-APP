@@ -145,14 +145,24 @@ enviarlo en el header `Authorization` de los demás requests.
 (Todas las contraseñas: `unimar123`)
 
 > `ADMIN` en este contrato significa **Dirección de Comunicación**.
-> `ADMIN_SISTEMA` no accede a la consola editorial ni a sus endpoints; su
-> gestión de usuarios/roles/permisos queda para una fase futura.
+> `ADMIN_SISTEMA` no accede a la consola editorial ni a sus endpoints; opera
+> su consola propia `/admin` sobre `/api/v1/admin`.
 
 #### Preferencias de usuario
 | Método | Ruta | Rol | Descripción |
 |--------|------|-----|-------------|
 | GET | `/preferencias` | todos | Devuelve `{ recordatorioCuotas: boolean }` del usuario autenticado. |
 | PATCH | `/preferencias` | ESTUDIANTE | Body: `{ recordatorio_cuotas: boolean }`. Actualiza la preferencia y devuelve `{ recordatorioCuotas: boolean }`. |
+
+#### Administración de usuarios y roles (`ADMIN_SISTEMA`)
+| Método | Ruta | Rol | Descripción |
+|--------|------|-----|-------------|
+| GET | `/admin/usuarios?q=&rol=&decanato_id=&limit=&offset=` | `ADMIN_SISTEMA` | Lista y filtra usuarios por nombre/cédula/correo (`q`), `rol` y `decanato_id`. Devuelve `{ items, total }` en camelCase (`id`, `cedula`, `nombre`, `email`, `rol`, `decanatoId`, `decanatoNombre`, `createdAt`). |
+| GET | `/admin/roles/resumen` | `ADMIN_SISTEMA` | Devuelve `{ totalUsuarios, porRol: [{ rol, total }] }`. |
+| POST | `/admin/usuarios` | `ADMIN_SISTEMA` | Pre-aprovisiona un usuario. Body (`snake_case`): `{ cedula, nombre, email?, rol, decanato_id }`. `409` si la cédula ya existe. |
+| PATCH | `/admin/usuarios/:id` | `ADMIN_SISTEMA` | Actualiza `rol`, `decanato_id`, `nombre` o `email`. Devuelve `403` si intenta cambiar su propio rol y `409` si intenta degradar al último `ADMIN_SISTEMA` activo. |
+
+> Regla de adscripción decanal: `ESTUDIANTE`, `PROFESOR` y `COMUNICADOR` requieren `decanato_id` válido; `PERSONAL`, `ADMIN` y `ADMIN_SISTEMA` requieren `decanato_id: null`. El nuevo rol o decanato se refleja en el JWT al próximo inicio de sesión.
 
 ---
 
@@ -374,19 +384,20 @@ El rol se deriva del JWT; la UI debe ocultar/mostrar acciones según el rol.
 **Roles lectores:** `ESTUDIANTE`, `PROFESOR` y `PERSONAL`.
 - `PROFESOR` ve su decanato + global.
 - `PERSONAL` no pertenece a un decanato: solo ve contenido global.
-- `ADMIN_SISTEMA` es ortogonal a la editorial: administra usuarios/roles/permisos
-  (función futura) y **no** hereda permisos de `ADMIN`.
+- `ADMIN_SISTEMA` es ortogonal a la editorial: administra usuarios, roles y
+  adscripción decanal desde su consola propia (`/admin`) y **no** hereda
+  permisos de `ADMIN`.
 
 Acciones actuales:
 - Solo `COMUNICADOR`/`ADMIN`: crear/editar comunicados y eventos oficiales.
 - `COMUNICADOR`: además, crear y publicar directamente sus **Avisos de Decanato**.
 - Solo `ADMIN`: aprobar/rechazar/publicar comunicados normales, crear institucionales/feriados.
+- `ADMIN_SISTEMA`: acceso exclusivo a `/admin` (directorio de usuarios, pre-aprovisionamiento, edición de rol/decanato y catálogo de roles), sin acceso a las vistas editoriales ni estudiantiles.
 - `ESTUDIANTE`: académico, cuotas y experiencia completa de la app.
-- `PROFESOR`, `PERSONAL` y `ADMIN_SISTEMA`: por ahora la app muestra una pantalla
-  única **“En desarrollo”** con cierre de sesión. No tienen funciones propias.
+- `PROFESOR` y `PERSONAL`: por ahora la app muestra una pantalla única **“En desarrollo”** con cierre de sesión. No tienen funciones propias.
 - Roles con app habilitada (`ESTUDIANTE`, `COMUNICADOR`, `ADMIN`): bandeja de
   notificaciones y eventos personales.
-- Web: solo `COMUNICADOR` y `ADMIN`; el resto se bloquea como los estudiantes.
+- Web: `COMUNICADOR` y `ADMIN` entran a `/gestion`; `ADMIN_SISTEMA` entra a `/admin`; los roles lectores se bloquean en navegador.
 
 ### Audiencias: notificación vs lectura
 En eventos oficiales y en la **notificación/destacado** de comunicados, la
