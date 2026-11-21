@@ -99,7 +99,6 @@ export function clampAudiencia(
   tipo: TipoComunicado = 'COMUNICADO',
 ): number[] {
   // Un aviso siempre pertenece al decanato emisor; no existe aviso global.
-  // ADMIN puede editar uno existente, pero el servidor solo acepta [emisor].
   if (tipo === 'AVISO_DECANATO') {
     return rol === 'COMUNICADOR' && decanato_id !== null
       ? [decanato_id]

@@ -191,14 +191,20 @@ export async function urlPortada(id: string): Promise<{ url: string }> {
   return data;
 }
 
-/** GET /comunicados/:id/estadisticas → { lecturas, interesados } (autor, ADMIN
- *  o COMUNICADOR de la audiencia; 403 demás). Solo agregados, nunca lectores. */
-export async function estadisticasComunicado(
-  id: string,
-): Promise<{ lecturas: number; interesados: number }> {
-  const { data } = await api.get<{ lecturas: number; interesados: number }>(
-    `/comunicados/${id}/estadisticas`,
-  );
+export interface EstadisticasComunicado {
+  lecturas: number;
+  interesados: number;
+  /**
+   * Tamaño de la comunidad destinataria según la segmentación del
+   * comunicado/aviso. Es el denominador de la recepción.
+   */
+  audiencia: number;
+}
+
+/** GET /comunicados/:id/estadisticas (autor, ADMIN o COMUNICADOR de la
+ *  audiencia; 403 demás). Solo agregados, nunca identidades. */
+export async function estadisticasComunicado(id: string): Promise<EstadisticasComunicado> {
+  const { data } = await api.get<EstadisticasComunicado>(`/comunicados/${id}/estadisticas`);
   return data;
 }
 

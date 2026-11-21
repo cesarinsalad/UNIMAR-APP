@@ -175,12 +175,8 @@ describe.skipIf(!RUN_DB_TESTS)('Repo Comunicados: alcance agregado', () => {
       const adminRows = await repo.listarAlcanceComunicados(tx, 30);
       const adminTitulos = adminRows
         .filter((i) => i.titulo.startsWith(marker))
-        .map((i) => i.titulo)
-        .sort();
-      expect(adminTitulos).toEqual([`${marker} aviso3`, `${marker} aviso5`]);
-      const aviso5Row = adminRows.find((i) => i.titulo === `${marker} aviso5`);
-      expect(aviso5Row?.audiencia).toBeGreaterThanOrEqual(1);
-      expect(aviso5Row?.id).toBe(aviso5.rows[0]!.id);
+        .map((i) => i.titulo);
+      expect(adminTitulos).toEqual([]);
 
       await setClaims(c, com5Id, 'COMUNICADOR', 5);
       const comRows = await repo.listarAlcanceComunicados(tx, 30);
@@ -188,6 +184,16 @@ describe.skipIf(!RUN_DB_TESTS)('Repo Comunicados: alcance agregado', () => {
         .filter((i) => i.titulo.startsWith(marker))
         .map((i) => i.titulo);
       expect(comTitulos).toEqual([`${marker} aviso5`]);
+      const aviso5Row = comRows.find((i) => i.titulo === `${marker} aviso5`);
+      expect(aviso5Row?.audiencia).toBeGreaterThanOrEqual(1);
+      expect(aviso5Row?.id).toBe(aviso5.rows[0]!.id);
+
+      await setClaims(c, com3Id, 'COMUNICADOR', 3);
+      const com3Rows = await repo.listarAlcanceComunicados(tx, 30);
+      const com3Titulos = com3Rows
+        .filter((i) => i.titulo.startsWith(marker))
+        .map((i) => i.titulo);
+      expect(com3Titulos).toEqual([`${marker} aviso3`]);
     });
   });
 

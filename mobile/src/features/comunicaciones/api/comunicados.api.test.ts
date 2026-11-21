@@ -137,12 +137,15 @@ describe('comunicados.api — contrato de tipo', () => {
     expect(mockApi.delete).toHaveBeenCalledWith('/comunicados/com-1/interes');
   });
 
-  it('estadísticas expone lecturas + interesados (solo agregados)', async () => {
-    mockApi.get.mockResolvedValue({ data: { lecturas: 10, interesados: 4 } });
+  it('estadísticas expone lecturas + interesados + audiencia (solo agregados)', async () => {
+    mockApi.get.mockResolvedValue({
+      data: { lecturas: 10, interesados: 4, audiencia: 20 },
+    });
 
     await expect(estadisticasComunicado('com-1')).resolves.toEqual({
       lecturas: 10,
       interesados: 4,
+      audiencia: 20,
     });
     expect(mockApi.get).toHaveBeenCalledWith('/comunicados/com-1/estadisticas');
   });

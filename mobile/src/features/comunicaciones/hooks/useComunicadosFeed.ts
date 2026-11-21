@@ -28,8 +28,8 @@ export function useComunicadosFeed(
         estado: 'PUBLICADO',
         categoria: categoria ?? undefined,
         q: q ?? undefined,
-        // En la consola el ADMIN debe ver también los avisos publicados;
-        // en el feed personal quedan excluidos.
+        // Para COMUNICADOR acota la consola a autores de su decanato;
+        // para ADMIN el BFF excluye avisos tanto en feed como en consola.
         gestion: gestion || undefined,
         limit: PAGE_SIZE_COMUNICADOS,
         offset: pageParam as number,

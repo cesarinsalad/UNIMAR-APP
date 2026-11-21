@@ -169,6 +169,19 @@ export interface AlcanceComunicado {
   audiencia: number;
 }
 
+/**
+ * Estadísticas de una publicación para la consola de gestión.
+ *
+ * `audiencia` es el tamaño de la comunidad destinataria según la
+ * segmentación (no expone identidades). La recepción y el interés se
+ * derivan en el cliente: lecturas/audiencia e interesados/lecturas.
+ */
+export interface EstadisticasComunicado {
+  lecturas: number;
+  interesados: number;
+  audiencia: number;
+}
+
 /** Input para crear un comunicado (viene validado por Zod en la capa HTTP). */
 export interface CrearComunicadoInput {
   titulo: string;

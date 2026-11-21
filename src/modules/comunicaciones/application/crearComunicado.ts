@@ -17,9 +17,9 @@ import { validarCarrerasEnDecanatos } from './validarAudiencia';
  * decanato; nunca puede crear un comunicado sin audiencia (eso sería GLOBAL).
  * El ADMIN sí puede publicar a cualquier audiencia, incluida [] para GLOBAL.
  *
- * Los AVISOS son todavía más estrictos: solo los emite un COMUNICADOR con
- * decanato, el emisor se deriva del JWT y no admiten programación ni
- * caducidad personalizada. El ADMIN puede supervisarlos, no emitirlos.
+ * Los AVISOS son todavía más estrictos: solo los emite y gestiona un
+ * COMUNICADOR con decanato, el emisor se deriva del JWT y no admiten
+ * programación ni caducidad personalizada. El ADMIN no los ve ni los gestiona.
  */
 export class CrearComunicado {
   constructor(

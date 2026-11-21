@@ -183,4 +183,40 @@ describe('visibleEnColaGestion', () => {
     expect(visibleEnColaGestion({ estado: 'PUBLICADO', autorId: 'otro' }, 'admin')).toBe(true);
     expect(visibleEnColaGestion({ estado: 'ARCHIVADO', autorId: 'otro' }, 'admin')).toBe(true);
   });
+
+  it('oculta AVISO_DECANATO para ADMIN en cualquier estado', () => {
+    for (const estado of ['BORRADOR', 'PENDIENTE', 'PUBLICADO', 'ARCHIVADO'] as const) {
+      expect(
+        visibleEnColaGestion(
+          { estado, autorId: 'com-5', tipo: 'AVISO_DECANATO' },
+          'admin',
+          'ADMIN',
+        ),
+      ).toBe(false);
+    }
+  });
+
+  it('permite AVISO_DECANATO para COMUNICADOR (no borrador o propio borrador)', () => {
+    expect(
+      visibleEnColaGestion(
+        { estado: 'PUBLICADO', autorId: 'com-5', tipo: 'AVISO_DECANATO' },
+        'com-5b',
+        'COMUNICADOR',
+      ),
+    ).toBe(true);
+    expect(
+      visibleEnColaGestion(
+        { estado: 'BORRADOR', autorId: 'com-5', tipo: 'AVISO_DECANATO' },
+        'com-5',
+        'COMUNICADOR',
+      ),
+    ).toBe(true);
+    expect(
+      visibleEnColaGestion(
+        { estado: 'BORRADOR', autorId: 'com-5', tipo: 'AVISO_DECANATO' },
+        'com-5b',
+        'COMUNICADOR',
+      ),
+    ).toBe(false);
+  });
 });

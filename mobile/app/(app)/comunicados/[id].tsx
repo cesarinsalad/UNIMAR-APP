@@ -116,6 +116,7 @@ function VerLecturas({
       comunicado.autorId === usuario?.id,
       comunicado.decanatoIds,
       usuario?.decanato_id ?? null,
+      comunicado.tipo,
     ),
   );
 

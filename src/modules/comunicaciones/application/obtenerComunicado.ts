@@ -23,6 +23,10 @@ export class ObtenerComunicado {
         throw new NotFoundError('Comunicado no encontrado');
       }
 
+      if (comunicado.tipo === 'AVISO_DECANATO' && claims.role === 'ADMIN') {
+        throw new NotFoundError('Comunicado no encontrado');
+      }
+
       if (comunicado.estado === 'BORRADOR' && comunicado.autorId !== claims.sub) {
         throw new NotFoundError('Comunicado no encontrado');
       }

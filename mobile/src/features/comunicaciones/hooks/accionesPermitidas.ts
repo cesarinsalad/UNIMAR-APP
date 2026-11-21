@@ -27,15 +27,16 @@ const NADA: AccionesComunicado = {
  * RBAC UI de comunicados — espejo de las reglas del BFF (comunicadosRoutes +
  * casos de uso + RLS). OCULTAR aquí es UX: la seguridad real se aplica en el
  * servidor (403/400). Opciones:
- *  - editar: autor o ADMIN, solo BORRADOR/PUBLICADO (ESTADOS_EDITABLES).
+ *  - editar: autor o ADMIN (solo comunicados normales), solo BORRADOR/PUBLICADO (ESTADOS_EDITABLES).
  *  - solicitar-revisión: autor, BORRADOR de un comunicado normal.
  *  - aprobar: ADMIN, PENDIENTE de un comunicado normal.
  *  - publicar: ADMIN para comunicados; autor COMUNICADOR para su aviso.
  *  - rechazar: ADMIN, PENDIENTE (con motivo).
- *  - archivar: autor o ADMIN, PUBLICADO.
- *  - desarchivar: autor o ADMIN, ARCHIVADO (vuelve a BORRADOR determinista).
- *  - eliminar (borrado lógico): autor o ADMIN, cualquier estado — es la
+ *  - archivar: autor o ADMIN (solo comunicados normales), PUBLICADO.
+ *  - desarchivar: autor o ADMIN (solo comunicados normales), ARCHIVADO (vuelve a BORRADOR determinista).
+ *  - eliminar (borrado lógico): autor o ADMIN (solo comunicados normales), cualquier estado — es la
  *    única salida para un BORRADOR/PENDIENTE de pruebas.
+ *  - Los avisos de decanato están reservados al decanato emisor: ADMIN no tiene acciones sobre ellos.
  */
 export function accionesPermitidas(input: {
   rol: Rol | null;
@@ -49,6 +50,7 @@ export function accionesPermitidas(input: {
 
   const esAdmin = rol === 'ADMIN';
   const esAviso = tipo === 'AVISO_DECANATO';
+  if (esAdmin && esAviso) return NADA;
   const puedeEscribir = esAdmin || (rol === 'COMUNICADOR' && esAutor);
   if (!puedeEscribir) return NADA;
 

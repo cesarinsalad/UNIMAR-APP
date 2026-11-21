@@ -37,6 +37,11 @@ export class EditarComunicado {
         throw new NotFoundError('Comunicado no encontrado');
       }
 
+      const esAviso = existente.tipo === 'AVISO_DECANATO';
+      if (esAviso && claims.role === 'ADMIN') {
+        throw new ForbiddenError('Solo el decanato emisor puede gestionar sus avisos');
+      }
+
       if (!EDITABLES.includes(existente.estado)) {
         throw new BadRequestError(
           `No se puede editar un comunicado en estado ${existente.estado}`,
@@ -58,7 +63,6 @@ export class EditarComunicado {
         }
       }
 
-      const esAviso = existente.tipo === 'AVISO_DECANATO';
       if (esAviso) {
         if (input.programadoPara != null || input.expiraAt != null) {
           throw new BadRequestError(

@@ -24,6 +24,9 @@ export class MarcarInteresComunicado {
     await this.uow.runAs(claims, async (tx) => {
       const comunicado = await this.repo.buscarPorId(tx, id);
       if (!comunicado) throw new NotFoundError('Comunicado no encontrado');
+      if (comunicado.tipo === 'AVISO_DECANATO' && claims.role === 'ADMIN') {
+        throw new NotFoundError('Comunicado no encontrado');
+      }
       if (comunicado.estado !== 'PUBLICADO') {
         throw new BadRequestError('Solo se puede confirmar interés en publicaciones publicadas');
       }

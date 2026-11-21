@@ -211,6 +211,10 @@ function makeRepo(
       calls.push({ method: 'contarInteresados', args: [id] });
       return 0;
     },
+    obtenerEstadisticas: async (tx, id) => {
+      calls.push({ method: 'obtenerEstadisticas', args: [id] });
+      return { lecturas: 0, interesados: 0, audiencia: 0 };
+    },
     listarAlcanceComunicados: async (_tx, dias) => {
       calls.push({ method: 'listarAlcanceComunicados', args: [dias] });
       return alcance;
@@ -517,6 +521,22 @@ describe('EditarComunicado', () => {
     expect(result.motivoRechazo).toBeNull();
   });
 
+  it('ADMIN no puede editar un aviso de decanato -> ForbiddenError', async () => {
+    const { repo } = makeRepo(
+      makeComunicado({
+        autorId: 'uuid-c',
+        tipo: 'AVISO_DECANATO',
+        decanatoEmisorId: 5,
+        estado: 'PUBLICADO',
+        decanatoIds: [5],
+      }),
+    );
+    const uc = new EditarComunicado(repo, makeUnitOfWork());
+    await expect(
+      uc.ejecutar(makeAdminClaims(), 'com-id', { titulo: 'Intento admin' }),
+    ).rejects.toThrow(ForbiddenError);
+  });
+
   it('No existe -> NotFoundError', async () => {
     const { repo } = makeRepo(null);
     const uc = new EditarComunicado(repo, makeUnitOfWork());
@@ -787,6 +807,19 @@ describe('ArchivarComunicado', () => {
     const uc = new ArchivarComunicado(repo, makeUnitOfWork());
     await expect(uc.ejecutar(makeComComunicador('uuid-c', 5), 'com-id')).rejects.toThrow(BadRequestError);
   });
+
+  it('ADMIN no puede archivar un aviso de decanato -> ForbiddenError', async () => {
+    const { repo } = makeRepo(
+      makeComunicado({
+        autorId: 'uuid-c',
+        tipo: 'AVISO_DECANATO',
+        decanatoEmisorId: 5,
+        estado: 'PUBLICADO',
+      }),
+    );
+    const uc = new ArchivarComunicado(repo, makeUnitOfWork());
+    await expect(uc.ejecutar(makeAdminClaims(), 'com-id')).rejects.toThrow(ForbiddenError);
+  });
 });
 
 describe('DesarchivarComunicado', () => {
@@ -809,6 +842,19 @@ describe('DesarchivarComunicado', () => {
     const uc = new DesarchivarComunicado(repo, makeUnitOfWork());
     const result = await uc.ejecutar(makeAdminClaims(), 'com-id');
     expect(result.estado).toBe('BORRADOR');
+  });
+
+  it('ADMIN no puede desarchivar un aviso de decanato -> ForbiddenError', async () => {
+    const { repo } = makeRepo(
+      makeComunicado({
+        autorId: 'uuid-c',
+        tipo: 'AVISO_DECANATO',
+        decanatoEmisorId: 5,
+        estado: 'ARCHIVADO',
+      }),
+    );
+    const uc = new DesarchivarComunicado(repo, makeUnitOfWork());
+    await expect(uc.ejecutar(makeAdminClaims(), 'com-id')).rejects.toThrow(ForbiddenError);
   });
 
   it('COMUNICADOR desarchiva comunicado ajeno -> ForbiddenError', async () => {
@@ -853,6 +899,19 @@ describe('EliminarComunicado', () => {
     expect(calls.some((c) => c.method === 'marcarEliminado')).toBe(true);
   });
 
+  it('ADMIN no puede eliminar un aviso de decanato -> ForbiddenError', async () => {
+    const { repo } = makeRepo(
+      makeComunicado({
+        autorId: 'uuid-c',
+        tipo: 'AVISO_DECANATO',
+        decanatoEmisorId: 5,
+        estado: 'PUBLICADO',
+      }),
+    );
+    const uc = new EliminarComunicado(repo, makeUnitOfWork());
+    await expect(uc.ejecutar(makeAdminClaims('uuid-a'), 'com-id')).rejects.toThrow(ForbiddenError);
+  });
+
   it('COMUNICADOR ajeno -> ForbiddenError', async () => {
     const { repo } = makeRepo(makeComunicado({ autorId: 'uuid-other', estado: 'BORRADOR' }));
     const uc = new EliminarComunicado(repo, makeUnitOfWork());
@@ -888,7 +947,7 @@ describe('EstadisticasComunicado', () => {
     const { repo } = makeRepo(makeComunicado({ autorId: 'uuid-c' }));
     const uc = new EstadisticasComunicado(repo, makeUnitOfWork());
     const result = await uc.ejecutar(makeComComunicador('uuid-c', 5), 'com-id');
-    expect(result).toEqual({ lecturas: 0, interesados: 0 });
+    expect(result).toEqual({ lecturas: 0, interesados: 0, audiencia: 0 });
   });
 
   it('ADMIN ve lecturas', async () => {
@@ -897,7 +956,21 @@ describe('EstadisticasComunicado', () => {
     await expect(uc.ejecutar(makeAdminClaims(), 'com-id')).resolves.toEqual({
       lecturas: 0,
       interesados: 0,
+      audiencia: 0,
     });
+  });
+
+  it('ADMIN no puede ver estadísticas de un aviso de decanato -> ForbiddenError', async () => {
+    const { repo } = makeRepo(
+      makeComunicado({
+        autorId: 'uuid-c',
+        tipo: 'AVISO_DECANATO',
+        decanatoEmisorId: 5,
+        decanatoIds: [5],
+      }),
+    );
+    const uc = new EstadisticasComunicado(repo, makeUnitOfWork());
+    await expect(uc.ejecutar(makeAdminClaims(), 'com-id')).rejects.toThrow(ForbiddenError);
   });
 
   // Política del panel del comunicador: quien gestiona el decanato mide sus
@@ -907,7 +980,7 @@ describe('EstadisticasComunicado', () => {
     const uc = new EstadisticasComunicado(repo, makeUnitOfWork());
     await expect(
       uc.ejecutar(makeComComunicador('uuid-c', 5), 'com-id'),
-    ).resolves.toEqual({ lecturas: 0, interesados: 0 });
+    ).resolves.toEqual({ lecturas: 0, interesados: 0, audiencia: 0 });
   });
 
   it('Audiencia global ([]): cualquier COMUNICADOR ve lecturas', async () => {
@@ -915,7 +988,7 @@ describe('EstadisticasComunicado', () => {
     const uc = new EstadisticasComunicado(repo, makeUnitOfWork());
     await expect(
       uc.ejecutar(makeComComunicador('uuid-c', null), 'com-id'),
-    ).resolves.toEqual({ lecturas: 0, interesados: 0 });
+    ).resolves.toEqual({ lecturas: 0, interesados: 0, audiencia: 0 });
   });
 
   it('COMUNICADOR de otro decanato -> ForbiddenError', async () => {
@@ -970,6 +1043,20 @@ describe('ObtenerComunicado', () => {
     expect(result.estado).toBe('PENDIENTE');
   });
 
+  it('ADMIN no puede obtener un aviso de decanato -> NotFoundError', async () => {
+    const { repo, calls } = makeRepo(
+      makeComunicado({
+        autorId: 'uuid-c',
+        tipo: 'AVISO_DECANATO',
+        decanatoEmisorId: 5,
+        estado: 'PUBLICADO',
+      }),
+    );
+    const uc = new ObtenerComunicado(repo, makeUnitOfWork());
+    await expect(uc.ejecutar(makeAdminClaims('uuid-a'), 'com-id')).rejects.toThrow(NotFoundError);
+    expect(calls.some((c) => c.method === 'registrarLectura')).toBe(false);
+  });
+
   it('No existe -> NotFoundError', async () => {
     const { repo } = makeRepo(null);
     const uc = new ObtenerComunicado(repo, makeUnitOfWork());
@@ -1007,7 +1094,7 @@ describe('ListarComunicados', () => {
     expect((contar!.args[0] as { decanatoId?: number }).decanatoId).toBe(3);
   });
 
-  it('el feed del ADMIN excluye avisos; la consola de gestión no', async () => {
+  it('el ADMIN excluye avisos en feed y en consola; el COMUNICADOR no', async () => {
     const { repo, calls } = makeRepo();
     const uc = new ListarComunicados(repo, makeUnitOfWork());
 
@@ -1018,7 +1105,12 @@ describe('ListarComunicados', () => {
     calls.length = 0;
     await uc.ejecutar(makeAdminClaims(), { gestion: true, limit: 10, offset: 0 });
     const consola = calls.find((c) => c.method === 'listar');
-    expect((consola!.args[0] as { excluirAvisos?: boolean }).excluirAvisos).toBeUndefined();
+    expect((consola!.args[0] as { excluirAvisos?: boolean }).excluirAvisos).toBe(true);
+
+    calls.length = 0;
+    await uc.ejecutar(makeComComunicador('uuid-c', 5), { gestion: true, limit: 10, offset: 0 });
+    const consolaCom = calls.find((c) => c.method === 'listar');
+    expect((consolaCom!.args[0] as { excluirAvisos?: boolean }).excluirAvisos).toBeUndefined();
   });
 
   it('gestion=true acota al COMUNICADOR a su decanato y no toca al ADMIN', async () => {

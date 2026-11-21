@@ -31,6 +31,10 @@ export class EliminarAdjunto {
         throw new NotFoundError('Comunicado asociado no encontrado');
       }
 
+      if (comunicado.tipo === 'AVISO_DECANATO' && claims.role === 'ADMIN') {
+        throw new ForbiddenError('Solo el decanato emisor puede gestionar sus avisos');
+      }
+
       if (claims.role !== 'ADMIN' && comunicado.autorId !== claims.sub) {
         throw new ForbiddenError('No puedes eliminar adjuntos de este comunicado');
       }

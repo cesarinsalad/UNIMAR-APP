@@ -5,6 +5,7 @@ import type {
   AlcanceComunicado,
   Comunicado,
   Estado,
+  EstadisticasComunicado,
   TipoComunicado,
   TrimestreSegmentacion,
 } from '../domain/comunicado';
@@ -388,6 +389,7 @@ export class PostgresComunicadoRepository implements IComunicadoRepository {
          FROM comunicados c
         WHERE c.deleted_at IS NULL
           AND (c.estado <> 'BORRADOR' OR c.autor_id = (auth.jwt() ->> 'sub')::uuid)
+          AND (c.tipo = 'COMUNICADO' OR COALESCE(auth.jwt() ->> 'role', '') <> 'ADMIN')
         GROUP BY estado`,
     );
     for (const row of result.rows) {
@@ -609,6 +611,22 @@ export class PostgresComunicadoRepository implements IComunicadoRepository {
       [comunicadoId],
     );
     return result.rows[0]?.n ?? 0;
+  }
+
+  async obtenerEstadisticas(
+    tx: DbTx,
+    comunicadoId: string,
+  ): Promise<EstadisticasComunicado | null> {
+    // SECURITY DEFINER: cuenta lecturas/interés/audiencia sin chocar con la
+    // RLS de filas propias y revalida el alcance del staff en la DB.
+    const result = await tx.query<EstadisticasComunicado>(
+      'SELECT lecturas, interesados, audiencia FROM public.estadisticas_comunicado($1)',
+      [comunicadoId],
+    );
+    const row = result.rows[0];
+    return row
+      ? { lecturas: row.lecturas, interesados: row.interesados, audiencia: row.audiencia }
+      : null;
   }
 
   async listarAlcanceComunicados(tx: DbTx, dias: number): Promise<AlcanceComunicado[]> {

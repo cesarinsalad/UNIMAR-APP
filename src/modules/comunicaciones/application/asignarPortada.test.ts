@@ -105,6 +105,7 @@ function makeRepos(store: Store) {
     retirarInteres: async () => undefined,
     estaInteresado: async () => false,
     contarInteresados: async () => 0,
+    obtenerEstadisticas: async () => ({ lecturas: 0, interesados: 0, audiencia: 0 }),
     listarAlcanceComunicados: async () => [],
     asignarPortada: async (_tx, id, imagenPath, imagenPie) => {
       if (store.comunicado.id !== id) return null;
@@ -174,6 +175,20 @@ describe('AsignarPortada', () => {
     const uc = new AsignarPortada(comRepo, adjRepo, makeUnitOfWork());
     const result = await uc.ejecutar(makeAdmin(), 'com-id', 'adj-1');
     expect(result.imagenPath).toBe('com-id/foto.png');
+  });
+
+  it('ADMIN no puede asignar portada a un aviso de decanato -> ForbiddenError', async () => {
+    const store: Store = {
+      comunicado: makeComunicado({
+        autorId: 'otro',
+        tipo: 'AVISO_DECANATO',
+        decanatoEmisorId: 5,
+      }),
+      adjuntos: [makeAdjunto()],
+    };
+    const { comRepo, adjRepo } = makeRepos(store);
+    const uc = new AsignarPortada(comRepo, adjRepo, makeUnitOfWork());
+    await expect(uc.ejecutar(makeAdmin(), 'com-id', 'adj-1')).rejects.toThrow(ForbiddenError);
   });
 
   it('COMUNICADOR ajeno -> ForbiddenError', async () => {

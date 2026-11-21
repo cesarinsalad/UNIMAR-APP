@@ -24,6 +24,10 @@ export class ListarAdjuntos {
         throw new NotFoundError('Comunicado no encontrado');
       }
 
+      if (comunicado.tipo === 'AVISO_DECANATO' && claims.role === 'ADMIN') {
+        throw new NotFoundError('Comunicado no encontrado');
+      }
+
       const adjuntos = await this.adjuntoRepo.listarPorComunicado(tx, comunicadoId);
       // La portada vive como adjunto en Storage, pero no es un adjunto del
       // comunicado: se excluye la que está vigente (imagen_path).

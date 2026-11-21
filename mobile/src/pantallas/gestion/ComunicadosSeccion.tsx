@@ -14,6 +14,7 @@ import {
   ArchiveIcon,
   ArrowCounterClockwiseIcon,
   BooksIcon,
+  ChartBarIcon,
   CheckCircleIcon,
   EyeIcon,
   MagnifyingGlassIcon,
@@ -34,8 +35,10 @@ import {
   rechazarComunicado,
   solicitarRevisionComunicado,
 } from '@/features/comunicaciones/api/comunicados.api';
+import { ModalEstadisticasComunicado } from '@/features/comunicaciones/components/ModalEstadisticasComunicado';
 import { ModalRechazo } from '@/features/comunicaciones/components/ModalRechazo';
 import { iconoDeCarrera } from '@/features/comunicaciones/components/SelectorCarreras';
+import { puedeVerEstadisticas } from '@/features/comunicaciones/hooks/estadisticas';
 import {
   esDevuelto,
   etiquetaSegmentacionComunicado,
@@ -187,7 +190,9 @@ export function ComunicadosSeccion({ estado, onEstado }: ComunicadosSeccionProps
     trimestre: trimestreFiltro || undefined,
   });
   const comunicados = aplanarPaginas(query.data?.pages).filter(
-    (c) => visibleEnColaGestion(c, usuario?.id) && (soloDevueltos ? esDevuelto(c) : true),
+    (c) =>
+      visibleEnColaGestion(c, usuario?.id, usuario?.rol) &&
+      (soloDevueltos ? esDevuelto(c) : true),
   );
   const chipsEstado = permisos.esAdmin
     ? CHIPS.filter((chip) => chip.clave !== 'DEVUELTO')
@@ -210,6 +215,7 @@ export function ComunicadosSeccion({ estado, onEstado }: ComunicadosSeccionProps
   const [errorRechazo, setErrorRechazo] = useState<string | null>(null);
   const [porBorrar, setPorBorrar] = useState<Comunicado | null>(null);
   const [porAcciones, setPorAcciones] = useState<Comunicado | null>(null);
+  const [porEstadisticas, setPorEstadisticas] = useState<Comunicado | null>(null);
   /** Fila con el `⋮` abierto (desktop): la celda se eleva por contexto
    *  para que el dropdown pinte encima de sus hermanas en web. */
   const [menuAbiertoId, setMenuAbiertoId] = useState<string | null>(null);
@@ -274,6 +280,20 @@ export function ComunicadosSeccion({ estado, onEstado }: ComunicadosSeccionProps
     const lista: AccionGestionItem[] = [
       { clave: 'VER', etiqueta: 'Ver detalle', icono: EyeIcon },
     ];
+    // Las estadísticas solo tienen sentido cuando la publicación ya salió
+    // (o conserva histórico archivado). La RLS/el BFF tiene la última palabra.
+    if (
+      (c.estado === 'PUBLICADO' || c.estado === 'ARCHIVADO') &&
+      puedeVerEstadisticas(
+        usuario?.rol ?? null,
+        c.autorId === usuario?.id,
+        c.decanatoIds,
+        usuario?.decanato_id ?? null,
+        c.tipo,
+      )
+    ) {
+      lista.push({ clave: 'ESTADISTICAS', etiqueta: 'Estadísticas', icono: ChartBarIcon });
+    }
     if (p.puedeEditar) lista.push({ clave: 'EDITAR', etiqueta: 'Editar', icono: PencilSimpleIcon });
     if (p.puedeSolicitarRevision) {
       lista.push({ clave: 'ENVIAR', etiqueta: 'Enviar a revisión', icono: PaperPlaneTiltIcon });
@@ -302,6 +322,9 @@ export function ComunicadosSeccion({ estado, onEstado }: ComunicadosSeccionProps
     switch (clave) {
       case 'VER':
         router.navigate(`/comunicados/${c.id}` as never);
+        break;
+      case 'ESTADISTICAS':
+        setPorEstadisticas(c);
         break;
       case 'EDITAR':
         router.push(`/comunicados/nuevo?id=${c.id}` as never);
@@ -568,6 +591,11 @@ export function ComunicadosSeccion({ estado, onEstado }: ComunicadosSeccionProps
         }}
       />
 
+      <ModalEstadisticasComunicado
+        comunicado={porEstadisticas}
+        onCerrar={() => setPorEstadisticas(null)}
+      />
+
       <ModalConfirmacion
         visible={porBorrar !== null}
         titulo="Eliminar comunicado"
@@ -751,7 +779,8 @@ export function ContadorLecturas({
 }) {
   const usuario = useSesionStore((s) => s.usuario);
   const visible =
-    usuario?.rol === 'ADMIN' || comunicado.autorId === usuario?.id;
+    (usuario?.rol === 'ADMIN' && comunicado.tipo !== 'AVISO_DECANATO') ||
+    comunicado.autorId === usuario?.id;
   if (!visible) return compacto ? null : <View style={{ width: 104 }} />;
   return (
     <View style={compacto ? estilos.contadorCompacto : estilos.contadorLecturas}>

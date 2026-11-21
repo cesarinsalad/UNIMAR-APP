@@ -109,16 +109,22 @@ describe.skipIf(!RUN_DB_TESTS)('Repo Comunicados: alcance de gestión', () => {
     });
   });
 
-  it('el feed del ADMIN excluye avisos; la consola y el filtro de decanato los incluyen', async () => {
+  it('ADMIN excluye avisos en feed, consola, filtro de decanato y conteos; el decanato emisor sí los gestiona', async () => {
     await withTx(async (c) => {
       const tx = c as unknown as DbTx;
       const ts = Date.now();
       const admin = await crearUsuario(c, `AV-FEED-${ts}-A`, 'ADMIN', null);
       const com5 = await crearUsuario(c, `AV-FEED-${ts}-C5`, 'COMUNICADOR', 5);
+      const com5b = await crearUsuario(c, `AV-FEED-${ts}-C5B`, 'COMUNICADOR', 5);
+      const com2 = await crearUsuario(c, `AV-FEED-${ts}-C2`, 'COMUNICADOR', 2);
       const marker = `AV-FEED-${ts}`;
 
       await setClaims(c, com5, 'COMUNICADOR', 5);
       await crearPublicado(c, `${marker} normal`, com5);
+      await setClaims(c, admin, 'ADMIN', null);
+      const conteosAntes = await repo.contarPorEstado(tx);
+
+      await setClaims(c, com5, 'COMUNICADOR', 5);
       await c.query(
         `INSERT INTO comunicados
            (titulo, cuerpo, autor_id, tipo, decanato_emisor_id, estado, publicado_at, categoria)
@@ -134,14 +140,11 @@ describe.skipIf(!RUN_DB_TESTS)('Repo Comunicados: alcance de gestión', () => {
         offset: 0,
       });
       expect(feed.map((i) => i.titulo)).toEqual([`${marker} normal`]);
-      const totalFeed = await repo.contar(tx, { q: marker, excluirAvisos: true });
-      expect(totalFeed).toBe(1);
+      expect(await repo.contar(tx, { q: marker, excluirAvisos: true })).toBe(1);
 
       const consola = await repo.listar(tx, { q: marker, limit: 50, offset: 0 });
-      expect(consola.map((i) => i.titulo).sort()).toEqual([
-        `${marker} aviso`,
-        `${marker} normal`,
-      ]);
+      expect(consola.map((i) => i.titulo)).toEqual([`${marker} normal`]);
+      expect(await repo.contar(tx, { q: marker })).toBe(1);
 
       const porDecanato = await repo.listar(tx, {
         q: marker,
@@ -149,10 +152,44 @@ describe.skipIf(!RUN_DB_TESTS)('Repo Comunicados: alcance de gestión', () => {
         limit: 50,
         offset: 0,
       });
-      expect(porDecanato.map((i) => i.titulo).sort()).toEqual([
+      expect(porDecanato.map((i) => i.titulo)).toEqual([`${marker} normal`]);
+      expect(await repo.contar(tx, { q: marker, decanatoId: 5 })).toBe(1);
+
+      const conteosDespues = await repo.contarPorEstado(tx);
+      expect(conteosDespues.PUBLICADO).toBe(conteosAntes.PUBLICADO);
+
+      await setClaims(c, com5, 'COMUNICADOR', 5);
+      const autorGestion = await repo.listar(tx, {
+        q: marker,
+        gestion: { autorId: com5, decanatoId: 5 },
+        limit: 50,
+        offset: 0,
+      });
+      expect(autorGestion.map((i) => i.titulo).sort()).toEqual([
         `${marker} aviso`,
         `${marker} normal`,
       ]);
+
+      await setClaims(c, com5b, 'COMUNICADOR', 5);
+      const colegaGestion = await repo.listar(tx, {
+        q: marker,
+        gestion: { autorId: com5b, decanatoId: 5 },
+        limit: 50,
+        offset: 0,
+      });
+      expect(colegaGestion.map((i) => i.titulo).sort()).toEqual([
+        `${marker} aviso`,
+        `${marker} normal`,
+      ]);
+
+      await setClaims(c, com2, 'COMUNICADOR', 2);
+      const otroGestion = await repo.listar(tx, {
+        q: marker,
+        gestion: { autorId: com2, decanatoId: 2 },
+        limit: 50,
+        offset: 0,
+      });
+      expect(otroGestion).toEqual([]);
     });
   });
 

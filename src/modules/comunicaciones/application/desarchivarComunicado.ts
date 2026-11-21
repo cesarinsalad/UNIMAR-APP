@@ -26,6 +26,10 @@ export class DesarchivarComunicado {
         throw new NotFoundError('Comunicado no encontrado');
       }
 
+      if (existente.tipo === 'AVISO_DECANATO' && claims.role === 'ADMIN') {
+        throw new ForbiddenError('Solo el decanato emisor puede gestionar sus avisos');
+      }
+
       if (existente.estado !== 'ARCHIVADO') {
         throw new BadRequestError('Solo se puede desarchivar un comunicado archivado');
       }

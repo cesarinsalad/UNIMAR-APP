@@ -187,7 +187,7 @@ describe('PasoDetallesComunicado', () => {
     act(() => arbol.unmount());
   });
 
-  it('ADMIN editando un aviso ve el emisor bloqueado, no el selector global', () => {
+  it('ADMIN nunca ve el toggle de aviso ni el bloque de Decanato emisor', () => {
     const { arbol } = montar({
       tipo: 'AVISO_DECANATO',
       seleccion: [2],
@@ -195,18 +195,12 @@ describe('PasoDetallesComunicado', () => {
       tipoBloqueado: true,
     });
 
-    expect(contieneTexto(arbol, 'Decanato emisor')).toBe(true);
     expect(
-      contieneTexto(
-        arbol,
-        'Solo los estudiantes de Ingeniería y Afines pueden leer este aviso.',
-      ),
-    ).toBe(true);
-    expect(
-      arbol.root.findAll(
-        (nodo) => nodo.props.accessibilityLabel === 'Audiencia: Toda la universidad',
-      ),
+      arbol.root.findAllByProps({
+        accessibilityLabel: 'Publicar como aviso de decanato',
+      }),
     ).toHaveLength(0);
+    expect(contieneTexto(arbol, 'Decanato emisor')).toBe(false);
     act(() => arbol.unmount());
   });
 

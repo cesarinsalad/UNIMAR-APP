@@ -16,6 +16,7 @@ import { useComunicadosFeed } from '@/features/comunicaciones/hooks/useComunicad
 import {
   puedeVerEstadisticas,
 } from '@/features/comunicaciones/hooks/estadisticas';
+import { visibleEnColaGestion } from '@/features/comunicaciones/helpers';
 import { colorBarra, horaRango } from '@/features/calendario/components/TarjetaProximoEvento';
 import { useEventosListado } from '@/features/calendario/hooks/useEventosListado';
 import { useDecanatos } from '@/features/identidad/hooks/useDecanatos';
@@ -86,6 +87,7 @@ export function ResumenSeccion({
   const { eventos: eventosVentana } = useEventosListado();
   const { conteos, error: errorConteos } = useConteosComunicados();
   const decanatos = useDecanatos();
+  const usuario = useSesionStore((s) => s.usuario);
   const { refrescando, refrescar } = useRefrescarQueries();
 
   const nombresDecanatos = useMemo(
@@ -99,8 +101,13 @@ export function ResumenSeccion({
   }
 
   const comunicados = useMemo(
-    () => (feed.data ? aplanarPaginas(feed.data.pages).slice(0, PREVIEWS_POR_MONITOR) : []),
-    [feed.data],
+    () =>
+      feed.data
+        ? aplanarPaginas(feed.data.pages)
+            .filter((c) => visibleEnColaGestion(c, usuario?.id, usuario?.rol))
+            .slice(0, PREVIEWS_POR_MONITOR)
+        : [],
+    [feed.data, usuario?.id, usuario?.rol],
   );
 
   const eventos = useMemo(() => {
@@ -431,6 +438,7 @@ function PreviewComunicado({
     comunicado.autorId === usuario?.id,
     comunicado.decanatoIds,
     usuario?.decanato_id ?? null,
+    comunicado.tipo,
   );
 
   return (

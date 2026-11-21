@@ -62,6 +62,10 @@ export class SolicitarUrlCarga {
         throw new NotFoundError('Comunicado no encontrado');
       }
 
+      if (comunicado.tipo === 'AVISO_DECANATO' && claims.role === 'ADMIN') {
+        throw new ForbiddenError('Solo el decanato emisor puede gestionar sus avisos');
+      }
+
       if (!ESTADOS_EDITABLES.includes(comunicado.estado)) {
         throw new BadRequestError(
           `No se pueden adjuntar archivos a un comunicado en estado ${comunicado.estado}`,

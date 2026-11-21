@@ -181,7 +181,7 @@ enviarlo en el header `Authorization` de los demás requests.
 | Método | Ruta | Rol | Descripción |
 |--------|------|-----|-------------|
 | POST | `/comunicados` | COMUNICADOR | Crear (body: `titulo`, `cuerpo` [Markdown], `decanato_ids`[], `carrera_ids`[]?, `trimestres`[]?, **`categoria`** [obligatoria], `tipo`?, `programado_para`?, `expira_at`?). `tipo` es `COMUNICADO` (default) o `AVISO_DECANATO`. `carrera_ids` (opcional) y `trimestres` (opcional, valores `'1'`..`'12'` o `'EGRESADO'`) refinan en jerarquía `Decanato → Carreras → Trimestre/Egresados`. En comunicados, `expira_at` explícito sigue siendo override; sin él se aplica **1 mes calendario**. Los avisos no admiten programación ni `expira_at`: se publican de inmediato y duran **14 días exactos**. |
-| GET | `/comunicados?estado=&categoria=&q=&decanato_id=&carrera_id=&trimestre=&gestion=&limit=&offset=` | todos | Listar visibles. **Wire: `{ items, total }`** — el total viene del count bajo las mismas claims (RLS), paginación con fin exacto. `q` busca por título **o cuerpo** (ILIKE, máx 100 chars). `carrera_id` y `trimestre` (`'1'`..`'12'` o `'EGRESADO'`) filtran por segmentación declarada. `gestion=true` acota al COMUNICADOR a autores de su decanato y abre la cola de avisos al ADMIN; el feed del ADMIN excluye avisos ajenos. `limit` 1-100 (default 20). |
+| GET | `/comunicados?estado=&categoria=&q=&decanato_id=&carrera_id=&trimestre=&gestion=&limit=&offset=` | todos | Listar visibles. **Wire: `{ items, total }`** — el total viene del count bajo las mismas claims (RLS), paginación con fin exacto. `q` busca por título **o cuerpo** (ILIKE, máx 100 chars). `carrera_id` y `trimestre` (`'1'`..`'12'` o `'EGRESADO'`) filtran por segmentación declarada. `gestion=true` acota al COMUNICADOR a autores de su decanato; el ADMIN solo ve comunicados normales (los avisos quedan reservados al decanato emisor). `limit` 1-100 (default 20). |
 | GET | `/comunicados/conteos` | COMUNICADOR/ADMIN | Resumen del Panel bajo RLS — `{ BORRADOR, PENDIENTE, PUBLICADO, ARCHIVADO, tasaLecturaPromedio30d, publicacionesAnalizadas, recientes[] }`. La tasa y los `recientes` agregan publicados de los últimos 30 días; la función SQL aplica el alcance del rol sin exponer lectores individuales. |
 | GET | `/comunicados/:id` | todos | Detalle (registra lectura si no eres autor). Incluye `interesMarcado` (confirmación del lector actual). |
 | PATCH | `/comunicados/:id` | autor/ADMIN | Editar `titulo`, `cuerpo`, `categoria`, `decanato_ids`, `carrera_ids`, `trimestres` (solo BORRADOR/PUBLICADO) |
@@ -194,23 +194,25 @@ enviarlo en el header `Authorization` de los demás requests.
 | DELETE | `/comunicados/:id` | autor/ADMIN | Borrado **lógico** desde cualquier estado (`deleted_at`) → `204`. Deja de aparecer en listados, feed, conteos y dashboard; adjuntos/portada se conservan. |
 | POST | `/comunicados/:id/interes` | todos | Confirmación positiva **opcional** del lector ("me resultó interesante/relevante") → `204`. Solo PUBLICADO, nunca el autor; idempotente. |
 | DELETE | `/comunicados/:id/interes` | todos | Retira la confirmación propia → `204`. Idempotente. |
-| GET | `/comunicados/:id/estadisticas` | autor/ADMIN/COMUNICADOR de la audiencia | `{ lecturas: number, interesados: number }`. Solo agregados: nunca expone quién leyó ni quién confirmó. |
+| GET | `/comunicados/:id/estadisticas` | autor/ADMIN (solo comunicados)/COMUNICADOR del decanato | `{ lecturas: number, interesados: number, audiencia: number }`. Solo agregados: nunca expone quién leyó ni quién confirmó. Recepción = `lecturas/audiencia`; interés = `interesados/lecturas`. Los avisos quedan reservados al decanato emisor. |
 
 **Caducidad y archivado automático.** Un `COMUNICADO` publicado tiene una
 ventana visible de **un mes calendario** desde `programado_para` (si existe) o
 desde `publicado_at`; `expira_at` explícito sigue funcionando como override.
 Un `AVISO_DECANATO` publicado dura **14 días exactos** desde `publicado_at` y
 no admite overrides. Al vencer, la RLS lo oculta al instante y el mismo job lo
-pasa a `ARCHIVADO`; la fila **nunca se borra**. Autor y ADMIN lo siguen viendo
-en Archivados.
+pasa a `ARCHIVADO`; la fila **nunca se borra**. El autor y su decanato emisor
+(para avisos) o el ADMIN (para comunicados normales) lo siguen viendo en
+Archivados.
 
 **Aviso de Decanato.** Es independiente de `categoria`: solo lo crea y publica
 un `COMUNICADOR` con decanato; el emisor se deriva del JWT, no del body. Se
 guarda como borrador igual que un comunicado y se publica desde Gestión sin
 pasar por Dirección de Comunicación. Solo lo leen estudiantes del decanato
 emisor, solo ellos reciben la notificación y el wire lo distingue con
-`tipo: 'AVISO_DECANATO'` y `decanatoEmisorId`. `ADMIN` conserva acceso de
-supervisión en la consola, pero no lo emite ni lo publica. El tipo es inmutable.
+`tipo: 'AVISO_DECANATO'` y `decanatoEmisorId`. Su gestión y visibilidad están
+reservadas al decanato emisor: `ADMIN` no los ve, ni los mide ni los gestiona.
+El tipo es inmutable.
 
 **Categorías editoriales** (`categoria`, **obligatoria** — el wire usa
 estas 12 claves ASCII; la UI muestra la etiqueta):

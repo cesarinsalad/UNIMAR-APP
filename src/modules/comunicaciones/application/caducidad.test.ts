@@ -87,6 +87,7 @@ function makeRepo(initial: Comunicado): RepoTest {
     retirarInteres: async () => {},
     estaInteresado: async () => false,
     contarInteresados: async () => 0,
+    obtenerEstadisticas: async () => ({ lecturas: 0, interesados: 0, audiencia: 0 }),
     listarAlcanceComunicados: async () => [],
     asignarPortada: async () => store,
   };

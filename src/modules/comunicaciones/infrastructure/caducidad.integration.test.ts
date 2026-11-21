@@ -156,6 +156,13 @@ describe.skipIf(!RUN_DB_TESTS)('caducidad de comunicados', () => {
 
       await setClaims(c, claimsFor(u.adminId, 'ADMIN', null, 'Admin'));
       await expect(repo.archivarVencidos(c)).resolves.toBeGreaterThanOrEqual(1);
+      const adminVista = await c.query<{ estado: string }>(
+        'SELECT estado FROM comunicados WHERE id = $1',
+        [id],
+      );
+      expect(adminVista.rowCount).toBe(0);
+
+      await setClaims(c, claimsFor(u.comId, 'COMUNICADOR', 5, 'COM'));
       const despues = await c.query<{ estado: string }>(
         'SELECT estado FROM comunicados WHERE id = $1',
         [id],

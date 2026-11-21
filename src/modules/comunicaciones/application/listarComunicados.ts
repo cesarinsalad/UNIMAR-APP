@@ -48,9 +48,9 @@ export class ListarComunicados {
     const { gestion, ...resto } = filtro;
     const filtroRepo = {
       ...resto,
-      // El ADMIN conserva acceso a avisos para supervisión, pero su feed
-      // personal no es la consola: no debe presentarlos como noticias.
-      excluirAvisos: !gestion && claims.role === 'ADMIN' ? true : undefined,
+      // El ADMIN solo gestiona y lee comunicados institucionales; los avisos
+      // de decanato quedan reservados al decanato emisor (y sus estudiantes).
+      excluirAvisos: claims.role === 'ADMIN' ? true : undefined,
       gestion:
         gestion && claims.role === 'COMUNICADOR'
           ? { autorId: claims.sub, decanatoId: claims.decanato_id }

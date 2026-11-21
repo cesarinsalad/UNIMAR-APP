@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import type { DbTx } from '../../../shared/kernel/db';
 import type { UnitOfWork } from '../../../shared/kernel/unitOfWork';
 import type { Claims } from '../../../shared/security/jwt';
-import { BadRequestError, NotFoundError } from '../../../shared/errors';
+import { BadRequestError, ForbiddenError, NotFoundError } from '../../../shared/errors';
 import type { IComunicadoRepository } from '../domain/ports';
 import type { Comunicado } from '../domain/comunicado';
 import { MarcarInteresComunicado } from './marcarInteresComunicado';
@@ -65,6 +65,11 @@ function makeUnitOfWork(): UnitOfWork {
 function makeRepo(
   comunicado: Comunicado | null = makeComunicado(),
   estadoInteres = false,
+  estadisticas: { lecturas: number; interesados: number; audiencia: number } | null = {
+    lecturas: 2,
+    interesados: 1,
+    audiencia: 5,
+  },
 ): { repo: IComunicadoRepository; calls: Array<{ method: string; args: unknown[] }> } {
   const calls: Array<{ method: string; args: unknown[] }> = [];
   const repo = {
@@ -81,6 +86,7 @@ function makeRepo(
     },
     contarLecturas: async () => 2,
     contarInteresados: async () => 1,
+    obtenerEstadisticas: async () => estadisticas,
     registrarLectura: async () => undefined,
   } as unknown as IComunicadoRepository;
   return { repo, calls };
@@ -174,13 +180,21 @@ describe('ObtenerComunicado: estado de interés', () => {
 });
 
 describe('EstadisticasComunicado: interés', () => {
-  it('el autor recibe lecturas + interesados (nunca identidades)', async () => {
+  it('el autor recibe lecturas + interesados + audiencia (nunca identidades)', async () => {
     const { repo } = makeRepo();
     const uc = new EstadisticasComunicado(repo, makeUnitOfWork());
 
     await expect(uc.ejecutar(AUTOR, 'com-id')).resolves.toEqual({
       lecturas: 2,
       interesados: 1,
+      audiencia: 5,
     });
+  });
+
+  it('si la función no devuelve fila, responde Forbidden (defensa en profundidad)', async () => {
+    const { repo } = makeRepo(makeComunicado(), false, null);
+    const uc = new EstadisticasComunicado(repo, makeUnitOfWork());
+
+    await expect(uc.ejecutar(AUTOR, 'com-id')).rejects.toThrow(ForbiddenError);
   });
 });

@@ -228,7 +228,7 @@ describe.skipIf(!RUN_DB_TESTS)('RLS Comunicaciones (ABAC)', () => {
   // comunicados: SELECT
   // ──────────────────────────────────────────────────────────
   describe('comunicados SELECT', () => {
-    it('ADMIN ve todos los comunicados independientemente de estado y audiencia', async () => {
+    it('ADMIN ve todos los COMUNICADOS independientemente de estado y audiencia, pero no avisos', async () => {
       await withTx(async (c) => {
         const u = await seedUsuarios(c);
         const coms = await seedComunicados(c, u);
@@ -240,8 +240,55 @@ describe.skipIf(!RUN_DB_TESTS)('RLS Comunicaciones (ABAC)', () => {
         expect(ids).toContain(coms.publicado5);
         expect(ids).toContain(coms.publicado3);
         expect(ids).toContain(coms.publicadoGlobal);
-        expect(ids).toContain(coms.aviso5);
-        expect(ids).toContain(coms.aviso3);
+        expect(ids).not.toContain(coms.aviso5);
+        expect(ids).not.toContain(coms.aviso3);
+      });
+    });
+
+    it('colega COMUNICADOR del decanato emisor ve avisos no-borrador; otro decanato y ADMIN no', async () => {
+      await withTx(async (c) => {
+        const u = await seedUsuarios(c);
+        const ts = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+        const colegaRes = await c.query<{ id: string }>(
+          "INSERT INTO usuarios (cedula, nombre, email, rol_id, decanato_id) VALUES ($1, 'COM 5B', $2, (SELECT id FROM roles WHERE nombre='COMUNICADOR'), 5) RETURNING id",
+          [`TEST-${ts}-C5B`, `com5b-${ts}@test.ve`],
+        );
+        const colega5 = colegaRes.rows[0]!.id;
+        const coms = await seedComunicados(c, u);
+
+        await setClaims(c, claimsFor(u.com5, 'COMUNICADOR', 5, 'COM5'));
+        const borradorAviso = await c.query<{ id: string }>(
+          `INSERT INTO comunicados
+             (titulo, cuerpo, autor_id, tipo, decanato_emisor_id, estado, categoria)
+           VALUES ('Aviso borrador 5', 'c', $1, 'AVISO_DECANATO', 5, 'BORRADOR', 'DECANATOS')
+           RETURNING id`,
+          [u.com5],
+        );
+        const avisoBorrador5 = borradorAviso.rows[0]!.id;
+
+        // Colega del mismo decanato ve aviso5 (publicado), pero no el borrador ajeno.
+        await setClaims(c, claimsFor(colega5, 'COMUNICADOR', 5, 'COM5B'));
+        const resColega = await c.query<{ id: string }>('SELECT id FROM comunicados');
+        const idsColega = resColega.rows.map((r) => r.id);
+        expect(idsColega).toContain(coms.aviso5);
+        expect(idsColega).not.toContain(avisoBorrador5);
+        expect(idsColega).not.toContain(coms.aviso3);
+
+        // COMUNICADOR de otro decanato no ve avisos del decanato 5.
+        await setClaims(c, claimsFor(u.com3, 'COMUNICADOR', 3, 'COM3'));
+        const resCom3 = await c.query<{ id: string }>(
+          'SELECT id FROM comunicados WHERE id = ANY($1::uuid[])',
+          [[coms.aviso5, avisoBorrador5]],
+        );
+        expect(resCom3.rowCount).toBe(0);
+
+        // ADMIN tampoco ve ninguno de los avisos.
+        await setClaims(c, claimsFor(u.adminId, 'ADMIN', null, 'Admin'));
+        const resAdmin = await c.query<{ id: string }>(
+          'SELECT id FROM comunicados WHERE id = ANY($1::uuid[])',
+          [[coms.aviso5, avisoBorrador5, coms.aviso3]],
+        );
+        expect(resAdmin.rowCount).toBe(0);
       });
     });
 
@@ -494,6 +541,20 @@ describe.skipIf(!RUN_DB_TESTS)('RLS Comunicaciones (ABAC)', () => {
           [coms.borrador5],
         );
         expect(result.rowCount).toBe(1);
+      });
+    });
+
+    it('ADMIN no puede actualizar un aviso de decanato -> 0 filas afectadas', async () => {
+      await withTx(async (c) => {
+        const u = await seedUsuarios(c);
+        const coms = await seedComunicados(c, u);
+        await setClaims(c, claimsFor(u.adminId, 'ADMIN', null, 'Admin'));
+
+        const result = await c.query(
+          "UPDATE comunicados SET titulo = 'admin-edit-aviso' WHERE id = $1",
+          [coms.aviso5],
+        );
+        expect(result.rowCount).toBe(0);
       });
     });
 
@@ -839,6 +900,12 @@ describe.skipIf(!RUN_DB_TESTS)('RLS Comunicaciones (ABAC)', () => {
           coms.aviso5,
         ]);
         expect(ajeno.rowCount).toBe(0);
+
+        await setClaims(c, claimsFor(u.adminId, 'ADMIN', null, 'Admin'));
+        const admin = await c.query('SELECT id FROM comunicado_adjuntos WHERE comunicado_id = $1', [
+          coms.aviso5,
+        ]);
+        expect(admin.rowCount).toBe(0);
       });
     });
 
@@ -890,6 +957,21 @@ describe.skipIf(!RUN_DB_TESTS)('RLS Comunicaciones (ABAC)', () => {
           [coms.borrador5],
         );
         expect(result.rowCount).toBe(1);
+      });
+    });
+
+    it('ADMIN no puede insertar adjunto en un aviso de decanato -> error 42501', async () => {
+      await withTx(async (c) => {
+        const u = await seedUsuarios(c);
+        const coms = await seedComunicados(c, u);
+        await setClaims(c, claimsFor(u.adminId, 'ADMIN', null, 'Admin'));
+
+        await expect(
+          c.query(
+            "INSERT INTO comunicado_adjuntos (comunicado_id, storage_path, nombre, mime_type) VALUES ($1, 'path/aviso', 'a.png', 'image/png')",
+            [coms.aviso5],
+          ),
+        ).rejects.toMatchObject({ code: '42501' });
       });
     });
 
@@ -955,6 +1037,22 @@ describe.skipIf(!RUN_DB_TESTS)('RLS Comunicaciones (ABAC)', () => {
 
         const result = await c.query('DELETE FROM comunicado_adjuntos WHERE id = $1', [adj.rows[0]!.id]);
         expect(result.rowCount).toBe(1);
+      });
+    });
+
+    it('ADMIN no puede eliminar adjunto de un aviso de decanato -> 0 filas', async () => {
+      await withTx(async (c) => {
+        const u = await seedUsuarios(c);
+        const coms = await seedComunicados(c, u);
+        await setClaims(c, claimsFor(u.com5, 'COMUNICADOR', 5, 'COM5'));
+        const adj = await c.query<{ id: string }>(
+          "INSERT INTO comunicado_adjuntos (comunicado_id, storage_path, nombre, mime_type) VALUES ($1, 'path/aviso', 'a.png', 'image/png') RETURNING id",
+          [coms.aviso5],
+        );
+        await setClaims(c, claimsFor(u.adminId, 'ADMIN', null, 'Admin'));
+
+        const result = await c.query('DELETE FROM comunicado_adjuntos WHERE id = $1', [adj.rows[0]!.id]);
+        expect(result.rowCount).toBe(0);
       });
     });
 
@@ -1046,6 +1144,25 @@ describe.skipIf(!RUN_DB_TESTS)('RLS Comunicaciones (ABAC)', () => {
 
         const result = await c.query('SELECT count(*)::int AS n FROM comunicado_lecturas');
         expect(result.rows[0]!.n).toBeGreaterThanOrEqual(1);
+      });
+    });
+
+    it('ADMIN no ve lecturas de un aviso de decanato', async () => {
+      await withTx(async (c) => {
+        const u = await seedUsuarios(c);
+        const coms = await seedComunicados(c, u);
+        await setClaims(c, claimsFor(u.est5, 'ESTUDIANTE', 5, 'Est5'));
+        await c.query(
+          'INSERT INTO comunicado_lecturas (comunicado_id, usuario_id) VALUES ($1, $2)',
+          [coms.aviso5, u.est5],
+        );
+
+        await setClaims(c, claimsFor(u.adminId, 'ADMIN', null, 'Admin'));
+        const result = await c.query<{ n: number }>(
+          'SELECT count(*)::int AS n FROM comunicado_lecturas WHERE comunicado_id = $1',
+          [coms.aviso5],
+        );
+        expect(result.rows[0]!.n).toBe(0);
       });
     });
 
@@ -1188,6 +1305,25 @@ describe.skipIf(!RUN_DB_TESTS)('RLS Comunicaciones (ABAC)', () => {
           'SELECT usuario_id FROM comunicado_interes',
         );
         expect(result.rows.map((r) => r.usuario_id)).toEqual([u.est5]);
+      });
+    });
+
+    it('ADMIN no ve confirmaciones de interés de un aviso de decanato', async () => {
+      await withTx(async (c) => {
+        const u = await seedUsuarios(c);
+        const coms = await seedComunicados(c, u);
+        await setClaims(c, claimsFor(u.est5, 'ESTUDIANTE', 5, 'Est5'));
+        await c.query(
+          'INSERT INTO comunicado_interes (comunicado_id, usuario_id) VALUES ($1, $2)',
+          [coms.aviso5, u.est5],
+        );
+
+        await setClaims(c, claimsFor(u.adminId, 'ADMIN', null, 'Admin'));
+        const result = await c.query<{ n: number }>(
+          'SELECT count(*)::int AS n FROM comunicado_interes WHERE comunicado_id = $1',
+          [coms.aviso5],
+        );
+        expect(result.rows[0]!.n).toBe(0);
       });
     });
   });
@@ -1365,6 +1501,55 @@ describe.skipIf(!RUN_DB_TESTS)('RLS Comunicaciones (ABAC)', () => {
         await expect(
           c.query('INSERT INTO comunicado_audiencia_carreras (comunicado_id, carrera_id) VALUES ($1, 8)', [comId]),
         ).rejects.toThrow();
+      });
+    });
+
+    it('ADMIN no puede insertar ni eliminar carreras/trimestres de un aviso de decanato', async () => {
+      await withTx(async (c) => {
+        const u = await seedUsuarios(c);
+        const coms = await seedComunicados(c, u);
+
+        await setClaims(c, claimsFor(u.com5, 'COMUNICADOR', 5, 'COM5'));
+        await c.query(
+          'INSERT INTO comunicado_audiencia_carreras (comunicado_id, carrera_id) VALUES ($1, 10)',
+          [coms.aviso5],
+        );
+        await c.query(
+          "INSERT INTO comunicado_audiencia_trimestres (comunicado_id, trimestre) VALUES ($1, '12')",
+          [coms.aviso5],
+        );
+
+        await setClaims(c, claimsFor(u.adminId, 'ADMIN', null, 'Admin'));
+        // Cada rechazo aborta la transacción: se aísla en un savepoint para
+        // poder verificar después que los DELETE tampoco afectan al aviso.
+        await c.query('SAVEPOINT intento_carrera');
+        await expect(
+          c.query(
+            'INSERT INTO comunicado_audiencia_carreras (comunicado_id, carrera_id) VALUES ($1, 11)',
+            [coms.aviso5],
+          ),
+        ).rejects.toThrow();
+        await c.query('ROLLBACK TO SAVEPOINT intento_carrera');
+
+        await c.query('SAVEPOINT intento_trimestre');
+        await expect(
+          c.query(
+            "INSERT INTO comunicado_audiencia_trimestres (comunicado_id, trimestre) VALUES ($1, 'EGRESADO')",
+            [coms.aviso5],
+          ),
+        ).rejects.toThrow();
+        await c.query('ROLLBACK TO SAVEPOINT intento_trimestre');
+
+        const delCarrera = await c.query(
+          'DELETE FROM comunicado_audiencia_carreras WHERE comunicado_id = $1 AND carrera_id = 10',
+          [coms.aviso5],
+        );
+        const delTrim = await c.query(
+          "DELETE FROM comunicado_audiencia_trimestres WHERE comunicado_id = $1 AND trimestre = '12'",
+          [coms.aviso5],
+        );
+        expect(delCarrera.rowCount).toBe(0);
+        expect(delTrim.rowCount).toBe(0);
       });
     });
   });

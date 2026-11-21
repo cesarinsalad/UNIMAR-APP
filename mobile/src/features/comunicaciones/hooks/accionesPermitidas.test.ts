@@ -65,15 +65,16 @@ describe('accionesPermitidas', () => {
     expect(r.puedeRechazar).toBe(false);
   });
 
-  it('ADMIN no publica ni aprueba un AVISO (solo supervisa)', () => {
-    const r = accionesPermitidas({
-      ...contexto('ADMIN', false),
-      estado: 'BORRADOR',
-      tipo: 'AVISO_DECANATO',
-    });
-    expect(r.puedeEditar).toBe(true);
-    expect(r.puedePublicar).toBe(false);
-    expect(r.puedeSolicitarRevision).toBe(false);
+  it('ADMIN no tiene acciones sobre un AVISO_DECANATO en ningún estado', () => {
+    for (const estado of ['BORRADOR', 'PENDIENTE', 'PUBLICADO', 'ARCHIVADO'] as const) {
+      expect(
+        accionesPermitidas({
+          ...contexto('ADMIN', false),
+          estado,
+          tipo: 'AVISO_DECANATO',
+        }),
+      ).toEqual(sinAcciones);
+    }
   });
 
   it('COMUNICADOR ajeno → nada (ni siquiera PUBLICADO)', () => {

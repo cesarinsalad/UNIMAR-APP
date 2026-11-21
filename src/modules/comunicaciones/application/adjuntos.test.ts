@@ -156,6 +156,7 @@ function makeComRepo(initial: Comunicado | null = null): IComunicadoRepository {
     retirarInteres: async () => undefined,
     estaInteresado: async () => false,
     contarInteresados: async () => 0,
+    obtenerEstadisticas: async () => ({ lecturas: 0, interesados: 0, audiencia: 0 }),
     listarAlcanceComunicados: async () => [],
     asignarPortada: async (tx, id, imagenPath) =>
       initial ? ({ ...initial, imagenPath } as Comunicado) : null,
@@ -183,6 +184,25 @@ describe('SolicitarUrlCarga', () => {
     await expect(
       uc.ejecutar(
         makeClaims('uuid-c', 'COMUNICADOR', 5),
+        { comunicadoId: 'com-id', nombre: 'x.png', mimeType: 'image/png', tamano: 100 },
+      ),
+    ).rejects.toThrow(ForbiddenError);
+  });
+
+  it('ADMIN a aviso de decanato -> ForbiddenError', async () => {
+    const comRepo = makeComRepo(
+      makeComunicado({
+        autorId: 'uuid-c',
+        tipo: 'AVISO_DECANATO',
+        decanatoEmisorId: 5,
+        estado: 'BORRADOR',
+      }),
+    );
+    const { storage } = makeStorage();
+    const uc = new SolicitarUrlCarga(comRepo, storage, makeUnitOfWork());
+    await expect(
+      uc.ejecutar(
+        makeClaims('uuid-a', 'ADMIN', null),
         { comunicadoId: 'com-id', nombre: 'x.png', mimeType: 'image/png', tamano: 100 },
       ),
     ).rejects.toThrow(ForbiddenError);
@@ -329,6 +349,32 @@ describe('RegistrarAdjunto', () => {
     ).rejects.toThrow(ForbiddenError);
   });
 
+  it('ADMIN a aviso de decanato -> ForbiddenError', async () => {
+    const comRepo = makeComRepo(
+      makeComunicado({
+        autorId: 'uuid-c',
+        tipo: 'AVISO_DECANATO',
+        decanatoEmisorId: 5,
+        estado: 'BORRADOR',
+      }),
+    );
+    const { storage } = makeStorage();
+    const { repo } = makeAdjuntoRepo();
+    const uc = new RegistrarAdjunto(comRepo, repo, storage, makeUnitOfWork());
+    await expect(
+      uc.ejecutar(
+        makeClaims('uuid-a', 'ADMIN', null),
+        {
+          comunicadoId: 'com-id',
+          path: 'com-id/uuid-x.png',
+          nombre: 'x.png',
+          mimeType: 'image/png',
+          tamano: 100,
+        },
+      ),
+    ).rejects.toThrow(ForbiddenError);
+  });
+
   it.each(['ESTUDIANTE', 'PROFESOR', 'PERSONAL', 'ADMIN_SISTEMA'] as const)(
     '%s -> ForbiddenError',
     async (rol) => {
@@ -450,6 +496,22 @@ describe('EliminarAdjunto', () => {
     const uc = new EliminarAdjunto(comRepo, repo, storage, makeUnitOfWork());
     await uc.ejecutar(makeClaims('uuid-a', 'ADMIN', null), 'adj-id');
     expect(calls.some((c) => c.method === 'eliminarObjeto')).toBe(true);
+  });
+
+  it('ADMIN no puede eliminar adjunto de un aviso de decanato -> ForbiddenError', async () => {
+    const comRepo = makeComRepo(
+      makeComunicado({
+        autorId: 'uuid-c',
+        tipo: 'AVISO_DECANATO',
+        decanatoEmisorId: 5,
+      }),
+    );
+    const { storage } = makeStorage();
+    const { repo } = makeAdjuntoRepo(makeAdjunto());
+    const uc = new EliminarAdjunto(comRepo, repo, storage, makeUnitOfWork());
+    await expect(uc.ejecutar(makeClaims('uuid-a', 'ADMIN', null), 'adj-id')).rejects.toThrow(
+      ForbiddenError,
+    );
   });
 
   it('COMUNICADOR elimina adjunto ajeno -> ForbiddenError', async () => {

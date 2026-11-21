@@ -1,20 +1,24 @@
 import type { Claims } from '../../../shared/security/jwt';
 import type { UnitOfWork } from '../../../shared/kernel/unitOfWork';
-import { NotFoundError } from '../../../shared/errors';
+import { ForbiddenError, NotFoundError } from '../../../shared/errors';
 import { exigirEstadisticas } from '../../../shared/security/estadisticas';
 import type { IComunicadoRepository } from '../domain/ports';
+import type { EstadisticasComunicado as Estadisticas } from '../domain/comunicado';
 
 /**
- * Caso de uso: contar lecturas y confirmaciones de interés de un comunicado.
+ * Caso de uso: lecturas, confirmaciones de interés y audiencia de un
+ * comunicado, para la vista de Estadísticas de la consola de gestión.
  *
- * Alcance (shared kernel `exigirEstadisticas`): ADMIN, el autor, y el
- * COMUNICADOR cuyo decanato está en la audiencia del comunicado — el
- * comunicador gestiona y mide lo de su decanato (audiencia global entre
- * comunicadores). Un estudiante que pueda leer el comunicado no puede ver
- * sus estadísticas: son información del staff.
+ * Alcance (shared kernel `exigirEstadisticas`): ADMIN (solo comunicados
+ * normales), el autor, y el COMUNICADOR cuyo decanato está en la audiencia
+ * del comunicado — el comunicador gestiona y mide lo de su decanato
+ * (audiencia global entre comunicadores). Los avisos de decanato quedan
+ * reservados exclusivamente al decanato emisor. Un estudiante que pueda
+ * leer el comunicado no puede ver sus estadísticas: son información del staff.
  *
- * `interesados` es el agregado de la confirmación positiva opcional del
- * lector. Nunca se exponen identidades, solo el número.
+ * El agregado lo calcula la función SQL `estadisticas_comunicado`, que
+ * revalida el alcance como segunda barrera. Nunca se exponen identidades,
+ * solo números.
  */
 export class EstadisticasComunicado {
   constructor(
@@ -22,14 +26,15 @@ export class EstadisticasComunicado {
     private readonly uow: UnitOfWork,
   ) {}
 
-  async ejecutar(
-    claims: Claims,
-    id: string,
-  ): Promise<{ lecturas: number; interesados: number }> {
+  async ejecutar(claims: Claims, id: string): Promise<Estadisticas> {
     return this.uow.runAs(claims, async (tx) => {
       const existente = await this.repo.buscarPorId(tx, id);
       if (!existente) {
         throw new NotFoundError('Comunicado no encontrado');
+      }
+
+      if (existente.tipo === 'AVISO_DECANATO' && claims.role === 'ADMIN') {
+        throw new ForbiddenError('Solo el decanato emisor puede ver estadísticas de sus avisos');
       }
 
       exigirEstadisticas({
@@ -38,9 +43,15 @@ export class EstadisticasComunicado {
         audienciaIds: existente.decanatoIds,
       });
 
-      const lecturas = await this.repo.contarLecturas(tx, id);
-      const interesados = await this.repo.contarInteresados(tx, id);
-      return { lecturas, interesados };
+      const estadisticas = await this.repo.obtenerEstadisticas(tx, id);
+      if (!estadisticas) {
+        // La función revalida el alcance: si no devuelve fila, la sesión no
+        // está autorizada (defensa en profundidad, aunque el chequeo previo
+        // ya debería haber lanzado).
+        throw new ForbiddenError('No puedes ver estadísticas de este recurso');
+      }
+
+      return estadisticas;
     });
   }
 }

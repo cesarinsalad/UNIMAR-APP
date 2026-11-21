@@ -5,6 +5,7 @@ import type {
   Categoria,
   Comunicado,
   Estado,
+  EstadisticasComunicado,
   TipoComunicado,
   TrimestreSegmentacion,
 } from './comunicado';
@@ -20,8 +21,9 @@ export interface FiltroListadoComunicados {
   q?: string;
   /**
    * Recorta al alcance de un decanato: comunicados dirigidos a él o GLOBAL
-   * (sin filas de audiencia), y avisos emitidos por él. Pensado para el
-   * selector del ADMIN en la consola; RLS ya recorta el universo visible.
+   * (sin filas de audiencia), y avisos emitidos por él (visibles para el
+   * decanato emisor). Pensado para el selector del ADMIN en la consola; RLS
+   * ya recorta el universo visible.
    */
   decanatoId?: number;
   /** Nivel 2: filtro opcional por carrera en la consola de gestión. */
@@ -35,9 +37,8 @@ export interface FiltroListadoComunicados {
    */
   gestion?: { autorId: string; decanatoId: number | null };
   /**
-   * Contexto de feed del ADMIN: conserva su acceso de supervisión en RLS,
-   * pero evita que avisos de decanatos ajenos se presenten como noticias
-   * personales. La consola (gestion=true) no lo envía.
+   * Contexto del ADMIN: los avisos de decanato están reservados al decanato
+   * emisor, por lo que no se muestran ni en su feed ni en su consola.
    */
   excluirAvisos?: boolean;
 }
@@ -164,6 +165,16 @@ export interface IComunicadoRepository {
 
   /** Agregado de confirmaciones para las estadísticas del staff. */
   contarInteresados(tx: DbTx, comunicadoId: string): Promise<number>;
+
+  /**
+   * Agregado por publicación desde la función SECURITY DEFINER
+   * `estadisticas_comunicado`: lecturas, interesados y audiencia. Valida el
+   * alcance del staff dentro de la función; `null` = no autorizado/no existe.
+   */
+  obtenerEstadisticas(
+    tx: DbTx,
+    comunicadoId: string,
+  ): Promise<EstadisticasComunicado | null>;
 
   /** Asigna la portada (ruta+pie en storage) o la quita (null) y devuelve el comunicado. */
   asignarPortada(

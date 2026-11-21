@@ -23,6 +23,9 @@ export class UrlPortada {
     return this.uow.runAs(claims, async (tx) => {
       const comunicado = await this.comunicadoRepo.buscarPorId(tx, comunicadoId);
       if (!comunicado) throw new NotFoundError('Comunicado no encontrado');
+      if (comunicado.tipo === 'AVISO_DECANATO' && claims.role === 'ADMIN') {
+        throw new NotFoundError('Comunicado no encontrado');
+      }
       if (!comunicado.imagenPath) {
         throw new NotFoundError('El comunicado no tiene portada');
       }

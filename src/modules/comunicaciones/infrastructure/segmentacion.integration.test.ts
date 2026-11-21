@@ -485,12 +485,15 @@ describe.skipIf(!RUN_DB_TESTS)('Segmentación 3 niveles en PostgresComunicadoRep
       );
 
       await setClaims(c, claimsFor(u.adminId, 'ADMIN', null, 'Admin'));
-      const rows = await repo.listarAlcanceComunicados(tx, 30);
+      const adminRows = await repo.listarAlcanceComunicados(tx, 30);
 
-      const filaMixto = rows.find((r) => r.id === comMixto.id);
-      const filaAviso = rows.find((r) => r.id === aviso3Niv.id);
-
+      const filaMixto = adminRows.find((r) => r.id === comMixto.id);
       expect(filaMixto?.audiencia).toBe(espMixto.rows[0]!.count);
+      expect(adminRows.find((r) => r.id === aviso3Niv.id)).toBeUndefined();
+
+      await setClaims(c, claimsFor(u.com5, 'COMUNICADOR', 5, 'COM5'));
+      const comRows = await repo.listarAlcanceComunicados(tx, 30);
+      const filaAviso = comRows.find((r) => r.id === aviso3Niv.id);
       expect(filaAviso?.audiencia).toBe(espAviso.rows[0]!.count);
     });
   });

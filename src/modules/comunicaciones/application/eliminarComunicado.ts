@@ -33,6 +33,10 @@ export class EliminarComunicado {
         throw new NotFoundError('Comunicado no encontrado');
       }
 
+      if (existente.tipo === 'AVISO_DECANATO' && claims.role === 'ADMIN') {
+        throw new ForbiddenError('Solo el decanato emisor puede gestionar sus avisos');
+      }
+
       if (claims.role === 'COMUNICADOR' && existente.autorId !== claims.sub) {
         throw new ForbiddenError('No puedes eliminar un comunicado que no creaste');
       }

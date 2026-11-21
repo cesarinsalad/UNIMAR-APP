@@ -128,10 +128,6 @@ export function PasoDetallesComunicado({
 }: Props) {
   const decanatoUsuarioNombre =
     decanatos.find((decanato) => decanato.id === decanatoUsuario)?.nombre ?? null;
-  const decanatoEmisorNombre =
-    seleccionEfectiva?.length === 1
-      ? decanatos.find((decanato) => decanato.id === seleccionEfectiva[0])?.nombre ?? null
-      : null;
 
   const decanatosActivos =
     rol === 'COMUNICADOR'
@@ -142,11 +138,9 @@ export function PasoDetallesComunicado({
   const nivel1Valido =
     rol === 'COMUNICADOR'
       ? decanatoUsuario !== null
-      : rol === 'ADMIN' && tipo === 'AVISO_DECANATO'
-        ? (seleccionEfectiva?.length ?? 0) > 0
-        : rol === 'ADMIN'
-          ? seleccionEfectiva !== null
-          : false;
+      : rol === 'ADMIN'
+        ? seleccionEfectiva !== null
+        : false;
   const carrerasDisponibles =
     decanatosActivos.length > 0
       ? carreras.filter((c) => decanatosActivos.includes(c.decanatoId))
@@ -243,7 +237,7 @@ export function PasoDetallesComunicado({
         ) : null}
       </Card>
 
-      {rol === 'COMUNICADOR' || tipo === 'AVISO_DECANATO' ? (
+      {rol === 'COMUNICADOR' ? (
         <Card padding="md" style={estilos.tarjeta}>
           <View style={estilos.cabeceraTarjeta}>
             <ThemedText variant="subtitle" weight="semibold">
@@ -264,9 +258,7 @@ export function PasoDetallesComunicado({
               </ThemedText>
               <ThemedText variant="caption" tone="secondary">
                 {tipo === 'AVISO_DECANATO'
-                  ? rol === 'COMUNICADOR'
-                    ? 'Solo estudiantes de tu decanato · publicación directa · 14 días.'
-                    : 'Solo estudiantes del decanato emisor · publicación directa · 14 días.'
+                  ? 'Solo estudiantes de tu decanato · publicación directa · 14 días.'
                   : 'Actívalo para comunicarte solo con tu decanato, sin revisión.'}
               </ThemedText>
             </View>
@@ -275,7 +267,7 @@ export function PasoDetallesComunicado({
               onValueChange={(activo) =>
                 onCambiarTipo(activo ? 'AVISO_DECANATO' : 'COMUNICADO')
               }
-              disabled={tipoBloqueado || rol !== 'COMUNICADOR'}
+              disabled={tipoBloqueado}
               trackColor={{ false: colors.border.strong, true: colors.brand.primary }}
               thumbColor={colors.bg.surface}
               accessibilityLabel="Publicar como aviso de decanato"
@@ -317,22 +309,6 @@ export function PasoDetallesComunicado({
                   : decanatoUsuarioNombre
                     ? `Se notificará y destacará en ${decanatoUsuarioNombre}; podrá leerlo toda la universidad.`
                     : 'Se notificará a tu decanato; podrá leerlo toda la universidad.'}
-              </ThemedText>
-            </View>
-          </View>
-        ) : rol === 'ADMIN' && tipo === 'AVISO_DECANATO' ? (
-          <View style={estilos.avisoFila}>
-            <View style={estilos.avisoIcono}>
-              <LockSimpleIcon size={20} color={colors.brand.primary} weight="duotone" />
-            </View>
-            <View style={estilos.avisoTextos}>
-              <ThemedText variant="bodySm" weight="semibold">
-                Decanato emisor
-              </ThemedText>
-              <ThemedText variant="caption" tone="secondary">
-                {decanatoEmisorNombre
-                  ? `Solo los estudiantes de ${decanatoEmisorNombre} pueden leer este aviso.`
-                  : 'El emisor del aviso no se puede cambiar.'}
               </ThemedText>
             </View>
           </View>

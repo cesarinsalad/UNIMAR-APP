@@ -1,7 +1,8 @@
+import type { Rol } from '@/features/identidad/types';
 import { etiquetaAudiencia } from '@/shared/lib/etiquetas';
 
 import { etiquetaCategoriaComunicado } from './categorias';
-import type { EstadoComunicado, TrimestreSegmentacion } from './types';
+import type { EstadoComunicado, TipoComunicado, TrimestreSegmentacion } from './types';
 
 /**
  * Presentación de la audiencia de un comunicado.
@@ -135,13 +136,18 @@ export function esDevuelto(comunicado: {
 }
 
 /**
- * Los borradores pertenecen solo a su autor; ningún otro rol (incluido
- * ADMIN) debe ver borradores ajenos en la cola hasta que estén en revisión.
+ * Visibilidad en la cola de gestión:
+ * - Los borradores pertenecen solo a su autor; ningún otro rol (incluido
+ *   ADMIN) debe ver borradores ajenos en la cola hasta que estén en revisión.
+ * - Los avisos de decanato están reservados al decanato emisor: ADMIN no
+ *   los ve ni los gestiona en su consola ni en su feed.
  */
 export function visibleEnColaGestion(
-  comunicado: { estado: EstadoComunicado; autorId: string },
+  comunicado: { estado: EstadoComunicado; autorId: string; tipo?: TipoComunicado },
   usuarioId: string | null | undefined,
+  rol?: Rol | null,
 ): boolean {
+  if (rol === 'ADMIN' && comunicado.tipo === 'AVISO_DECANATO') return false;
   return comunicado.estado !== 'BORRADOR' || comunicado.autorId === usuarioId;
 }
 

@@ -275,3 +275,18 @@ WHERE c.titulo = 'UNIMAR y Consecomercio firman alianza estratégica regional'
 ORDER BY u.cedula
 LIMIT 25
 ON CONFLICT (comunicado_id, usuario_id) DO NOTHING;
+
+-- Confirmaciones demo de relevancia: ~1 de cada 3 lectores confirma interés,
+-- para que la vista de Estadísticas tenga curvas y porcentajes en la demo.
+INSERT INTO comunicado_interes (comunicado_id, usuario_id)
+SELECT comunicado_id, usuario_id
+FROM (
+  SELECT
+    l.comunicado_id,
+    l.usuario_id,
+    ROW_NUMBER() OVER (PARTITION BY l.comunicado_id ORDER BY l.usuario_id) AS orden
+  FROM comunicado_lecturas l
+  JOIN comunicados c ON c.id = l.comunicado_id AND c.estado = 'PUBLICADO'
+) lecturas
+WHERE orden % 3 = 0
+ON CONFLICT (comunicado_id, usuario_id) DO NOTHING;
