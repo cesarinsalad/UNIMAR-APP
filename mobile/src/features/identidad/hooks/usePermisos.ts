@@ -38,9 +38,9 @@ const permisosDefaultInvitado: Permisos = {
  *  - COMUNICADOR y ADMIN (Dirección de Comunicación) forman la escalera
  *    editorial.
  *  - ADMIN es el único que aprueba/rechaza/publica.
- *  - ADMIN_SISTEMA queda fuera de la editorial: su alcance es la futura
- *    gestión de usuarios/roles/permisos.
- *  - PROFESOR, PERSONAL y ADMIN_SISTEMA ven "En desarrollo" por ahora.
+ *  - ADMIN_SISTEMA queda fuera de la editorial: su alcance es la consola
+ *    propia de administración de usuarios y roles (/admin).
+ *  - PROFESOR y PERSONAL ven "En desarrollo" por ahora.
  */
 function construirPermisos(rol: Rol | null | undefined): Permisos {
   if (!rol) return permisosDefaultInvitado;

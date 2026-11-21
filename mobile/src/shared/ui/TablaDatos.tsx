@@ -29,11 +29,14 @@ export interface TablaDatosProps<T> {
   /**
    * Contenido de LAS CELDAS de la fila (los bordes/acciones los pone el
    * caller). Envolver cada celda en <Celda columna={...}> mantiene el
-   * layout alineado con la cabecera sin duplicar estilos.
+   * layout alineado con la cabecera sin duplicar estilos. Si se pasa
+   * `onFila`, evitar botones anidados dentro de las celdas (inválido en web).
    */
   renderFila: (item: T) => React.ReactNode;
-  /** Tap en la fila (abrir detalle/observación). */
+  /** Tap en la fila (envuelve la fila en Pressable con rol button). */
   onFila?: (item: T) => void;
+  /** Etiqueta accesible para la fila cuando `onFila` está presente. */
+  labelFila?: (item: T) => string;
 }
 
 /**
@@ -48,6 +51,7 @@ export function TablaDatos<T>({
   keyExtractor,
   renderFila,
   onFila,
+  labelFila,
 }: TablaDatosProps<T>) {
   return (
     <View style={styles.raiz}>
@@ -63,7 +67,9 @@ export function TablaDatos<T>({
       {items.map((item, indice) => (
         <View key={keyExtractor(item)}>
           {(indice > 0) ? <SeparadorFino /> : null}
-          <Fila onFila={onFila ? () => onFila(item) : undefined}>
+          <Fila
+            onFila={onFila ? () => onFila(item) : undefined}
+            label={labelFila?.(item)}>
             {renderFila(item)}
           </Fila>
         </View>
@@ -73,7 +79,15 @@ export function TablaDatos<T>({
 }
 
 /** Una fila: opcionalmente presionable, con hover de superficie azul. */
-function Fila({ onFila, children }: { onFila?: () => void; children: React.ReactNode }) {
+function Fila({
+  onFila,
+  label,
+  children,
+}: {
+  onFila?: () => void;
+  label?: string;
+  children: React.ReactNode;
+}) {
   const [enHover, setEnHover] = useState(false);
   const conHover = Platform.OS === 'web' && enHover;
 
@@ -87,6 +101,7 @@ function Fila({ onFila, children }: { onFila?: () => void; children: React.React
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={label}
       onPress={onFila}
       // Hover solo existe en web; RN nativo los ignora sin costo.
       onHoverIn={() => setEnHover(true)}

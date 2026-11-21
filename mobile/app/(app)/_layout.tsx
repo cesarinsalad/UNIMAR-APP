@@ -18,8 +18,10 @@ export default function AppLayout() {
   const usuario = useSesionStore((s) => s.usuario);
   const permisos = usePermisos();
   const enDesarrollo = permisos.estaEnDesarrollo;
-  const totalNoLeidas = useNoLeidas(!enDesarrollo);
+  const esAdminSistema = permisos.esAdminSistema;
+  const totalNoLeidas = useNoLeidas(!enDesarrollo && !esAdminSistema);
   const pathname = usePathname();
+  const enAdmin = pathname === '/admin' || pathname.startsWith('/admin/');
   // Oculto no solo dentro de la consola, sino también en los editores de
   // staff (los [id]/nuevo ya traen la acción "Editar" o su propio header,
   // y el botón duplicado quedaba encimado sobre esa capa).
@@ -37,14 +39,13 @@ export default function AppLayout() {
     // Este layout solo está montado si hay sesión, así que al consumir la
     // cola sabemos que la hidratación y el router ya están listos.
     const ruta = tomarRutaPendiente();
-    // Los roles en desarrollo no tienen pantallas de destino: consumimos el
-    // deep-link y no navegamos (privacidad y evitar rutas fantasma).
-    if (!ruta || enDesarrollo) return;
+    // Los roles en desarrollo y ADMIN_SISTEMA no navegan a vistas de la app.
+    if (!ruta || enDesarrollo || esAdminSistema) return;
     const t = setTimeout(() => {
       router.push(ruta as Parameters<typeof router.push>[0]);
     }, 0);
     return () => clearTimeout(t);
-  }, [enDesarrollo]);
+  }, [enDesarrollo, esAdminSistema]);
 
   if (!token) {
     return <Redirect href="/login" />;
@@ -57,41 +58,48 @@ export default function AppLayout() {
       <Redirect href="/login" />
     );
   }
+
+  if (esAdminSistema && !enAdmin) {
+    return <Redirect href={'/admin' as never} />;
+  }
+
   return (
     <>
-      <RegistrarDispositivoBoot />
+      {esAdminSistema ? null : <RegistrarDispositivoBoot />}
       <View style={estilos.col}>
         {enEditorComunicado ? null : (
           <BarraInstitucional
             action={
-              <View style={estilos.accionesBarra}>
-              {/* Gestión (COMUNICADOR/ADMIN): la puerta de la consola de
-                  staff. Se oculta dentro de la propia consola y de los
-                  editores (redundante). */}
-              {permisos.puedeCrearComunicado && !enGestion && !enEditorStaff ? (
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="Panel de gestión"
-                    onPress={() => router.push('/gestion' as never)}>
-                    <View style={estilos.botonGestion}>
-                      <ThemedText
-                        variant="caption"
-                        weight="semibold"
-                        style={estilos.botonGestionTexto}>
-                        Gestión
-                      </ThemedText>
-                    </View>
-                  </Pressable>
-                ) : null}
-                {enNotificaciones ? null : (
-                  <CampanaConBadge
-                    total={totalNoLeidas.data?.total ?? 0}
-                    tono="azul"
-                    compacto
-                    tamano={20}
-                  />
-                )}
-              </View>
+              esAdminSistema ? undefined : (
+                <View style={estilos.accionesBarra}>
+                  {/* Gestión (COMUNICADOR/ADMIN): la puerta de la consola de
+                      staff. Se oculta dentro de la propia consola y de los
+                      editores (redundante). */}
+                  {permisos.puedeCrearComunicado && !enGestion && !enEditorStaff ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel="Panel de gestión"
+                      onPress={() => router.push('/gestion' as never)}>
+                      <View style={estilos.botonGestion}>
+                        <ThemedText
+                          variant="caption"
+                          weight="semibold"
+                          style={estilos.botonGestionTexto}>
+                          Gestión
+                        </ThemedText>
+                      </View>
+                    </Pressable>
+                  ) : null}
+                  {enNotificaciones ? null : (
+                    <CampanaConBadge
+                      total={totalNoLeidas.data?.total ?? 0}
+                      tono="azul"
+                      compacto
+                      tamano={20}
+                    />
+                  )}
+                </View>
+              )
             }
           />
         )}

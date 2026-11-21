@@ -1,4 +1,9 @@
-import { evaluarAccesoWeb, rutaInicioAutenticado, rutaPermitidaStaffWeb } from './accesoWeb';
+import {
+  evaluarAccesoWeb,
+  rutaInicioAutenticado,
+  rutaPermitidaAdminSistemaWeb,
+  rutaPermitidaStaffWeb,
+} from './accesoWeb';
 
 describe('rutaPermitidaStaffWeb', () => {
   it('la consola y sus deep-links pasan', () => {
@@ -51,18 +56,32 @@ describe('evaluarAccesoWeb', () => {
     expect(evaluarAccesoWeb('/gestion', null)).toBe('pasar');
   });
 
-  it.each(['ESTUDIANTE', 'PROFESOR', 'PERSONAL', 'ADMIN_SISTEMA'] as const)(
+  it.each(['ESTUDIANTE', 'PROFESOR', 'PERSONAL'] as const)(
     '%s autenticado en web: bloquear (screen "solo móvil")',
     (rol) => {
       expect(evaluarAccesoWeb('/', rol)).toBe('bloquear');
       expect(evaluarAccesoWeb('/comunicados', rol)).toBe('bloquear');
       expect(evaluarAccesoWeb('/gestion', rol)).toBe('bloquear');
+      expect(evaluarAccesoWeb('/admin', rol)).toBe('bloquear');
     },
   );
 
-  it('staff: fuera de gestión/notificaciones → irGestion (también desde /)', () => {
+  it('ADMIN_SISTEMA: /admin pasa; cualquier otra ruta (incluidas / y /gestion) → irAdmin', () => {
+    expect(evaluarAccesoWeb('/admin', 'ADMIN_SISTEMA')).toBe('pasar');
+    expect(evaluarAccesoWeb('/admin/usuarios', 'ADMIN_SISTEMA')).toBe('pasar');
+    expect(evaluarAccesoWeb('/admin?seccion=roles', 'ADMIN_SISTEMA')).toBe('pasar');
+    expect(evaluarAccesoWeb('/login', 'ADMIN_SISTEMA')).toBe('pasar');
+    expect(evaluarAccesoWeb('/', 'ADMIN_SISTEMA')).toBe('irAdmin');
+    expect(evaluarAccesoWeb('/gestion', 'ADMIN_SISTEMA')).toBe('irAdmin');
+    expect(evaluarAccesoWeb('/notificaciones', 'ADMIN_SISTEMA')).toBe('irAdmin');
+    expect(evaluarAccesoWeb('/administrar', 'ADMIN_SISTEMA')).toBe('irAdmin');
+  });
+
+  it('staff: fuera de gestión/notificaciones → irGestion (incluidas / y /admin)', () => {
     expect(evaluarAccesoWeb('/', 'ADMIN')).toBe('irGestion');
     expect(evaluarAccesoWeb('/academico/pensum', 'ADMIN')).toBe('irGestion');
+    expect(evaluarAccesoWeb('/admin', 'ADMIN')).toBe('irGestion');
+    expect(evaluarAccesoWeb('/admin', 'COMUNICADOR')).toBe('irGestion');
   });
 
   it('staff: consola, flujo editorial y notificaciones pasan', () => {
@@ -79,27 +98,41 @@ describe('evaluarAccesoWeb', () => {
   });
 });
 
+describe('rutaPermitidaAdminSistemaWeb', () => {
+  it('admite /admin, subrutas y querystring sin abrir prefijos similares', () => {
+    expect(rutaPermitidaAdminSistemaWeb('/admin')).toBe(true);
+    expect(rutaPermitidaAdminSistemaWeb('/admin/')).toBe(true);
+    expect(rutaPermitidaAdminSistemaWeb('/admin?seccion=roles')).toBe(true);
+    expect(rutaPermitidaAdminSistemaWeb('/administrar')).toBe(false);
+    expect(rutaPermitidaAdminSistemaWeb('/gestion')).toBe(false);
+  });
+});
+
 describe('rutaInicioAutenticado', () => {
   it('en web dirige al staff (ADMIN y COMUNICADOR) a /gestion', () => {
     expect(rutaInicioAutenticado('ADMIN', true)).toBe('/gestion');
     expect(rutaInicioAutenticado('COMUNICADOR', true)).toBe('/gestion');
   });
 
-  it('en web dirige a roles no editoriales o sin rol a /', () => {
-    for (const rol of ['ESTUDIANTE', 'PROFESOR', 'PERSONAL', 'ADMIN_SISTEMA'] as const) {
+  it('dirige a ADMIN_SISTEMA a /admin en web y en nativo', () => {
+    expect(rutaInicioAutenticado('ADMIN_SISTEMA', true)).toBe('/admin');
+    expect(rutaInicioAutenticado('ADMIN_SISTEMA', false)).toBe('/admin');
+  });
+
+  it('en web dirige a lectores o sin rol a /', () => {
+    for (const rol of ['ESTUDIANTE', 'PROFESOR', 'PERSONAL'] as const) {
       expect(rutaInicioAutenticado(rol, true)).toBe('/');
     }
     expect(rutaInicioAutenticado(null, true)).toBe('/');
   });
 
-  it('en nativo dirige a / para cualquier rol', () => {
+  it('en nativo dirige a / para roles distintos de ADMIN_SISTEMA', () => {
     for (const rol of [
       'ADMIN',
       'COMUNICADOR',
       'ESTUDIANTE',
       'PROFESOR',
       'PERSONAL',
-      'ADMIN_SISTEMA',
     ] as const) {
       expect(rutaInicioAutenticado(rol, false)).toBe('/');
     }

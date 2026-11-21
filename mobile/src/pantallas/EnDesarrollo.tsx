@@ -14,17 +14,15 @@ function copyPorRol(rol: Rol): string {
       return 'Tu espacio docente estará disponible en una próxima versión de UNIMARapp.';
     case 'PERSONAL':
       return 'Tu espacio de personal estará disponible en una próxima versión de UNIMARapp.';
-    case 'ADMIN_SISTEMA':
-      return 'La administración de usuarios, roles y permisos estará disponible en una próxima versión de UNIMARapp.';
     default:
       return 'Esta sección estará disponible en una próxima versión de UNIMARapp.';
   }
 }
 
 /**
- * Pantalla única para roles cuyas funciones todavía no existen (PROFESOR,
- * PERSONAL y ADMIN_SISTEMA). Reemplaza por completo a las tabs para no
- * montar pantallas ni disparar consultas académicas que no aplican.
+ * Pantalla única para roles cuyas funciones todavía no existen (PROFESOR y
+ * PERSONAL). Reemplaza por completo a las tabs para no montar pantallas ni
+ * disparar consultas académicas que no aplican.
  */
 export function EnDesarrollo({ rol, nombre }: { rol: Rol; nombre: string }) {
   const insets = useSafeAreaInsets();

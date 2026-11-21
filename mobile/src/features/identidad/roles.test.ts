@@ -22,16 +22,16 @@ describe('catálogo de roles', () => {
   it('separa lectores, editorial y roles en desarrollo', () => {
     expect(ROLES_LECTOR).toEqual(['ESTUDIANTE', 'PROFESOR', 'PERSONAL']);
     expect(ROLES_EDITORIAL).toEqual(['COMUNICADOR', 'ADMIN']);
-    expect(ROLES_EN_DESARROLLO).toEqual(['PROFESOR', 'PERSONAL', 'ADMIN_SISTEMA']);
+    expect(ROLES_EN_DESARROLLO).toEqual(['PROFESOR', 'PERSONAL']);
   });
 
-  it('solo PROFESOR, PERSONAL y ADMIN_SISTEMA quedan en desarrollo', () => {
+  it('solo PROFESOR y PERSONAL quedan en desarrollo', () => {
     expect(estaEnDesarrollo('ESTUDIANTE')).toBe(false);
     expect(estaEnDesarrollo('COMUNICADOR')).toBe(false);
     expect(estaEnDesarrollo('ADMIN')).toBe(false);
     expect(estaEnDesarrollo('PROFESOR')).toBe(true);
     expect(estaEnDesarrollo('PERSONAL')).toBe(true);
-    expect(estaEnDesarrollo('ADMIN_SISTEMA')).toBe(true);
+    expect(estaEnDesarrollo('ADMIN_SISTEMA')).toBe(false);
     expect(estaEnDesarrollo(null)).toBe(false);
   });
 

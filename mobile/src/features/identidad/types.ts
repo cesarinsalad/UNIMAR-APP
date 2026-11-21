@@ -21,6 +21,17 @@ export const ROLES_LECTOR: readonly Rol[] = ['ESTUDIANTE', 'PROFESOR', 'PERSONAL
 /** Roles con acceso a la consola editorial. */
 export const ROLES_EDITORIAL: readonly Rol[] = ['COMUNICADOR', 'ADMIN'] as const;
 
+/** Roles que pertenecen obligatoriamente a un decanato específico. */
+export const ROLES_CON_DECANATO: readonly Rol[] = [
+  'ESTUDIANTE',
+  'PROFESOR',
+  'COMUNICADOR',
+] as const;
+
+export function requiereDecanato(rol: Rol): boolean {
+  return ROLES_CON_DECANATO.includes(rol);
+}
+
 /**
  * Roles cuyas funciones aún no están implementadas: la app les muestra una
  * pantalla única "En desarrollo" en lugar de montar tabs ni llamar a APIs.
@@ -28,11 +39,46 @@ export const ROLES_EDITORIAL: readonly Rol[] = ['COMUNICADOR', 'ADMIN'] as const
 export const ROLES_EN_DESARROLLO: readonly Rol[] = [
   'PROFESOR',
   'PERSONAL',
-  'ADMIN_SISTEMA',
 ] as const;
 
 export function estaEnDesarrollo(rol: Rol | null | undefined): boolean {
   return rol ? ROLES_EN_DESARROLLO.includes(rol) : false;
+}
+
+export interface UsuarioAdmin {
+  id: string;
+  cedula: string;
+  nombre: string;
+  email: string | null;
+  rol: Rol;
+  decanatoId: number | null;
+  decanatoNombre: string | null;
+  createdAt: string;
+}
+
+export interface ResumenRol {
+  rol: Rol;
+  total: number;
+}
+
+export interface ResumenRolesAdmin {
+  totalUsuarios: number;
+  porRol: ResumenRol[];
+}
+
+export interface CrearUsuarioAdminBody {
+  cedula: string;
+  nombre: string;
+  email?: string | null;
+  rol: Rol;
+  decanato_id: number | null;
+}
+
+export interface ActualizarUsuarioAdminBody {
+  rol?: Rol;
+  decanato_id?: number | null;
+  nombre?: string;
+  email?: string | null;
 }
 
 export interface Usuario {

@@ -8,7 +8,7 @@ export default function AuthLayout() {
   const token = useSesionStore((s) => s.token);
   const rol = useSesionStore((s) => s.usuario?.rol ?? null);
   if (token) {
-    return <Redirect href={rutaInicioAutenticado(rol, Platform.OS === 'web')} />;
+    return <Redirect href={rutaInicioAutenticado(rol, Platform.OS === 'web') as never} />;
   }
   return <Stack screenOptions={{ headerShown: false }} />;
 }

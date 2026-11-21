@@ -35,7 +35,7 @@ import {
  * evaluarAccesoWeb (tests propias en shared/lib/accesoWeb.test.ts).
  */
 /** Resultado de la compuerta: qué renderiza el root en web. */
-type VistaWeb = 'normal' | 'soloMovil' | 'irGestion';
+type VistaWeb = 'normal' | 'soloMovil' | 'irGestion' | 'irAdmin';
 
 function usarPuertaWeb(): VistaWeb {
   const usuario = useSesionStore((s) => s.usuario);
@@ -46,6 +46,8 @@ function usarPuertaWeb(): VistaWeb {
       return 'soloMovil';
     case 'irGestion':
       return 'irGestion';
+    case 'irAdmin':
+      return 'irAdmin';
     default:
       return 'normal';
   }
@@ -112,6 +114,8 @@ export default function RootLayout() {
     if (!hidratado || !fuenteCargada || bloqueadoPorBiometria) return;
     if (puerta === 'irGestion') {
       router.replace('/gestion' as never);
+    } else if (puerta === 'irAdmin') {
+      router.replace('/admin' as never);
     }
   }, [hidratado, fuenteCargada, bloqueadoPorBiometria, puerta, rutaActual]);
 
