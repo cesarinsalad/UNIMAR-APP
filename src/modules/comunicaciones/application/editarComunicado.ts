@@ -50,13 +50,30 @@ export class EditarComunicado {
         }
       }
 
+      const esAviso = existente.tipo === 'AVISO_DECANATO';
+      if (esAviso) {
+        if (input.programadoPara != null || input.expiraAt != null) {
+          throw new BadRequestError(
+            'Los avisos no admiten programación ni cambios de caducidad',
+          );
+        }
+        if (
+          input.decanatoIds !== undefined &&
+          (input.decanatoIds.length !== 1 ||
+            input.decanatoIds[0] !== existente.decanatoEmisorId)
+        ) {
+          throw new BadRequestError('El decanato emisor de un aviso no se puede cambiar');
+        }
+      }
+
       const actualizado = await this.repo.actualizar(tx, id, {
         titulo: input.titulo,
         cuerpo: input.cuerpo,
-        programadoPara: input.programadoPara,
-        expiraAt: input.expiraAt,
+        programadoPara: esAviso ? undefined : input.programadoPara,
+        expiraAt: esAviso ? undefined : input.expiraAt,
         categoria: input.categoria,
-        decanatoIds: input.decanatoIds,
+        // En avisos el emisor es la audiencia: no se toca la pivot.
+        decanatoIds: esAviso ? undefined : input.decanatoIds,
         motivoRechazo: null,
       });
 

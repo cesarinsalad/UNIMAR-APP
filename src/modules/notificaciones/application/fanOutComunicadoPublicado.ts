@@ -27,15 +27,17 @@ export class FanOutComunicadoPublicado {
   ) {}
 
   async manejar(evento: EventoComunicadoPublicado): Promise<TrabajoPostCommit | null> {
+    const esAviso = evento.tipoComunicado === 'AVISO_DECANATO';
     const destinatarios = await this.resolveDestinatarios(
       evento.tx,
       evento.autorId,
       evento.decanatoIds,
+      esAviso,
     );
 
     if (destinatarios.length === 0) return null;
 
-    const titulo = 'Nuevo comunicado publicado';
+    const titulo = esAviso ? 'Nuevo aviso de decanato' : 'Nuevo comunicado publicado';
     const cuerpo = evento.titulo;
 
     await this.notificacionRepo.crearMasivo(evento.tx, {
@@ -68,7 +70,21 @@ export class FanOutComunicadoPublicado {
     tx: DbTx,
     autorId: string,
     decanatoIds: number[],
+    soloEstudiantes: boolean,
   ): Promise<string[]> {
+    if (soloEstudiantes) {
+      // Los avisos hablan a la comunidad estudiantil del decanato emisor.
+      const r = await tx.query<{ id: string }>(
+        `SELECT u.id
+           FROM usuarios u
+           JOIN roles r ON r.id = u.rol_id
+          WHERE u.id <> $1
+            AND u.decanato_id = ANY($2::int[])
+            AND r.nombre = 'ESTUDIANTE'`,
+        [autorId, decanatoIds],
+      );
+      return r.rows.map((row) => row.id);
+    }
     const esGlobal = decanatoIds.length === 0;
     if (esGlobal) {
       const r = await tx.query<{ id: string }>(

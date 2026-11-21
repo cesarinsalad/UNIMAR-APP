@@ -9,6 +9,14 @@
 export const ESTADOS = ['BORRADOR', 'PENDIENTE', 'PUBLICADO', 'ARCHIVADO'] as const;
 export type Estado = (typeof ESTADOS)[number];
 
+/**
+ * Tipo editorial de la publicación. No debe confundirse con `Categoria`:
+ * `DECANATOS` es una temática, mientras que `AVISO_DECANATO` cambia el flujo
+ * editorial, la audiencia de lectura y la vigencia.
+ */
+export const TIPOS_COMUNICADO = ['COMUNICADO', 'AVISO_DECANATO'] as const;
+export type TipoComunicado = (typeof TIPOS_COMUNICADO)[number];
+
 /** Estados en los que se pueden agregar, editar o eliminar adjuntos. */
 export const ESTADOS_EDITABLES: Estado[] = ['BORRADOR', 'PUBLICADO'];
 
@@ -43,6 +51,9 @@ export type Categoria = (typeof CATEGORIAS)[number];
  */
 export const VIGENCIA_MESES = 1;
 
+/** Los avisos pierden relevancia rápido: dos semanas exactas. */
+export const VIGENCIA_AVISO_DIAS = 14;
+
 /**
  * Suma meses calendario en UTC conservando el día cuando existe en el mes
  * destino (31 de enero + 1 mes = 28/29 de febrero, no 3 de marzo).
@@ -57,6 +68,11 @@ export function calcularExpiraAt(base: Date, meses = VIGENCIA_MESES): Date {
   ).getUTCDate();
   resultado.setUTCDate(Math.min(dia, ultimoDiaDelMes));
   return resultado;
+}
+
+/** Fin de vigencia de un aviso: 14 días exactos desde su publicación. */
+export function calcularExpiraAvisoAt(base: Date): Date {
+  return new Date(base.getTime() + VIGENCIA_AVISO_DIAS * 24 * 60 * 60 * 1000);
 }
 
 /**
@@ -83,6 +99,13 @@ export interface Comunicado {
   titulo: string;
   cuerpo: string;
   autorId: string;
+  tipo: TipoComunicado;
+  /**
+   * Decanato que emite un aviso. Es la fuente de verdad de su lectura y
+   * notificación; en comunicados normales es null y la audiencia vive en
+   * `decanatoIds`.
+   */
+  decanatoEmisorId: number | null;
   estado: Estado;
   aprobadoPor: string | null;
   motivoRechazo: string | null;
@@ -136,9 +159,17 @@ export interface CrearComunicadoInput {
   decanatoIds: number[];
   /** Categoría editorial obligatoria (catálogo de 12). */
   categoria: Categoria;
+  /** Omitido = COMUNICADO, para compatibilidad con clientes antiguos. */
+  tipo?: TipoComunicado;
   programadoPara?: string | null;
   expiraAt?: string | null;
 }
 
-/** Input para editar: todos los campos son opcionales, mínimo uno. */
-export type EditarComunicadoInput = Partial<CrearComunicadoInput>;
+/**
+ * Input para editar: todos los campos son opcionales, mínimo uno. El tipo y
+ * el decanato emisor son inmutables: convertirlos en un PATCH incidental
+ * alteraría aprobación, audiencia y caducidad.
+ */
+export type EditarComunicadoInput = Partial<
+  Omit<CrearComunicadoInput, 'tipo'>
+>;

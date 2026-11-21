@@ -39,6 +39,10 @@ export class AprobarComunicado {
         throw new NotFoundError('Comunicado no encontrado');
       }
 
+      if (existente.tipo === 'AVISO_DECANATO') {
+        throw new BadRequestError('Los avisos de decanato no pasan por aprobación');
+      }
+
       if (existente.estado !== 'PENDIENTE') {
         throw new BadRequestError('Solo se puede aprobar un comunicado en revisión');
       }
@@ -79,6 +83,7 @@ export class AprobarComunicado {
             comunicadoId: actualizado.id,
             titulo: actualizado.titulo,
             autorId: actualizado.autorId,
+            tipoComunicado: 'COMUNICADO',
             decanatoIds: actualizado.decanatoIds,
           })
         : [];

@@ -5,7 +5,7 @@
 // aplica" — sin depender de que haya Supabase arriba.
 // fakeTx es un objeto vacío porque los repositorios mock nunca lo tocan.
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { DbTx } from '../../../shared/kernel/db';
 import type { UnitOfWork } from '../../../shared/kernel/unitOfWork';
 import type { Claims } from '../../../shared/security/jwt';
@@ -61,6 +61,8 @@ function makeComunicado(overrides: Partial<Comunicado> = {}): Comunicado {
     titulo: 't',
     cuerpo: 'c',
     autorId: 'uuid-com-1',
+    tipo: 'COMUNICADO',
+    decanatoEmisorId: null,
     estado: 'BORRADOR',
     aprobadoPor: null,
     motivoRechazo: null,
@@ -99,6 +101,8 @@ function makeRepo(
         titulo: input.titulo,
         cuerpo: input.cuerpo,
         autorId: input.autorId,
+        tipo: input.tipo,
+        decanatoEmisorId: input.decanatoEmisorId,
         programadoPara: input.programadoPara ? new Date(input.programadoPara) : null,
         expiraAt: input.expiraAt ? new Date(input.expiraAt) : null,
       });
@@ -246,6 +250,79 @@ describe('CrearComunicado', () => {
     ).resolves.toBeDefined();
   });
 
+  it('COMUNICADOR crea un aviso para su decanato, sin pivot de audiencia', async () => {
+    const { repo, calls } = makeRepo();
+    const uc = new CrearComunicado(repo, makeUnitOfWork());
+    const result = await uc.ejecutar(makeComComunicador('uuid-c', 5), {
+      titulo: 'Aviso',
+      cuerpo: 'c',
+      decanatoIds: [5],
+      categoria: 'DECANATOS',
+      tipo: 'AVISO_DECANATO',
+    });
+
+    const crear = calls.find((c) => c.method === 'crear');
+    expect((crear?.args[0] as { tipo: string }).tipo).toBe('AVISO_DECANATO');
+    expect((crear?.args[0] as { decanatoEmisorId: number }).decanatoEmisorId).toBe(5);
+    expect(calls.some((c) => c.method === 'agregarAudiencias')).toBe(false);
+    expect(result.tipo).toBe('AVISO_DECANATO');
+    expect(result.decanatoEmisorId).toBe(5);
+    expect(result.decanatoIds).toEqual([5]);
+  });
+
+  it('ADMIN no puede emitir avisos de decanato', async () => {
+    const { repo } = makeRepo();
+    const uc = new CrearComunicado(repo, makeUnitOfWork());
+    await expect(
+      uc.ejecutar(makeAdminClaims(), {
+        titulo: 'Aviso',
+        cuerpo: 'c',
+        decanatoIds: [3],
+        categoria: 'DECANATOS',
+        tipo: 'AVISO_DECANATO',
+      }),
+    ).rejects.toThrow(ForbiddenError);
+  });
+
+  it('COMUNICADOR sin decanato no puede emitir aviso', async () => {
+    const { repo } = makeRepo();
+    const uc = new CrearComunicado(repo, makeUnitOfWork());
+    await expect(
+      uc.ejecutar(makeComComunicador('uuid-c', null), {
+        titulo: 'Aviso',
+        cuerpo: 'c',
+        decanatoIds: [],
+        categoria: 'DECANATOS',
+        tipo: 'AVISO_DECANATO',
+      }),
+    ).rejects.toThrow(BadRequestError);
+  });
+
+  it('un aviso no admite programación ni caducidad personalizada', async () => {
+    const { repo } = makeRepo();
+    const uc = new CrearComunicado(repo, makeUnitOfWork());
+    await expect(
+      uc.ejecutar(makeComComunicador('uuid-c', 5), {
+        titulo: 'Aviso',
+        cuerpo: 'c',
+        decanatoIds: [5],
+        categoria: 'DECANATOS',
+        tipo: 'AVISO_DECANATO',
+        programadoPara: '2026-12-01T00:00:00.000Z',
+      }),
+    ).rejects.toThrow(BadRequestError);
+    await expect(
+      uc.ejecutar(makeComComunicador('uuid-c', 5), {
+        titulo: 'Aviso',
+        cuerpo: 'c',
+        decanatoIds: [5],
+        categoria: 'DECANATOS',
+        tipo: 'AVISO_DECANATO',
+        expiraAt: '2027-01-01T00:00:00.000Z',
+      }),
+    ).rejects.toThrow(BadRequestError);
+  });
+
   it.each(['ESTUDIANTE', 'PROFESOR', 'PERSONAL', 'ADMIN_SISTEMA'] as const)(
     '%s -> ForbiddenError',
     async (rol) => {
@@ -310,6 +387,61 @@ describe('EditarComunicado', () => {
     ).rejects.toThrow(BadRequestError);
   });
 
+  it('edita un aviso sin tocar emisor, programación ni caducidad', async () => {
+    const { repo, calls } = makeRepo(
+      makeComunicado({
+        autorId: 'uuid-c',
+        tipo: 'AVISO_DECANATO',
+        decanatoEmisorId: 5,
+        estado: 'BORRADOR',
+        decanatoIds: [5],
+      }),
+    );
+    const uc = new EditarComunicado(repo, makeUnitOfWork());
+    await uc.ejecutar(makeComComunicador('uuid-c', 5), 'com-id', {
+      titulo: 'Actualizado',
+      decanatoIds: [5],
+    });
+
+    const call = calls.find((c) => c.method === 'actualizar');
+    expect((call?.args[1] as { decanatoIds?: number[] }).decanatoIds).toBeUndefined();
+    expect((call?.args[1] as { expiraAt?: string }).expiraAt).toBeUndefined();
+  });
+
+  it('no permite cambiar el decanato emisor de un aviso', async () => {
+    const { repo } = makeRepo(
+      makeComunicado({
+        autorId: 'uuid-c',
+        tipo: 'AVISO_DECANATO',
+        decanatoEmisorId: 5,
+        estado: 'BORRADOR',
+        decanatoIds: [5],
+      }),
+    );
+    const uc = new EditarComunicado(repo, makeUnitOfWork());
+    await expect(
+      uc.ejecutar(makeComComunicador('uuid-c', 5), 'com-id', { decanatoIds: [3] }),
+    ).rejects.toThrow(BadRequestError);
+  });
+
+  it('no permite programar ni extender la caducidad de un aviso', async () => {
+    const { repo } = makeRepo(
+      makeComunicado({
+        autorId: 'uuid-c',
+        tipo: 'AVISO_DECANATO',
+        decanatoEmisorId: 5,
+        estado: 'BORRADOR',
+        decanatoIds: [5],
+      }),
+    );
+    const uc = new EditarComunicado(repo, makeUnitOfWork());
+    await expect(
+      uc.ejecutar(makeComComunicador('uuid-c', 5), 'com-id', {
+        expiraAt: '2027-01-01T00:00:00.000Z',
+      }),
+    ).rejects.toThrow(BadRequestError);
+  });
+
   it('Limpia motivoRechazo al editar un borrador devuelto', async () => {
     const { repo, calls } = makeRepo(
       makeComunicado({
@@ -351,6 +483,21 @@ describe('SolicitarRevision', () => {
     expect(result.estado).toBe('PENDIENTE');
   });
 
+  it('un aviso no se envía a revisión', async () => {
+    const { repo } = makeRepo(
+      makeComunicado({
+        autorId: 'uuid-c',
+        tipo: 'AVISO_DECANATO',
+        decanatoEmisorId: 5,
+        estado: 'BORRADOR',
+      }),
+    );
+    const uc = new SolicitarRevision(repo, makeUnitOfWork());
+    await expect(uc.ejecutar(makeComComunicador('uuid-c', 5), 'com-id')).rejects.toThrow(
+      BadRequestError,
+    );
+  });
+
   it('Otro autor -> ForbiddenError', async () => {
     const { repo } = makeRepo(makeComunicado({ autorId: 'uuid-other', estado: 'BORRADOR' }));
     const uc = new SolicitarRevision(repo, makeUnitOfWork());
@@ -385,6 +532,18 @@ describe('AprobarComunicado', () => {
     const uc = new AprobarComunicado(repo, makeUnitOfWork());
     await expect(uc.ejecutar(makeAdminClaims(), 'com-id', {})).rejects.toThrow(BadRequestError);
   });
+
+  it('un aviso nunca se aprueba', async () => {
+    const { repo } = makeRepo(
+      makeComunicado({
+        tipo: 'AVISO_DECANATO',
+        decanatoEmisorId: 5,
+        estado: 'PENDIENTE',
+      }),
+    );
+    const uc = new AprobarComunicado(repo, makeUnitOfWork());
+    await expect(uc.ejecutar(makeAdminClaims(), 'com-id', {})).rejects.toThrow(BadRequestError);
+  });
 });
 
 describe('RechazarComunicado', () => {
@@ -411,6 +570,20 @@ describe('RechazarComunicado', () => {
       uc.ejecutar(makeAdminClaims(), 'com-id', { motivo: 'x' }),
     ).rejects.toThrow(BadRequestError);
   });
+
+  it('un aviso nunca se rechaza', async () => {
+    const { repo } = makeRepo(
+      makeComunicado({
+        tipo: 'AVISO_DECANATO',
+        decanatoEmisorId: 5,
+        estado: 'PENDIENTE',
+      }),
+    );
+    const uc = new RechazarComunicado(repo, makeUnitOfWork());
+    await expect(
+      uc.ejecutar(makeAdminClaims(), 'com-id', { motivo: 'x' }),
+    ).rejects.toThrow(BadRequestError);
+  });
 });
 
 describe('PublicarComunicado', () => {
@@ -432,6 +605,103 @@ describe('PublicarComunicado', () => {
     const { repo } = makeRepo(makeComunicado({ estado: 'PENDIENTE' }));
     const uc = new PublicarComunicado(repo, makeUnitOfWork());
     await expect(uc.ejecutar(makeAdminClaims(), 'com-id', {})).rejects.toThrow(BadRequestError);
+  });
+
+  it('el autor COMUNICADOR publica su aviso directo, sin aprobador y con 14 días', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-11-20T12:00:00.000Z'));
+    const { repo, calls } = makeRepo(
+      makeComunicado({
+        autorId: 'uuid-c',
+        tipo: 'AVISO_DECANATO',
+        decanatoEmisorId: 5,
+        estado: 'BORRADOR',
+        decanatoIds: [5],
+      }),
+    );
+    const uc = new PublicarComunicado(repo, makeUnitOfWork());
+    const result = await uc.ejecutar(makeComComunicador('uuid-c', 5), 'com-id', {});
+
+    const transicion = calls.find((c) => c.method === 'transicionarEstado');
+    expect(transicion?.args[1]).toMatchObject({
+      estado: 'PUBLICADO',
+      aprobadoPor: null,
+      programadoPara: null,
+      expiraAt: '2026-12-04T12:00:00.000Z',
+    });
+    expect(result.estado).toBe('PUBLICADO');
+    vi.useRealTimers();
+  });
+
+  it('el ADMIN no publica un aviso', async () => {
+    const { repo } = makeRepo(
+      makeComunicado({
+        autorId: 'uuid-c',
+        tipo: 'AVISO_DECANATO',
+        decanatoEmisorId: 5,
+        estado: 'BORRADOR',
+      }),
+    );
+    const uc = new PublicarComunicado(repo, makeUnitOfWork());
+    await expect(uc.ejecutar(makeAdminClaims('uuid-a'), 'com-id', {})).rejects.toThrow(
+      ForbiddenError,
+    );
+  });
+
+  it('un COMUNICADOR no publica el aviso de otro ni con emisor distinto', async () => {
+    const ajeno = makeRepo(
+      makeComunicado({
+        autorId: 'uuid-other',
+        tipo: 'AVISO_DECANATO',
+        decanatoEmisorId: 5,
+        estado: 'BORRADOR',
+      }),
+    );
+    await expect(
+      new PublicarComunicado(ajeno.repo, makeUnitOfWork()).ejecutar(
+        makeComComunicador('uuid-c', 5),
+        'com-id',
+        {},
+      ),
+    ).rejects.toThrow(ForbiddenError);
+
+    const emisorAjeno = makeRepo(
+      makeComunicado({
+        autorId: 'uuid-c',
+        tipo: 'AVISO_DECANATO',
+        decanatoEmisorId: 3,
+        estado: 'BORRADOR',
+      }),
+    );
+    await expect(
+      new PublicarComunicado(emisorAjeno.repo, makeUnitOfWork()).ejecutar(
+        makeComComunicador('uuid-c', 5),
+        'com-id',
+        {},
+      ),
+    ).rejects.toThrow(ForbiddenError);
+  });
+
+  it('un aviso no admite programación ni caducidad al publicar', async () => {
+    const { repo } = makeRepo(
+      makeComunicado({
+        autorId: 'uuid-c',
+        tipo: 'AVISO_DECANATO',
+        decanatoEmisorId: 5,
+        estado: 'BORRADOR',
+      }),
+    );
+    const uc = new PublicarComunicado(repo, makeUnitOfWork());
+    await expect(
+      uc.ejecutar(makeComComunicador('uuid-c', 5), 'com-id', {
+        programadoPara: '2026-12-01T00:00:00.000Z',
+      }),
+    ).rejects.toThrow(BadRequestError);
+    await expect(
+      uc.ejecutar(makeComComunicador('uuid-c', 5), 'com-id', {
+        expiraAt: '2027-01-01T00:00:00.000Z',
+      }),
+    ).rejects.toThrow(BadRequestError);
   });
 });
 
@@ -677,6 +947,20 @@ describe('ListarComunicados', () => {
     const contar = calls.find((c) => c.method === 'contar');
     expect((listar!.args[0] as { decanatoId?: number }).decanatoId).toBe(3);
     expect((contar!.args[0] as { decanatoId?: number }).decanatoId).toBe(3);
+  });
+
+  it('el feed del ADMIN excluye avisos; la consola de gestión no', async () => {
+    const { repo, calls } = makeRepo();
+    const uc = new ListarComunicados(repo, makeUnitOfWork());
+
+    await uc.ejecutar(makeAdminClaims(), { limit: 10, offset: 0 });
+    const feed = calls.find((c) => c.method === 'listar');
+    expect((feed!.args[0] as { excluirAvisos?: boolean }).excluirAvisos).toBe(true);
+
+    calls.length = 0;
+    await uc.ejecutar(makeAdminClaims(), { gestion: true, limit: 10, offset: 0 });
+    const consola = calls.find((c) => c.method === 'listar');
+    expect((consola!.args[0] as { excluirAvisos?: boolean }).excluirAvisos).toBeUndefined();
   });
 
   it('gestion=true acota al COMUNICADOR a su decanato y no toca al ADMIN', async () => {

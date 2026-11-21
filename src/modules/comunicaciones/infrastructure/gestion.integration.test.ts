@@ -109,6 +109,53 @@ describe.skipIf(!RUN_DB_TESTS)('Repo Comunicados: alcance de gestión', () => {
     });
   });
 
+  it('el feed del ADMIN excluye avisos; la consola y el filtro de decanato los incluyen', async () => {
+    await withTx(async (c) => {
+      const tx = c as unknown as DbTx;
+      const ts = Date.now();
+      const admin = await crearUsuario(c, `AV-FEED-${ts}-A`, 'ADMIN', null);
+      const com5 = await crearUsuario(c, `AV-FEED-${ts}-C5`, 'COMUNICADOR', 5);
+      const marker = `AV-FEED-${ts}`;
+
+      await setClaims(c, com5, 'COMUNICADOR', 5);
+      await crearPublicado(c, `${marker} normal`, com5);
+      await c.query(
+        `INSERT INTO comunicados
+           (titulo, cuerpo, autor_id, tipo, decanato_emisor_id, estado, publicado_at, categoria)
+         VALUES ($1, 'c', $2, 'AVISO_DECANATO', 5, 'PUBLICADO', now(), 'DECANATOS')`,
+        [`${marker} aviso`, com5],
+      );
+
+      await setClaims(c, admin, 'ADMIN', null);
+      const feed = await repo.listar(tx, {
+        q: marker,
+        excluirAvisos: true,
+        limit: 50,
+        offset: 0,
+      });
+      expect(feed.map((i) => i.titulo)).toEqual([`${marker} normal`]);
+      const totalFeed = await repo.contar(tx, { q: marker, excluirAvisos: true });
+      expect(totalFeed).toBe(1);
+
+      const consola = await repo.listar(tx, { q: marker, limit: 50, offset: 0 });
+      expect(consola.map((i) => i.titulo).sort()).toEqual([
+        `${marker} aviso`,
+        `${marker} normal`,
+      ]);
+
+      const porDecanato = await repo.listar(tx, {
+        q: marker,
+        decanatoId: 5,
+        limit: 50,
+        offset: 0,
+      });
+      expect(porDecanato.map((i) => i.titulo).sort()).toEqual([
+        `${marker} aviso`,
+        `${marker} normal`,
+      ]);
+    });
+  });
+
   it('ADMIN excluye BORRADOR ajenos en listar, contar y contarPorEstado, pero ve PENDIENTE, PUBLICADO y su BORRADOR', async () => {
     await withTx(async (c) => {
       const tx = c as unknown as DbTx;

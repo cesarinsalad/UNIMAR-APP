@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { CATEGORIAS, ESTADOS } from '../domain/comunicado';
+import { CATEGORIAS, ESTADOS, TIPOS_COMUNICADO } from '../domain/comunicado';
 
 // Rechaza enlaces Markdown con schemes peligrosos (javascript:, data:, vbscript:).
 // El cliente renderiza Markdown a componentes nativos, pero un link malicioso
@@ -23,6 +23,8 @@ export const crearComunicadoSchema = z.object({
   programado_para: isoDateTime.optional(),
   expira_at: isoDateTime.optional(),
   categoria: z.enum(CATEGORIAS),
+  /** Omitido = COMUNICADO: mantiene compatibilidad con clientes previos. */
+  tipo: z.enum(TIPOS_COMUNICADO).default('COMUNICADO'),
 });
 
 export const editarComunicadoSchema = z

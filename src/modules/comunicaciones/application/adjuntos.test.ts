@@ -47,6 +47,8 @@ function makeComunicado(overrides: Partial<Comunicado> = {}): Comunicado {
     titulo: 't',
     cuerpo: 'c',
     autorId: 'uuid-c',
+    tipo: 'COMUNICADO',
+    decanatoEmisorId: null,
     estado: 'BORRADOR',
     aprobadoPor: null,
     motivoRechazo: null,

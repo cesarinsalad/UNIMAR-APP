@@ -1,6 +1,12 @@
 import type { DbTx } from '../../../shared/kernel/db';
 import type { Adjunto, CrearAdjuntoInput } from './adjunto';
-import type { AlcanceComunicado, Categoria, Comunicado, Estado } from './comunicado';
+import type {
+  AlcanceComunicado,
+  Categoria,
+  Comunicado,
+  Estado,
+  TipoComunicado,
+} from './comunicado';
 
 /**
  * Filtros compartidos por `listar` y `contar` (el total y los items nunca
@@ -12,9 +18,9 @@ export interface FiltroListadoComunicados {
   /** Búsqueda textual: título O cuerpo (ILIKE, case-insensitive). */
   q?: string;
   /**
-   * Recorta al alcance de un decanato: comunicados dirigidos a él o
-   * GLOBAL (sin filas de audiencia). Pensado para el selector del ADMIN
-   * en la consola de gestión; RLS ya recorta el universe visible antes.
+   * Recorta al alcance de un decanato: comunicados dirigidos a él o GLOBAL
+   * (sin filas de audiencia), y avisos emitidos por él. Pensado para el
+   * selector del ADMIN en la consola; RLS ya recorta el universo visible.
    */
   decanatoId?: number;
   /**
@@ -23,6 +29,12 @@ export interface FiltroListadoComunicados {
    * El feed público no lo envía.
    */
   gestion?: { autorId: string; decanatoId: number | null };
+  /**
+   * Contexto de feed del ADMIN: conserva su acceso de supervisión en RLS,
+   * pero evita que avisos de decanatos ajenos se presenten como noticias
+   * personales. La consola (gestion=true) no lo envía.
+   */
+  excluirAvisos?: boolean;
 }
 
 /**
@@ -39,6 +51,8 @@ export interface IComunicadoRepository {
       titulo: string;
       cuerpo: string;
       autorId: string;
+      tipo: TipoComunicado;
+      decanatoEmisorId: number | null;
       programadoPara: string | null;
       expiraAt: string | null;
       categoria: Categoria;

@@ -3,7 +3,11 @@ import type { DbTx } from '../../../shared/kernel/db';
 import type { UnitOfWork } from '../../../shared/kernel/unitOfWork';
 import type { Claims } from '../../../shared/security/jwt';
 import type { IComunicadoRepository } from '../domain/ports';
-import { calcularExpiraAt, type Comunicado } from '../domain/comunicado';
+import {
+  calcularExpiraAvisoAt,
+  calcularExpiraAt,
+  type Comunicado,
+} from '../domain/comunicado';
 import { AprobarComunicado } from './aprobarComunicado';
 import { PublicarComunicado } from './publicarComunicado';
 import { DesarchivarComunicado } from './desarchivarComunicado';
@@ -29,6 +33,8 @@ function makeComunicado(overrides: Partial<Comunicado> = {}): Comunicado {
     titulo: 't',
     cuerpo: 'c',
     autorId: 'uuid-admin',
+    tipo: 'COMUNICADO',
+    decanatoEmisorId: null,
     estado: 'BORRADOR',
     aprobadoPor: null,
     motivoRechazo: null,
@@ -93,6 +99,12 @@ describe('calcularExpiraAt', () => {
   it('recorta al último día del mes destino (31 ene → 28 feb)', () => {
     expect(calcularExpiraAt(new Date('2026-01-31T12:00:00.000Z')).toISOString()).toBe(
       '2026-02-28T12:00:00.000Z',
+    );
+  });
+
+  it('los avisos vencen 14 días exactos después', () => {
+    expect(calcularExpiraAvisoAt(new Date('2026-11-20T12:00:00.000Z')).toISOString()).toBe(
+      '2026-12-04T12:00:00.000Z',
     );
   });
 });

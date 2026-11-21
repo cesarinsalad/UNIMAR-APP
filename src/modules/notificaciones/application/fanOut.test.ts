@@ -13,6 +13,7 @@ import { FanOutComunicadoRechazado } from './fanOutComunicadoRechazado';
 interface UsuarioFake {
   id: string;
   decanatoId: number | null;
+  rol?: 'ESTUDIANTE' | 'PROFESOR' | 'ADMIN';
 }
 
 function makeTx(usuarios: UsuarioFake[]): DbTx {
@@ -20,8 +21,15 @@ function makeTx(usuarios: UsuarioFake[]): DbTx {
     const autorId = params[0] as string;
     if (sql.includes('decanato_id = ANY')) {
       const decanatos = params[1] as number[];
+      const soloEstudiantes = sql.includes("r.nombre = 'ESTUDIANTE'");
       const rows = usuarios
-        .filter((u) => u.id !== autorId && u.decanatoId !== null && decanatos.includes(u.decanatoId))
+        .filter(
+          (u) =>
+            u.id !== autorId &&
+            u.decanatoId !== null &&
+            decanatos.includes(u.decanatoId) &&
+            (!soloEstudiantes || (u.rol ?? 'ESTUDIANTE') === 'ESTUDIANTE'),
+        )
         .map((u) => ({ id: u.id }));
       return { rows };
     }
@@ -127,6 +135,36 @@ describe('FanOutComunicadoPublicado', () => {
 
     const args = crearMasivo.mock.calls[0]![1] as unknown as { usuarioIds: string[] };
     expect(args.usuarioIds).toEqual(['u2']);
+  });
+
+  it('aviso: solo estudiantes del decanato emisor y copia propia', async () => {
+    const usuarios: UsuarioFake[] = [
+      { id: 'autor-1', decanatoId: 5, rol: 'ADMIN' },
+      { id: 'u2', decanatoId: 5, rol: 'ESTUDIANTE' },
+      { id: 'u3', decanatoId: 5, rol: 'PROFESOR' },
+      { id: 'u4', decanatoId: 3, rol: 'ESTUDIANTE' },
+    ];
+    const { crearMasivo, repo } = makeNotifRepo();
+    const { repo: dispRepo } = makeDispRepo({});
+    const { service: push } = makePush();
+
+    const handler = new FanOutComunicadoPublicado(repo, dispRepo, push, makeUow());
+    await handler.manejar({
+      tipo: 'COMUNICADO_PUBLICADO',
+      tx: makeTx(usuarios),
+      comunicadoId: 'com-id',
+      titulo: 'Aviso de Ingeniería',
+      autorId: 'autor-1',
+      tipoComunicado: 'AVISO_DECANATO',
+      decanatoIds: [5],
+    });
+
+    const args = crearMasivo.mock.calls[0]![1] as unknown as {
+      usuarioIds: string[];
+      titulo: string;
+    };
+    expect(args.usuarioIds).toEqual(['u2']);
+    expect(args.titulo).toBe('Nuevo aviso de decanato');
   });
 
   it('sin destinatarios: no inserta y no devuelve job', async () => {

@@ -23,6 +23,12 @@ export class SolicitarRevision {
         throw new NotFoundError('Comunicado no encontrado');
       }
 
+      if (existente.tipo === 'AVISO_DECANATO') {
+        throw new BadRequestError(
+          'Los avisos de decanato se publican directamente, sin revisión',
+        );
+      }
+
       if (existente.autorId !== claims.sub) {
         throw new ForbiddenError('Solo el autor puede solicitar revisión');
       }

@@ -130,6 +130,67 @@ describe.skipIf(!RUN_DB_TESTS)('Repo Comunicados: alcance agregado', () => {
     });
   });
 
+  it('los avisos solo aparecen para su decanato y su audiencia cuenta estudiantes', async () => {
+    await withTx(async (c) => {
+      const tx = c as unknown as DbTx;
+      const ts = Date.now();
+      const admin = await c.query<{ id: string }>(
+        "INSERT INTO usuarios (cedula, nombre, email, rol_id) VALUES ($1, 'Admin aviso', $2, (SELECT id FROM roles WHERE nombre='ADMIN')) RETURNING id",
+        [`ALC-AV-${ts}-A`, `alcance-av-${ts}-a@test.ve`],
+      );
+      const com5 = await c.query<{ id: string }>(
+        "INSERT INTO usuarios (cedula, nombre, email, rol_id, decanato_id) VALUES ($1, 'Com 5 aviso', $2, (SELECT id FROM roles WHERE nombre='COMUNICADOR'), 5) RETURNING id",
+        [`ALC-AV-${ts}-C5`, `alcance-av-${ts}-c5@test.ve`],
+      );
+      const com3 = await c.query<{ id: string }>(
+        "INSERT INTO usuarios (cedula, nombre, email, rol_id, decanato_id) VALUES ($1, 'Com 3 aviso', $2, (SELECT id FROM roles WHERE nombre='COMUNICADOR'), 3) RETURNING id",
+        [`ALC-AV-${ts}-C3`, `alcance-av-${ts}-c3@test.ve`],
+      );
+      await c.query(
+        "INSERT INTO usuarios (cedula, nombre, email, rol_id, decanato_id) VALUES ($1, 'Est 5 aviso', $2, (SELECT id FROM roles WHERE nombre='ESTUDIANTE'), 5)",
+        [`ALC-AV-${ts}-E5`, `alcance-av-${ts}-e5@test.ve`],
+      );
+      const adminId = admin.rows[0]!.id;
+      const com5Id = com5.rows[0]!.id;
+      const com3Id = com3.rows[0]!.id;
+      const marker = `ALC-AV-${ts}`;
+
+      await setClaims(c, com5Id, 'COMUNICADOR', 5);
+      const aviso5 = await c.query<{ id: string }>(
+        `INSERT INTO comunicados
+           (titulo, cuerpo, autor_id, tipo, decanato_emisor_id, estado, publicado_at, categoria)
+         VALUES ($1, 'c', $2, 'AVISO_DECANATO', 5, 'PUBLICADO', now(), 'DECANATOS')
+         RETURNING id`,
+        [`${marker} aviso5`, com5Id],
+      );
+      await setClaims(c, com3Id, 'COMUNICADOR', 3);
+      await c.query(
+        `INSERT INTO comunicados
+           (titulo, cuerpo, autor_id, tipo, decanato_emisor_id, estado, publicado_at, categoria)
+         VALUES ($1, 'c', $2, 'AVISO_DECANATO', 3, 'PUBLICADO', now(), 'DECANATOS')`,
+        [`${marker} aviso3`, com3Id],
+      );
+
+      await setClaims(c, adminId, 'ADMIN', null);
+      const adminRows = await repo.listarAlcanceComunicados(tx, 30);
+      const adminTitulos = adminRows
+        .filter((i) => i.titulo.startsWith(marker))
+        .map((i) => i.titulo)
+        .sort();
+      expect(adminTitulos).toEqual([`${marker} aviso3`, `${marker} aviso5`]);
+      const aviso5Row = adminRows.find((i) => i.titulo === `${marker} aviso5`);
+      expect(aviso5Row?.audiencia).toBeGreaterThanOrEqual(1);
+      expect(aviso5Row?.id).toBe(aviso5.rows[0]!.id);
+
+      await setClaims(c, com5Id, 'COMUNICADOR', 5);
+      const comRows = await repo.listarAlcanceComunicados(tx, 30);
+      const comTitulos = comRows
+        .filter((i) => i.titulo.startsWith(marker))
+        .map((i) => i.titulo);
+      expect(comTitulos).toEqual([`${marker} aviso5`]);
+    });
+  });
+
   it('la audiencia cuenta PROFESOR y PERSONAL (PERSONAL solo en global)', async () => {
     await withTx(async (c) => {
       const tx = c as unknown as DbTx;

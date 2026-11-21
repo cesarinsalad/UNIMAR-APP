@@ -27,6 +27,8 @@ export interface EventoComunicadoPublicado {
   comunicadoId: string;
   titulo: string;
   autorId: string;
+  /** Omitido = COMUNICADO (compatibilidad con eventos previos). */
+  tipoComunicado?: 'COMUNICADO' | 'AVISO_DECANATO';
   /** `[]` = GLOBAL; n decanatos = audiencia local. */
   decanatoIds: number[];
 }

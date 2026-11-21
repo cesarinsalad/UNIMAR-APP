@@ -7,7 +7,18 @@ const RUN_DB_TESTS = process.env.RUN_DB_TESTS === '1';
 const DATABASE_URL =
   process.env.DATABASE_URL ?? 'postgresql://app_bff:app_bff_dev_password@localhost:54322/postgres';
 
-function claimsFor(userId: string, role: 'ADMIN' | 'COMUNICADOR' | 'ESTUDIANTE', decanatoId: number | null, nombre: string) {
+function claimsFor(
+  userId: string,
+  role:
+    | 'ESTUDIANTE'
+    | 'PROFESOR'
+    | 'PERSONAL'
+    | 'COMUNICADOR'
+    | 'ADMIN'
+    | 'ADMIN_SISTEMA',
+  decanatoId: number | null,
+  nombre: string,
+) {
   return JSON.stringify({ sub: userId, role, decanato_id: decanatoId, nombre });
 }
 
@@ -21,6 +32,9 @@ interface TestUsuarios {
   com3: string;
   est5: string;
   est3: string;
+  prof5: string;
+  personal: string;
+  adminSistema: string;
 }
 
 interface TestComunicados {
@@ -28,6 +42,8 @@ interface TestComunicados {
   publicado5: string;
   publicado3: string;
   publicadoGlobal: string;
+  aviso5: string;
+  aviso3: string;
 }
 
 /**
@@ -75,7 +91,7 @@ describe.skipIf(!RUN_DB_TESTS)('RLS Comunicaciones (ABAC)', () => {
 
   // Helper que crea los usuarios de prueba y devuelve sus IDs.
   async function seedUsuarios(client: PoolClient): Promise<TestUsuarios> {
-    const ts = Date.now();
+    const ts = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
     const admin = await client.query<{ id: string }>(
       "INSERT INTO usuarios (cedula, nombre, email, rol_id) VALUES ($1, 'Admin Test', $2, (SELECT id FROM roles WHERE nombre='ADMIN')) RETURNING id",
@@ -97,6 +113,18 @@ describe.skipIf(!RUN_DB_TESTS)('RLS Comunicaciones (ABAC)', () => {
       "INSERT INTO usuarios (cedula, nombre, email, rol_id, decanato_id) VALUES ($1, 'EST 3', $2, (SELECT id FROM roles WHERE nombre='ESTUDIANTE'), 3) RETURNING id",
       [`TEST-${ts}-E3`, `est3-${ts}@test.ve`],
     );
+    const prof5 = await client.query<{ id: string }>(
+      "INSERT INTO usuarios (cedula, nombre, email, rol_id, decanato_id) VALUES ($1, 'PROF 5', $2, (SELECT id FROM roles WHERE nombre='PROFESOR'), 5) RETURNING id",
+      [`TEST-${ts}-P5`, `prof5-${ts}@test.ve`],
+    );
+    const personal = await client.query<{ id: string }>(
+      "INSERT INTO usuarios (cedula, nombre, email, rol_id, decanato_id) VALUES ($1, 'PERSONAL', $2, (SELECT id FROM roles WHERE nombre='PERSONAL'), NULL) RETURNING id",
+      [`TEST-${ts}-PERS`, `personal-${ts}@test.ve`],
+    );
+    const adminSistema = await client.query<{ id: string }>(
+      "INSERT INTO usuarios (cedula, nombre, email, rol_id, decanato_id) VALUES ($1, 'ADMIN SISTEMA', $2, (SELECT id FROM roles WHERE nombre='ADMIN_SISTEMA'), NULL) RETURNING id",
+      [`TEST-${ts}-SYS`, `admin-sistema-${ts}@test.ve`],
+    );
 
     return {
       adminId: admin.rows[0]!.id,
@@ -104,6 +132,9 @@ describe.skipIf(!RUN_DB_TESTS)('RLS Comunicaciones (ABAC)', () => {
       com3: com3.rows[0]!.id,
       est5: est5.rows[0]!.id,
       est3: est3.rows[0]!.id,
+      prof5: prof5.rows[0]!.id,
+      personal: personal.rows[0]!.id,
+      adminSistema: adminSistema.rows[0]!.id,
     };
   }
 
@@ -137,6 +168,15 @@ describe.skipIf(!RUN_DB_TESTS)('RLS Comunicaciones (ABAC)', () => {
       [publicado5.rows[0]!.id],
     );
 
+    // AVISO del decanato 5: sin pivot; emisor + trigger de 14 días.
+    const aviso5 = await client.query<{ id: string }>(
+      `INSERT INTO comunicados
+         (titulo, cuerpo, autor_id, tipo, decanato_emisor_id, estado, publicado_at, categoria)
+       VALUES ($1, 'c', $2, 'AVISO_DECANATO', 5, 'PUBLICADO', now(), 'DECANATOS')
+       RETURNING id`,
+      ['Aviso 5', u.com5],
+    );
+
     // PUBLICADO del comunicador de decanato 3 con audiencia [3]
     await setClaims(client, claimsFor(u.com3, 'COMUNICADOR', 3, 'COM3'));
     const publicado3 = await client.query<{ id: string }>(
@@ -146,6 +186,14 @@ describe.skipIf(!RUN_DB_TESTS)('RLS Comunicaciones (ABAC)', () => {
     await client.query(
       'INSERT INTO comunicado_audiencias (comunicado_id, decanato_id) VALUES ($1, 3)',
       [publicado3.rows[0]!.id],
+    );
+
+    const aviso3 = await client.query<{ id: string }>(
+      `INSERT INTO comunicados
+         (titulo, cuerpo, autor_id, tipo, decanato_emisor_id, estado, publicado_at, categoria)
+       VALUES ($1, 'c', $2, 'AVISO_DECANATO', 3, 'PUBLICADO', now(), 'DECANATOS')
+       RETURNING id`,
+      ['Aviso 3', u.com3],
     );
 
     // PUBLICADO GLOBAL (sin audiencias) - como ADMIN porque comunicador no puede crear GLOBAL
@@ -160,6 +208,8 @@ describe.skipIf(!RUN_DB_TESTS)('RLS Comunicaciones (ABAC)', () => {
       publicado5: publicado5.rows[0]!.id,
       publicado3: publicado3.rows[0]!.id,
       publicadoGlobal: publicadoGlobal.rows[0]!.id,
+      aviso5: aviso5.rows[0]!.id,
+      aviso3: aviso3.rows[0]!.id,
     };
   }
 
@@ -179,6 +229,8 @@ describe.skipIf(!RUN_DB_TESTS)('RLS Comunicaciones (ABAC)', () => {
         expect(ids).toContain(coms.publicado5);
         expect(ids).toContain(coms.publicado3);
         expect(ids).toContain(coms.publicadoGlobal);
+        expect(ids).toContain(coms.aviso5);
+        expect(ids).toContain(coms.aviso3);
       });
     });
 
@@ -195,10 +247,11 @@ describe.skipIf(!RUN_DB_TESTS)('RLS Comunicaciones (ABAC)', () => {
         const ids = result.rows.map((r) => r.id);
         expect(ids).toContain(coms.borrador5);
         expect(ids).toContain(coms.publicado5);
+        expect(ids).toContain(coms.aviso5);
       });
     });
 
-    it('ESTUDIANTE decanato 5 ve PUBLICADO de su decanato y GLOBAL, pero no BORRADOR ni otro decanato', async () => {
+    it('ESTUDIANTE decanato 5 lee todos los COMUNICADOS vigentes y solo el aviso de su decanato', async () => {
       await withTx(async (c) => {
         const u = await seedUsuarios(c);
         const coms = await seedComunicados(c, u);
@@ -207,13 +260,15 @@ describe.skipIf(!RUN_DB_TESTS)('RLS Comunicaciones (ABAC)', () => {
         const result = await c.query<{ id: string }>('SELECT id FROM comunicados ORDER BY titulo');
         const ids = result.rows.map((r) => r.id);
         expect(ids).toContain(coms.publicado5);
+        expect(ids).toContain(coms.publicado3);
         expect(ids).toContain(coms.publicadoGlobal);
+        expect(ids).toContain(coms.aviso5);
+        expect(ids).not.toContain(coms.aviso3);
         expect(ids).not.toContain(coms.borrador5);
-        expect(ids).not.toContain(coms.publicado3);
       });
     });
 
-    it('ESTUDIANTE decanato 3 ve PUBLICADO de su decanato y GLOBAL, pero no decanato 5', async () => {
+    it('ESTUDIANTE decanato 3 lee los comunicados normales y no el aviso de otro decanato', async () => {
       await withTx(async (c) => {
         const u = await seedUsuarios(c);
         const coms = await seedComunicados(c, u);
@@ -222,8 +277,42 @@ describe.skipIf(!RUN_DB_TESTS)('RLS Comunicaciones (ABAC)', () => {
         const result = await c.query<{ id: string }>('SELECT id FROM comunicados');
         const ids = result.rows.map((r) => r.id);
         expect(ids).toContain(coms.publicado3);
+        expect(ids).toContain(coms.publicado5);
         expect(ids).toContain(coms.publicadoGlobal);
-        expect(ids).not.toContain(coms.publicado5);
+        expect(ids).toContain(coms.aviso3);
+        expect(ids).not.toContain(coms.aviso5);
+      });
+    });
+
+    it('el repositorio deriva la audiencia del emisor y bloquea el detalle ajeno', async () => {
+      await withTx(async (c) => {
+        const u = await seedUsuarios(c);
+        const coms = await seedComunicados(c, u);
+        const repo = new PostgresComunicadoRepository();
+
+        await setClaims(c, claimsFor(u.est5, 'ESTUDIANTE', 5, 'Est5'));
+        const propio = await repo.buscarPorId(c, coms.aviso5);
+        expect(propio).toMatchObject({
+          tipo: 'AVISO_DECANATO',
+          decanatoEmisorId: 5,
+          decanatoIds: [5],
+        });
+
+        await setClaims(c, claimsFor(u.est3, 'ESTUDIANTE', 3, 'Est3'));
+        await expect(repo.buscarPorId(c, coms.aviso5)).resolves.toBeNull();
+      });
+    });
+
+    it('PROFESOR no accede a avisos aunque comparta decanato', async () => {
+      await withTx(async (c) => {
+        const u = await seedUsuarios(c);
+        const coms = await seedComunicados(c, u);
+        await setClaims(c, claimsFor(u.prof5, 'PROFESOR', 5, 'Prof5'));
+
+        const result = await c.query<{ id: string }>('SELECT id FROM comunicados');
+        const ids = result.rows.map((r) => r.id);
+        expect(ids).toContain(coms.publicado5);
+        expect(ids).not.toContain(coms.aviso5);
       });
     });
   });
@@ -242,6 +331,54 @@ describe.skipIf(!RUN_DB_TESTS)('RLS Comunicaciones (ABAC)', () => {
           [u.com5],
         );
         expect(result.rows[0]!.id).toBeDefined();
+      });
+    });
+
+    it('COMUNICADOR inserta un aviso con su decanato como emisor', async () => {
+      await withTx(async (c) => {
+        const u = await seedUsuarios(c);
+        await setClaims(c, claimsFor(u.com5, 'COMUNICADOR', 5, 'COM5'));
+
+        const result = await c.query<{ id: string; decanato_emisor_id: number }>(
+          `INSERT INTO comunicados
+             (titulo, cuerpo, autor_id, tipo, decanato_emisor_id, estado, categoria)
+           VALUES ('Aviso', 'c', $1, 'AVISO_DECANATO', 5, 'BORRADOR', 'DECANATOS')
+           RETURNING id, decanato_emisor_id`,
+          [u.com5],
+        );
+        expect(result.rows[0]!.decanato_emisor_id).toBe(5);
+      });
+    });
+
+    it('COMUNICADOR no puede emitir un aviso de otro decanato -> 42501', async () => {
+      await withTx(async (c) => {
+        const u = await seedUsuarios(c);
+        await setClaims(c, claimsFor(u.com5, 'COMUNICADOR', 5, 'COM5'));
+
+        await expect(
+          c.query(
+            `INSERT INTO comunicados
+               (titulo, cuerpo, autor_id, tipo, decanato_emisor_id, estado, categoria)
+             VALUES ('Aviso falso', 'c', $1, 'AVISO_DECANATO', 3, 'BORRADOR', 'DECANATOS')`,
+            [u.com5],
+          ),
+        ).rejects.toMatchObject({ code: '42501' });
+      });
+    });
+
+    it('ADMIN no puede emitir avisos -> 42501', async () => {
+      await withTx(async (c) => {
+        const u = await seedUsuarios(c);
+        await setClaims(c, claimsFor(u.adminId, 'ADMIN', null, 'Admin'));
+
+        await expect(
+          c.query(
+            `INSERT INTO comunicados
+               (titulo, cuerpo, autor_id, tipo, decanato_emisor_id, estado, categoria)
+             VALUES ('Aviso admin', 'c', $1, 'AVISO_DECANATO', 5, 'BORRADOR', 'DECANATOS')`,
+            [u.adminId],
+          ),
+        ).rejects.toMatchObject({ code: '42501' });
       });
     });
 
@@ -272,6 +409,25 @@ describe.skipIf(!RUN_DB_TESTS)('RLS Comunicaciones (ABAC)', () => {
         ).rejects.toMatchObject({ code: '42501' });
       });
     });
+
+    it.each([
+      ['PROFESOR', 'prof5', 5],
+      ['PERSONAL', 'personal', null],
+      ['ADMIN_SISTEMA', 'adminSistema', null],
+    ] as const)('%s intenta insertar -> error 42501', async (rol, usuario, decanato) => {
+      await withTx(async (c) => {
+        const u = await seedUsuarios(c);
+        const userId = u[usuario];
+        await setClaims(c, claimsFor(userId, rol, decanato, rol));
+
+        await expect(
+          c.query(
+            "INSERT INTO comunicados (titulo, cuerpo, autor_id, estado, categoria) VALUES ('t', 'c', $1, 'BORRADOR', 'OTROS')",
+            [userId],
+          ),
+        ).rejects.toMatchObject({ code: '42501' });
+      });
+    });
   });
 
   // ──────────────────────────────────────────────────────────
@@ -289,6 +445,30 @@ describe.skipIf(!RUN_DB_TESTS)('RLS Comunicaciones (ABAC)', () => {
           [coms.borrador5],
         );
         expect(result.rowCount).toBe(1);
+      });
+    });
+
+    it('no se puede convertir un aviso en comunicado', async () => {
+      await withTx(async (c) => {
+        const u = await seedUsuarios(c);
+        const coms = await seedComunicados(c, u);
+        await setClaims(c, claimsFor(u.com5, 'COMUNICADOR', 5, 'COM5'));
+
+        await expect(
+          c.query("UPDATE comunicados SET tipo = 'COMUNICADO' WHERE id = $1", [coms.aviso5]),
+        ).rejects.toThrow(/inmutables/);
+      });
+    });
+
+    it('no se puede cambiar el decanato emisor de un aviso', async () => {
+      await withTx(async (c) => {
+        const u = await seedUsuarios(c);
+        const coms = await seedComunicados(c, u);
+        await setClaims(c, claimsFor(u.com5, 'COMUNICADOR', 5, 'COM5'));
+
+        await expect(
+          c.query('UPDATE comunicados SET decanato_emisor_id = 3 WHERE id = $1', [coms.aviso5]),
+        ).rejects.toThrow(/inmutables/);
       });
     });
 
@@ -311,7 +491,7 @@ describe.skipIf(!RUN_DB_TESTS)('RLS Comunicaciones (ABAC)', () => {
         const u = await seedUsuarios(c);
         const coms = await seedComunicados(c, u);
         // Crear otro comunicador
-        const ts = Date.now();
+        const ts = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
         const other = await c.query<{ id: string }>(
           "INSERT INTO usuarios (cedula, nombre, email, rol_id, decanato_id) VALUES ($1, 'Other', $2, (SELECT id FROM roles WHERE nombre='COMUNICADOR'), 3) RETURNING id",
           [`TEST-${ts}-OTHER`, `other-${ts}@test.ve`],
@@ -484,6 +664,21 @@ describe.skipIf(!RUN_DB_TESTS)('RLS Comunicaciones (ABAC)', () => {
       });
     });
 
+    it('un aviso no puede recibir filas de audiencia', async () => {
+      await withTx(async (c) => {
+        const u = await seedUsuarios(c);
+        const coms = await seedComunicados(c, u);
+        await setClaims(c, claimsFor(u.com5, 'COMUNICADOR', 5, 'COM5'));
+
+        await expect(
+          c.query(
+            'INSERT INTO comunicado_audiencias (comunicado_id, decanato_id) VALUES ($1, 5)',
+            [coms.aviso5],
+          ),
+        ).rejects.toThrow(/no usan comunicado_audiencias/);
+      });
+    });
+
     it('COMUNICADOR intenta insertar audiencia de otro decanato -> error 42501', async () => {
       await withTx(async (c) => {
         const u = await seedUsuarios(c);
@@ -552,7 +747,7 @@ describe.skipIf(!RUN_DB_TESTS)('RLS Comunicaciones (ABAC)', () => {
       await withTx(async (c) => {
         const u = await seedUsuarios(c);
         const coms = await seedComunicados(c, u);
-        const ts = Date.now();
+        const ts = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
         const other = await c.query<{ id: string }>(
           "INSERT INTO usuarios (cedula, nombre, email, rol_id, decanato_id) VALUES ($1, 'Other', $2, (SELECT id FROM roles WHERE nombre='COMUNICADOR'), 3) RETURNING id",
           [`TEST-${ts}-OTHER`, `other-${ts}@test.ve`],
@@ -625,6 +820,30 @@ describe.skipIf(!RUN_DB_TESTS)('RLS Comunicaciones (ABAC)', () => {
       });
     });
 
+    it('los adjuntos de un aviso solo los ve su decanato emisor', async () => {
+      await withTx(async (c) => {
+        const u = await seedUsuarios(c);
+        const coms = await seedComunicados(c, u);
+        await setClaims(c, claimsFor(u.com5, 'COMUNICADOR', 5, 'COM5'));
+        await c.query(
+          "INSERT INTO comunicado_adjuntos (comunicado_id, storage_path, nombre, mime_type) VALUES ($1, 'path/aviso', 'a.pdf', 'application/pdf')",
+          [coms.aviso5],
+        );
+
+        await setClaims(c, claimsFor(u.est5, 'ESTUDIANTE', 5, 'Est5'));
+        const miembro = await c.query('SELECT id FROM comunicado_adjuntos WHERE comunicado_id = $1', [
+          coms.aviso5,
+        ]);
+        expect(miembro.rowCount).toBe(1);
+
+        await setClaims(c, claimsFor(u.est3, 'ESTUDIANTE', 3, 'Est3'));
+        const ajeno = await c.query('SELECT id FROM comunicado_adjuntos WHERE comunicado_id = $1', [
+          coms.aviso5,
+        ]);
+        expect(ajeno.rowCount).toBe(0);
+      });
+    });
+
     it('ESTUDIANTE no ve adjuntos de comunicado BORRADOR', async () => {
       await withTx(async (c) => {
         const u = await seedUsuarios(c);
@@ -680,7 +899,7 @@ describe.skipIf(!RUN_DB_TESTS)('RLS Comunicaciones (ABAC)', () => {
       await withTx(async (c) => {
         const u = await seedUsuarios(c);
         const coms = await seedComunicados(c, u);
-        const ts = Date.now();
+        const ts = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
         const other = await c.query<{ id: string }>(
           "INSERT INTO usuarios (cedula, nombre, email, rol_id, decanato_id) VALUES ($1, 'Other', $2, (SELECT id FROM roles WHERE nombre='COMUNICADOR'), 3) RETURNING id",
           [`TEST-${ts}-OTHER`, `other-${ts}@test.ve`],
@@ -755,7 +974,7 @@ describe.skipIf(!RUN_DB_TESTS)('RLS Comunicaciones (ABAC)', () => {
           "INSERT INTO comunicado_adjuntos (comunicado_id, storage_path, nombre, mime_type) VALUES ($1, 'path/adj1', 'a.png', 'image/png') RETURNING id",
           [coms.borrador5],
         );
-        const ts = Date.now();
+        const ts = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
         const other = await c.query<{ id: string }>(
           "INSERT INTO usuarios (cedula, nombre, email, rol_id, decanato_id) VALUES ($1, 'Other', $2, (SELECT id FROM roles WHERE nombre='COMUNICADOR'), 3) RETURNING id",
           [`TEST-${ts}-OTHER`, `other-${ts}@test.ve`],

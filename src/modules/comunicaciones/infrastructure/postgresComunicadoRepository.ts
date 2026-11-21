@@ -1,7 +1,12 @@
 import type { DbTx } from '../../../shared/kernel/db';
 import { FiltroListadoComunicados } from '../domain/ports';
 import type { IComunicadoRepository } from '../domain/ports';
-import type { AlcanceComunicado, Comunicado, Estado } from '../domain/comunicado';
+import type {
+  AlcanceComunicado,
+  Comunicado,
+  Estado,
+  TipoComunicado,
+} from '../domain/comunicado';
 import { ESTADOS } from '../domain/comunicado';
 
 interface ComunicadoRow {
@@ -10,6 +15,9 @@ interface ComunicadoRow {
   cuerpo: string;
   autor_id: string;
   autor_nombre: string;
+  /** ?? 'COMUNICADO': tolera una DB todavía sin la migración de avisos. */
+  tipo?: TipoComunicado;
+  decanato_emisor_id?: number | null;
   estado: Estado;
   aprobado_por: string | null;
   motivo_rechazo: string | null;
@@ -31,6 +39,8 @@ function mapRow(row: ComunicadoRow): Comunicado {
     titulo: row.titulo,
     cuerpo: row.cuerpo,
     autorId: row.autor_id,
+    tipo: row.tipo ?? 'COMUNICADO',
+    decanatoEmisorId: row.decanato_emisor_id ?? null,
     estado: row.estado,
     aprobadoPor: row.aprobado_por,
     motivoRechazo: row.motivo_rechazo,
@@ -45,7 +55,12 @@ function mapRow(row: ComunicadoRow): Comunicado {
     autorNombre: row.autor_nombre,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
-    decanatoIds: row.decanato_ids ?? [],
+    // El aviso no usa la tabla pivote: su emisor ES su audiencia. Derivarlo
+    // aquí mantiene también el fan-out y el destacado del cliente.
+    decanatoIds:
+      (row.tipo ?? 'COMUNICADO') === 'AVISO_DECANATO' && row.decanato_emisor_id
+        ? [row.decanato_emisor_id]
+        : row.decanato_ids ?? [],
     // ?? 0: tolera DB sin la subquery (o comunicado_lecturas vacía).
     lecturasCount: row.lecturas_count ?? 0,
   };
@@ -101,17 +116,23 @@ function construirWhere(filtro: FiltroComunicados): {
   if (filtro.decanatoId !== undefined) {
     params.push(filtro.decanatoId);
     where.push(
-      // El GLOBAL (sin filas de audiencia) también alcanza al decanato:
-      // "comunicados cuyo alcance incluye el decanato N".
-      `(NOT EXISTS (
-         SELECT 1 FROM comunicado_audiencias cag
-         WHERE cag.comunicado_id = c.id
-       )
-       OR EXISTS (
-         SELECT 1 FROM comunicado_audiencias cad
-         WHERE cad.comunicado_id = c.id AND cad.decanato_id = $${params.length}
-       ))`,
+      // Un aviso pertenece al decanato emisor; un comunicado normal alcanza
+      // al decanato por audiencia o por ser GLOBAL (sin filas pivote).
+      `((c.tipo = 'AVISO_DECANATO' AND c.decanato_emisor_id = $${params.length})
+       OR (c.tipo = 'COMUNICADO' AND (
+         NOT EXISTS (
+           SELECT 1 FROM comunicado_audiencias cag
+           WHERE cag.comunicado_id = c.id
+         )
+         OR EXISTS (
+           SELECT 1 FROM comunicado_audiencias cad
+           WHERE cad.comunicado_id = c.id AND cad.decanato_id = $${params.length}
+         )
+       )))`,
     );
+  }
+  if (filtro.excluirAvisos) {
+    where.push(`c.tipo = 'COMUNICADO'`);
   }
   if (filtro.gestion) {
     params.push(filtro.gestion.autorId);
@@ -148,16 +169,29 @@ export class PostgresComunicadoRepository implements IComunicadoRepository {
       titulo: string;
       cuerpo: string;
       autorId: string;
+      tipo: TipoComunicado;
+      decanatoEmisorId: number | null;
       programadoPara: string | null;
       expiraAt: string | null;
       categoria: string;
     },
   ): Promise<Comunicado> {
     const insert = await tx.query<{ id: string }>(
-      `INSERT INTO comunicados (titulo, cuerpo, autor_id, programado_para, expira_at, categoria)
-       VALUES ($1, $2, $3, $4, $5, $6)
+      `INSERT INTO comunicados
+         (titulo, cuerpo, autor_id, tipo, decanato_emisor_id,
+          programado_para, expira_at, categoria)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
        RETURNING id`,
-      [input.titulo, input.cuerpo, input.autorId, input.programadoPara, input.expiraAt, input.categoria],
+      [
+        input.titulo,
+        input.cuerpo,
+        input.autorId,
+        input.tipo,
+        input.decanatoEmisorId,
+        input.programadoPara,
+        input.expiraAt,
+        input.categoria,
+      ],
     );
     const id = insert.rows[0]?.id;
     if (!id) {

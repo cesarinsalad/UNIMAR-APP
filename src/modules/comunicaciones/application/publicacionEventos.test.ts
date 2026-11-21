@@ -21,12 +21,18 @@ function makeAdminClaims(): Claims {
   return { sub: 'uuid-admin', role: 'ADMIN', decanato_id: null, nombre: 'Admin' };
 }
 
+function makeComunicadorClaims(): Claims {
+  return { sub: 'uuid-com', role: 'COMUNICADOR', decanato_id: 5, nombre: 'Com' };
+}
+
 function makeComunicado(overrides: Partial<Comunicado> = {}): Comunicado {
   return {
     id: 'com-id',
     titulo: 'Titulo',
     cuerpo: 'c',
     autorId: 'uuid-com',
+    tipo: 'COMUNICADO',
+    decanatoEmisorId: null,
     estado: 'BORRADOR',
     aprobadoPor: null,
     motivoRechazo: null,
@@ -44,8 +50,11 @@ function makeComunicado(overrides: Partial<Comunicado> = {}): Comunicado {
   };
 }
 
-function makeRepo(estadoInicial: Comunicado['estado']): IComunicadoRepository {
-  let store = makeComunicado({ estado: estadoInicial });
+function makeRepo(
+  estadoInicial: Comunicado['estado'],
+  overrides: Partial<Comunicado> = {},
+): IComunicadoRepository {
+  let store = makeComunicado({ estado: estadoInicial, ...overrides });
   return {
     crear: async () => store,
     agregarAudiencias: async () => {},
@@ -124,6 +133,35 @@ describe('hooks de eventos en Comunicaciones', () => {
     await uc.ejecutar(makeAdminClaims(), 'com-id', {});
 
     expect(publicado).toBe(true);
+  });
+
+  it('el aviso emite el tipo y la audiencia derivada de su decanato', async () => {
+    const bus = new EventBus();
+    const eventos: EventoComunicadoPublicado[] = [];
+    bus.suscribir('COMUNICADO_PUBLICADO', async (e) => {
+      eventos.push(e);
+      return null;
+    });
+
+    const { uow } = makeControlledUow();
+    const uc = new PublicarComunicado(
+      makeRepo('BORRADOR', {
+        autorId: 'uuid-com',
+        tipo: 'AVISO_DECANATO',
+        decanatoEmisorId: 5,
+        decanatoIds: [5],
+      }),
+      uow,
+      bus,
+    );
+    await uc.ejecutar(makeComunicadorClaims(), 'com-id', {});
+
+    expect(eventos[0]).toMatchObject({
+      tipo: 'COMUNICADO_PUBLICADO',
+      tipoComunicado: 'AVISO_DECANATO',
+      decanatoIds: [5],
+      autorId: 'uuid-com',
+    });
   });
 
   it('RechazarComunicado publica COMUNICADO_RECHAZADO con el motivo', async () => {

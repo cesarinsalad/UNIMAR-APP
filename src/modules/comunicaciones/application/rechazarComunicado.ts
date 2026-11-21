@@ -33,6 +33,10 @@ export class RechazarComunicado {
         throw new NotFoundError('Comunicado no encontrado');
       }
 
+      if (existente.tipo === 'AVISO_DECANATO') {
+        throw new BadRequestError('Los avisos de decanato no pasan por revisión');
+      }
+
       if (existente.estado !== 'PENDIENTE') {
         throw new BadRequestError('Solo se puede rechazar un comunicado en revisión');
       }

@@ -89,6 +89,7 @@ export function comunicadosRoutes(deps: ComunicadosRoutesDeps): Router {
         programadoPara: body.programado_para,
         expiraAt: body.expira_at,
         categoria: body.categoria,
+        tipo: body.tipo,
       });
       res.status(201).json({ data: result });
     }),
@@ -198,9 +199,11 @@ export function comunicadosRoutes(deps: ComunicadosRoutesDeps): Router {
     }),
   );
 
+  // El ADMIN publica comunicados; el COMUNICADOR solo su AVISO_DECANATO.
+  // El caso de uso discrimina tipo, autoría y emisor.
   router.post(
     '/:id/publicar',
-    authorize('ADMIN'),
+    authorize('COMUNICADOR'),
     asyncHandler(async (req, res) => {
       const id = parseId(getParamId(req.params.id));
       const body = parseBody(publicarComunicadoSchema, req.body);
