@@ -230,7 +230,7 @@ export function FormularioUsuarioAdmin({
                 label="Cédula"
                 value={cedula}
                 onChangeText={setCedula}
-                placeholder="Ej. 30065516 o V-19000111"
+                placeholder="Ej. 30065516"
                 autoCapitalize="characters"
                 autoCorrect={false}
                 editable={!pendiente}
@@ -242,7 +242,7 @@ export function FormularioUsuarioAdmin({
               label="Nombre completo"
               value={nombre}
               onChangeText={setNombre}
-              placeholder="Ej. María Docente"
+              placeholder="Ej. Antonio Camacho"
               editable={!pendiente}
               error={tocado ? errores.nombre : undefined}
             />
