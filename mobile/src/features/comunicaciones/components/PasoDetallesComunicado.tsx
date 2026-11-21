@@ -1,8 +1,16 @@
-import { Image, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import {
+  Image,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  View,
+} from 'react-native';
 import {
   CameraIcon,
   ImagesSquareIcon,
   LockSimpleIcon,
+  MegaphoneIcon,
 } from 'phosphor-react-native';
 
 import { Card } from '@/shared/ui/Card';
@@ -17,7 +25,7 @@ import { SeccionAdjuntosPaso, type ArchivoAdjuntoCola } from './SeccionAdjuntosP
 import { SelectorAudiencia } from './SelectorAudiencia';
 import { fuenteImagen, type ArchivoAdjunto } from '../api/adjuntos.api';
 import { CATEGORIAS_COMUNICADO, type CategoriaComunicado } from '../categorias';
-import type { Adjunto } from '../types';
+import type { Adjunto, TipoComunicado } from '../types';
 
 interface Decanato {
   id: number;
@@ -31,6 +39,11 @@ interface Props {
   errorPortada?: string | null;
   /** true mientras se firma la URL de una portada ya guardada (edición). */
   cargandoPortada?: boolean;
+
+  tipo: TipoComunicado;
+  onCambiarTipo: (tipo: TipoComunicado) => void;
+  tipoBloqueado: boolean;
+  errorTipo?: string | null;
 
   seleccion: number[] | null;
   seleccionEfectiva: number[] | null;
@@ -71,6 +84,10 @@ export function PasoDetallesComunicado({
   onQuitarPortada,
   errorPortada,
   cargandoPortada = false,
+  tipo,
+  onCambiarTipo,
+  tipoBloqueado,
+  errorTipo,
   seleccion,
   seleccionEfectiva,
   rol,
@@ -95,6 +112,10 @@ export function PasoDetallesComunicado({
 }: Props) {
   const decanatoUsuarioNombre =
     decanatos.find((decanato) => decanato.id === decanatoUsuario)?.nombre ?? null;
+  const decanatoEmisorNombre =
+    seleccionEfectiva?.length === 1
+      ? decanatos.find((decanato) => decanato.id === seleccionEfectiva[0])?.nombre ?? null
+      : null;
 
   return (
     <ScrollView
@@ -185,13 +206,60 @@ export function PasoDetallesComunicado({
         ) : null}
       </Card>
 
+      {rol === 'COMUNICADOR' || tipo === 'AVISO_DECANATO' ? (
+        <Card padding="md" style={estilos.tarjeta}>
+          <View style={estilos.cabeceraTarjeta}>
+            <ThemedText variant="subtitle" weight="semibold">
+              Tipo de publicación
+            </ThemedText>
+            <ThemedText variant="caption" tone="secondary">
+              Alcance y proceso editorial
+            </ThemedText>
+          </View>
+
+          <View style={estilos.filaTipo}>
+            <View style={estilos.iconoTipo}>
+              <MegaphoneIcon size={20} color={colors.brand.primary} weight="duotone" />
+            </View>
+            <View style={estilos.textosTipo}>
+              <ThemedText variant="bodySm" weight="semibold">
+                Aviso de decanato
+              </ThemedText>
+              <ThemedText variant="caption" tone="secondary">
+                {tipo === 'AVISO_DECANATO'
+                  ? rol === 'COMUNICADOR'
+                    ? 'Solo estudiantes de tu decanato · publicación directa · 14 días.'
+                    : 'Solo estudiantes del decanato emisor · publicación directa · 14 días.'
+                  : 'Actívalo para comunicarte solo con tu decanato, sin revisión.'}
+              </ThemedText>
+            </View>
+            <Switch
+              value={tipo === 'AVISO_DECANATO'}
+              onValueChange={(activo) =>
+                onCambiarTipo(activo ? 'AVISO_DECANATO' : 'COMUNICADO')
+              }
+              disabled={tipoBloqueado || rol !== 'COMUNICADOR'}
+              trackColor={{ false: colors.border.strong, true: colors.brand.primary }}
+              thumbColor={colors.bg.surface}
+              accessibilityLabel="Publicar como aviso de decanato"
+              accessibilityHint="Los avisos solo los lee el estudiantado del decanato emisor y caducan a los 14 días."
+            />
+          </View>
+          {errorTipo ? (
+            <ThemedText variant="caption" style={estilos.error}>
+              {errorTipo}
+            </ThemedText>
+          ) : null}
+        </Card>
+      ) : null}
+
       <Card padding="md" style={estilos.tarjeta}>
         <View style={estilos.cabeceraTarjeta}>
           <ThemedText variant="subtitle" weight="semibold">
             Audiencia
           </ThemedText>
           <ThemedText variant="caption" tone="secondary">
-            Quién podrá leerlo
+            {tipo === 'AVISO_DECANATO' ? 'Quién podrá leerlo' : 'A quién se notifica'}
           </ThemedText>
         </View>
 
@@ -202,12 +270,32 @@ export function PasoDetallesComunicado({
             </View>
             <View style={estilos.avisoTextos}>
               <ThemedText variant="bodySm" weight="semibold">
-                Solo tu decanato
+                {tipo === 'AVISO_DECANATO' ? 'Solo tu decanato' : 'Tu decanato'}
               </ThemedText>
               <ThemedText variant="caption" tone="secondary">
-                {decanatoUsuarioNombre
-                  ? `Se publicará en ${decanatoUsuarioNombre}.`
-                  : 'Se publicará únicamente en tu decanato.'}
+                {tipo === 'AVISO_DECANATO'
+                  ? decanatoUsuarioNombre
+                    ? `Solo los estudiantes de ${decanatoUsuarioNombre} podrán leerlo.`
+                    : 'Solo los estudiantes de tu decanato podrán leerlo.'
+                  : decanatoUsuarioNombre
+                    ? `Se notificará y destacará en ${decanatoUsuarioNombre}; podrá leerlo toda la universidad.`
+                    : 'Se notificará a tu decanato; podrá leerlo toda la universidad.'}
+              </ThemedText>
+            </View>
+          </View>
+        ) : rol === 'ADMIN' && tipo === 'AVISO_DECANATO' ? (
+          <View style={estilos.avisoFila}>
+            <View style={estilos.avisoIcono}>
+              <LockSimpleIcon size={20} color={colors.brand.primary} weight="duotone" />
+            </View>
+            <View style={estilos.avisoTextos}>
+              <ThemedText variant="bodySm" weight="semibold">
+                Decanato emisor
+              </ThemedText>
+              <ThemedText variant="caption" tone="secondary">
+                {decanatoEmisorNombre
+                  ? `Solo los estudiantes de ${decanatoEmisorNombre} pueden leer este aviso.`
+                  : 'El emisor del aviso no se puede cambiar.'}
               </ThemedText>
             </View>
           </View>
@@ -217,6 +305,7 @@ export function PasoDetallesComunicado({
             decanatos={decanatos}
             onChange={onCambiarAudiencia}
             disabled={!editable}
+            descripcion="Elige a qué decanatos se notificará. El comunicado podrá leerlo toda la universidad."
           />
         ) : (
           <ThemedText variant="body" tone="secondary">
@@ -340,6 +429,26 @@ const estilos = StyleSheet.create({
   },
   centrado: {
     textAlign: 'center',
+  },
+  filaTipo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    padding: spacing.md,
+    borderRadius: radius.input,
+    backgroundColor: colors.brand.surfaceBlue,
+  },
+  iconoTipo: {
+    width: 36,
+    height: 36,
+    borderRadius: radius.sm,
+    backgroundColor: colors.bg.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  textosTipo: {
+    flex: 1,
+    gap: 2,
   },
   avisoFila: {
     flexDirection: 'row',

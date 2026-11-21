@@ -1,11 +1,13 @@
 import { Image, ScrollView, StyleSheet, View } from 'react-native';
 import { PaperclipIcon } from 'phosphor-react-native';
 
+import { Badge } from '@/shared/ui/Badge';
 import { ThemedButton } from '@/shared/ui/ThemedButton';
 import { ThemedText } from '@/shared/ui/ThemedText';
 import { colors, layout, radius, spacing } from '@/shared/ui/theme';
 
 import { fuenteImagen } from '../api/adjuntos.api';
+import type { TipoComunicado } from '../types';
 import { CuerpoMarkdown } from './CuerpoMarkdown';
 
 interface Props {
@@ -15,6 +17,7 @@ interface Props {
   audiencia: string;
   /** Etiqueta de la categoría editorial (null = sin categoría). */
   categoria?: string | null;
+  tipo: TipoComunicado;
   /** Nombres de los adjuntos que quedarán tras guardar. */
   adjuntos?: readonly string[];
   autorNombre: string;
@@ -33,6 +36,7 @@ export function PasoRevisionComunicado({
   portadaUri,
   audiencia,
   categoria = null,
+  tipo,
   adjuntos = [],
   autorNombre,
   esEdicion,
@@ -55,6 +59,9 @@ export function PasoRevisionComunicado({
         </ThemedText>
         {portadaUri ? (
           <Image source={fuenteImagen(portadaUri)} style={estilos.portada} resizeMode="cover" />
+        ) : null}
+        {tipo === 'AVISO_DECANATO' ? (
+          <Badge label="Aviso de decanato" />
         ) : null}
         <ThemedText variant="title" weight="bold">
           {tituloVisible}
@@ -110,11 +117,15 @@ export function PasoRevisionComunicado({
       />
       <ThemedText variant="caption" tone="secondary" style={estilos.nota}>
         {esEdicion
-          ? 'Los cambios se aplican al comunicado actual.'
-          : 'Se guardará como borrador. Podrás solicitar revisión desde Gestión.'}
+          ? 'Los cambios se aplican a la publicación actual.'
+          : tipo === 'AVISO_DECANATO'
+            ? 'Se guardará como borrador. Podrás publicarlo directamente desde Gestión, sin revisión.'
+            : 'Se guardará como borrador. Podrás solicitar revisión desde Gestión.'}
       </ThemedText>
       <ThemedText variant="caption" tone="tertiary" style={estilos.notaVigencia}>
-        Los comunicados se archivan automáticamente un mes después de publicarse.
+        {tipo === 'AVISO_DECANATO'
+          ? 'Los avisos se archivan automáticamente 14 días después de publicarse.'
+          : 'Los comunicados se archivan automáticamente un mes después de publicarse.'}
       </ThemedText>
     </ScrollView>
   );

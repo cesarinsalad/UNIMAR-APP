@@ -91,14 +91,15 @@ interface Props {
  * Audiencia del comunicado como dropdown del sistema: trigger con la misma
  * piel que los filtros de las listas + HojaInferior con selección múltiple.
  * "Toda la universidad" es excluyente con los decanatos (el dominio expresa
- * el alcance global como lista vacía).
+ * el alcance global como lista vacía). En comunicados esto describe la
+ * notificación/destacado, no una restricción de lectura.
  */
 export function SelectorAudiencia({
   seleccionEfectiva,
   decanatos,
   onChange,
   disabled = false,
-  descripcion = 'Elige quién podrá leer este comunicado.',
+  descripcion = 'Elige a quién se notificará y destacará este comunicado.',
   permitirGlobal = true,
 }: Props) {
   const [abierto, setAbierto] = useState(false);

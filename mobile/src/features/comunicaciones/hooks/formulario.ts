@@ -5,7 +5,7 @@ import {
 } from '../types';
 import type { Rol } from '@/features/identidad/types';
 import type { InputComunicado } from '../api/comunicados.api';
-import type { MimePermitido } from '../types';
+import type { MimePermitido, TipoComunicado } from '../types';
 
 /** Alias local para no repetir el largo en cada check. */
 const MIMES: readonly MimePermitido[] = MIMES_PERMITIDOS;
@@ -67,11 +67,45 @@ export function clampAudiencia(
   rol: Rol,
   decanato_id: number | null,
   seleccion: number[],
+  tipo: TipoComunicado = 'COMUNICADO',
 ): number[] {
+  // Un aviso siempre pertenece al decanato emisor; no existe aviso global.
+  // ADMIN puede editar uno existente, pero el servidor solo acepta [emisor].
+  if (tipo === 'AVISO_DECANATO') {
+    return rol === 'COMUNICADOR' && decanato_id !== null
+      ? [decanato_id]
+      : seleccion;
+  }
   if (rol === 'COMUNICADOR') {
     return decanato_id !== null ? [decanato_id] : [];
   }
   return seleccion;
+}
+
+/**
+ * Valida las reglas del Aviso antes de llegar al 400/403 del BFF. El servidor
+ * vuelve a comprobarlas: ocultar el toggle no es una barrera de seguridad.
+ */
+export function validarAvisoDecanato(input: {
+  tipo: TipoComunicado;
+  rol: Rol;
+  decanatoId: number | null;
+  decanatoIds: number[];
+}): string | null {
+  if (input.tipo !== 'AVISO_DECANATO') return null;
+  if (input.rol !== 'COMUNICADOR') {
+    return 'Solo un comunicador de decanato puede emitir avisos.';
+  }
+  if (input.decanatoId === null) {
+    return 'Tu cuenta no tiene decanato asignado.';
+  }
+  if (
+    input.decanatoIds.length !== 1 ||
+    input.decanatoIds[0] !== input.decanatoId
+  ) {
+    return 'El aviso debe pertenecer exactamente a tu decanato.';
+  }
+  return null;
 }
 
 // ─── Adjuntos (espejo de adjuntosSchemas del BFF) ──────────────────────────

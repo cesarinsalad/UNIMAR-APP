@@ -8,24 +8,29 @@ import type { CategoriaComunicado } from '../categorias';
 export const PAGE_SIZE_COMUNICADOS = 20;
 
 /**
- * Feed público: PUBLICADO para todos los roles. La visibilidad real
- * (ventana programado/expira + audiencia/GLOBAL) la decide RLS en el BFF;
- * los borradores y pendientes viven en la pantalla de gestión (3c).
+ * Feed público y monitor de consola: PUBLICADO para todos los roles. La visibilidad real
+ * (ventana programado/expira, lectura abierta de comunicados y avisos solo
+ * para el decanato emisor) la decide RLS en el BFF; los borradores y
+ * pendientes viven en la pantalla de gestión (3c).
  * `q` busca por título O cuerpo (ILIKE), ordenados por fecha DESC.
  * El wire trae {items,total}: paginación con fin exacto.
  */
 export function useComunicadosFeed(
   categoria: CategoriaComunicado | null = null,
   q: string | null = null,
+  gestion = false,
 ) {
   return useInfiniteQuery({
-    queryKey: ['comunicados', 'feed', categoria ?? 'todas', q ?? ''],
+    queryKey: ['comunicados', 'feed', categoria ?? 'todas', q ?? '', gestion],
     initialPageParam: 0,
     queryFn: ({ pageParam }) =>
       listarComunicados({
         estado: 'PUBLICADO',
         categoria: categoria ?? undefined,
         q: q ?? undefined,
+        // En la consola el ADMIN debe ver también los avisos publicados;
+        // en el feed personal quedan excluidos.
+        gestion: gestion || undefined,
         limit: PAGE_SIZE_COMUNICADOS,
         offset: pageParam as number,
       }),

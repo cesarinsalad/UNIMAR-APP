@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 
 import { spacing } from '@/shared/ui';
 import { PressableScale, Skeleton, ThemedText, ThemedView } from '@/shared/ui';
+import { EtiquetaTipoComunicado } from './EtiquetaTipoComunicado';
 import { PortadaPlaceholder } from './PortadaPlaceholder';
 import { fuenteImagen } from '../api/adjuntos.api';
 import { estadoCargaPortada } from '../helpers';
@@ -64,6 +65,7 @@ export function NoticiaCard({
           )}
         </View>
         <View style={estilos.contenido}>
+          <EtiquetaTipoComunicado tipo={comunicado.tipo} />
           <ThemedText variant="bodySm" weight="semibold" numberOfLines={2}>
             {comunicado.titulo}
           </ThemedText>

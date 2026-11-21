@@ -19,6 +19,7 @@ import {
 } from '@/features/comunicaciones/api/comunicados.api';
 import { fuenteImagen } from '@/features/comunicaciones/api/adjuntos.api';
 import { CuerpoMarkdown } from '@/features/comunicaciones/components/CuerpoMarkdown';
+import { EtiquetaTipoComunicado } from '@/features/comunicaciones/components/EtiquetaTipoComunicado';
 import { SeccionAdjuntos } from '@/features/comunicaciones/components/SeccionAdjuntos';
 import { accionesPermitidas } from '@/features/comunicaciones/hooks/accionesPermitidas';
 import { estadoCargaPortada } from '@/features/comunicaciones/helpers';
@@ -76,8 +77,8 @@ export default function ComunicadoDetalleScreen() {
         <EstadoCentrado gap>
           <ThemedText variant="subtitle" weight="semibold">
             {query.error instanceof ApiError && query.error.status === 404
-              ? 'Esta noticia ya no está disponible.'
-              : 'No se pudo cargar la noticia.'}
+              ? 'Esta publicación ya no está disponible.'
+              : 'No se pudo cargar la publicación.'}
           </ThemedText>
         </EstadoCentrado>
       ) : query.data ? (
@@ -156,6 +157,7 @@ function DetalleLector({
     rol: usuario?.rol ?? null,
     esAutor: comunicado.autorId === usuario?.id,
     estado: comunicado.estado,
+    tipo: comunicado.tipo,
   });
   /**
    * La fila de botones solo considera las transiciones SURFACED en el
@@ -226,7 +228,11 @@ function DetalleLector({
           <View style={estilos.acciones}>
             {acciones.puedePublicar ? (
               <ThemedButton
-                title="Publicar ahora"
+                title={
+                  comunicado.tipo === 'AVISO_DECANATO'
+                    ? 'Publicar aviso'
+                    : 'Publicar ahora'
+                }
                 variant="ghost"
                 size="sm"
                 disabled={algunaPendiente}
@@ -257,6 +263,7 @@ function DetalleLector({
         ) : null}
 
         <View style={estilos.contenido}>
+          <EtiquetaTipoComunicado tipo={comunicado.tipo} />
           <ThemedText variant="headline" weight="bold">
             {comunicado.titulo}
           </ThemedText>

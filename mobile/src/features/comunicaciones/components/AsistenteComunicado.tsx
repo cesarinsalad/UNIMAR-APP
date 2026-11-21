@@ -24,6 +24,7 @@ import { usePortada } from '../hooks/usePortada';
 import {
   clampAudiencia,
   tieneErrores,
+  validarAvisoDecanato,
   validarFormularioComunicado,
 } from '../hooks/formulario';
 import { useMutacionComunicado } from '../hooks/useMutacionComunicado';
@@ -35,7 +36,7 @@ import { volverA } from '@/shared/lib/navegacion';
 import { ModalConfirmacion } from '@/shared/ui/ModalConfirmacion';
 import { colors, spacing } from '@/shared/ui/theme';
 import { etiquetaCategoriaComunicado, type CategoriaComunicado } from '../categorias';
-import type { Adjunto, Comunicado } from '../types';
+import type { Adjunto, Comunicado, TipoComunicado } from '../types';
 import { CLAVES_COMUNICADOS } from '../hooks/queryKeys';
 
 import { CabeceraAsistente, type PasoAsistente } from './CabeceraAsistente';
@@ -72,6 +73,9 @@ export function AsistenteComunicado({ id, datosIniciales }: Props) {
   const [paso, setPaso] = useState<PasoAsistente>(1);
   const [titulo, setTitulo] = useState(datosIniciales?.titulo ?? '');
   const sesion = useHistorialEditor(datosIniciales?.cuerpo ?? '');
+  const [tipo, setTipo] = useState<TipoComunicado>(
+    datosIniciales?.tipo ?? 'COMUNICADO',
+  );
   const [seleccion, setSeleccion] = useState<number[] | null>(
     datosIniciales?.decanatoIds ?? null,
   );
@@ -119,12 +123,21 @@ export function AsistenteComunicado({ id, datosIniciales }: Props) {
   const reducido = useReducedMotion();
 
   const seleccionEfectiva = useMemo(() => {
+    if (tipo === 'AVISO_DECANATO') {
+      if (usuario?.rol === 'COMUNICADOR' && usuario.decanato_id !== null) {
+        return [usuario.decanato_id];
+      }
+      if (seleccion !== null) return seleccion;
+      return datosIniciales?.decanatoEmisorId != null
+        ? [datosIniciales.decanatoEmisorId]
+        : [];
+    }
     if (seleccion !== null) return seleccion;
     if (usuario?.rol === 'COMUNICADOR') {
       return usuario.decanato_id !== null ? [usuario.decanato_id] : [];
     }
     return null;
-  }, [seleccion, usuario]);
+  }, [datosIniciales?.decanatoEmisorId, seleccion, tipo, usuario]);
 
   const errores = validarFormularioComunicado({ titulo, cuerpo: sesion.valor });
   const faltaCategoria = categoria === null;
@@ -132,16 +145,27 @@ export function AsistenteComunicado({ id, datosIniciales }: Props) {
     usuario?.rol === 'ADMIN' && seleccionEfectiva === null && !esEdicion;
   const comunicadorSinDecanato =
     usuario?.rol === 'COMUNICADOR' && usuario.decanato_id === null;
+  const errorTipo =
+    !esEdicion && usuario
+      ? validarAvisoDecanato({
+          tipo,
+          rol: usuario.rol,
+          decanatoId: usuario.decanato_id,
+          decanatoIds: seleccionEfectiva ?? [],
+        })
+      : null;
 
   const inicialRef = useRef({
     titulo: datosIniciales?.titulo ?? '',
     cuerpo: datosIniciales?.cuerpo ?? '',
+    tipo: datosIniciales?.tipo ?? 'COMUNICADO',
     seleccion: serializarSeleccion(datosIniciales?.decanatoIds ?? null),
     categoria: datosIniciales?.categoria ?? null,
   });
   const dirty =
     titulo !== inicialRef.current.titulo ||
     sesion.valor !== inicialRef.current.cuerpo ||
+    tipo !== inicialRef.current.tipo ||
     serializarSeleccion(seleccion) !== inicialRef.current.seleccion ||
     categoria !== inicialRef.current.categoria ||
     portadaLocal !== null ||
@@ -188,6 +212,15 @@ export function AsistenteComunicado({ id, datosIniciales }: Props) {
   function cambiarAudiencia(nueva: number[]) {
     if (usuario?.rol !== 'ADMIN') return;
     setSeleccion(nueva);
+  }
+
+  function cambiarTipo(nuevo: TipoComunicado) {
+    if (esEdicion || idGuardado !== null || usuario?.rol !== 'COMUNICADOR') return;
+    setTipo(nuevo);
+    setErrorServidor(null);
+    if (nuevo === 'AVISO_DECANATO' && usuario.decanato_id !== null) {
+      setSeleccion([usuario.decanato_id]);
+    }
   }
 
   function agregarAdjuntos(archivos: ArchivoAdjunto[]) {
@@ -276,7 +309,9 @@ export function AsistenteComunicado({ id, datosIniciales }: Props) {
         setPaso(1);
         return;
       }
-      if (adminSinElegir || comunicadorSinDecanato || faltaCategoria) return;
+      if (adminSinElegir || comunicadorSinDecanato || faltaCategoria || errorTipo) {
+        return;
+      }
       setPaso(3);
     }
   }
@@ -306,7 +341,7 @@ export function AsistenteComunicado({ id, datosIniciales }: Props) {
       setPaso(errores.titulo || errores.cuerpo ? 1 : 2);
       return;
     }
-    if (adminSinElegir || comunicadorSinDecanato || faltaCategoria) {
+    if (adminSinElegir || comunicadorSinDecanato || faltaCategoria || errorTipo) {
       setGuardandoTodo(false);
       setPaso(2);
       return;
@@ -316,6 +351,7 @@ export function AsistenteComunicado({ id, datosIniciales }: Props) {
       usuario!.rol,
       usuario!.decanato_id,
       seleccionEfectiva ?? [],
+      tipo,
     );
 
     const idExistente = id ?? idGuardado;
@@ -339,6 +375,7 @@ export function AsistenteComunicado({ id, datosIniciales }: Props) {
             cuerpo: sesion.valor,
             decanatoIds: audiencia,
             categoria,
+            tipo,
           });
 
       entidadGuardada = true;
@@ -511,6 +548,10 @@ export function AsistenteComunicado({ id, datosIniciales }: Props) {
         !quitarPortadaActual &&
         portadaApi.cargando
       }
+      tipo={tipo}
+      onCambiarTipo={cambiarTipo}
+      tipoBloqueado={esEdicion || idGuardado !== null}
+      errorTipo={tocadoDetalles ? errorTipo : null}
       seleccion={seleccion}
       seleccionEfectiva={seleccionEfectiva}
       rol={usuario.rol}
@@ -548,19 +589,24 @@ export function AsistenteComunicado({ id, datosIniciales }: Props) {
       portadaUri={portadaUri}
       audiencia={audiencia}
       categoria={categoriaEtiqueta}
+      tipo={tipo}
       adjuntos={nombresAdjuntos}
       autorNombre={usuario.nombre}
       esEdicion={esEdicion}
       guardando={ocupado}
-      guardarDeshabilitado={adminSinElegir || comunicadorSinDecanato || faltaCategoria}
+      guardarDeshabilitado={
+        adminSinElegir || comunicadorSinDecanato || faltaCategoria || Boolean(errorTipo)
+      }
       motivoDeshabilitado={
         comunicadorSinDecanato
           ? 'Tu cuenta no tiene decanato asignado.'
-          : adminSinElegir
-            ? 'Elige una audiencia en Detalles.'
-            : faltaCategoria
-              ? 'Elige una categoría en Detalles.'
-              : null
+          : errorTipo
+            ? errorTipo
+            : adminSinElegir
+              ? 'Elige una audiencia en Detalles.'
+              : faltaCategoria
+                ? 'Elige una categoría en Detalles.'
+                : null
       }
       errorServidor={errorServidor}
       onGuardar={() => void guardar()}
@@ -576,7 +622,13 @@ export function AsistenteComunicado({ id, datosIniciales }: Props) {
       ]}>
       <CabeceraAsistente
         paso={paso}
-        titulo={esEdicion ? 'Editar comunicado' : 'Nuevo comunicado'}
+        titulo={
+          esEdicion
+            ? 'Editar comunicado'
+            : tipo === 'AVISO_DECANATO'
+              ? 'Nuevo aviso de decanato'
+              : 'Nuevo comunicado'
+        }
         onAtras={atras}
         atrasDeshabilitado={ocupado}
         onSiguiente={paso < 3 ? siguiente : undefined}

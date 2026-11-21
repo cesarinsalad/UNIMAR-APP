@@ -1,7 +1,7 @@
 import { api } from '@/shared/api/axios';
 import type { PaginaRemota } from '@/shared/lib/paginar';
 import type { CategoriaComunicado } from '../categorias';
-import type { Comunicado, EstadoComunicado } from '../types';
+import type { Comunicado, EstadoComunicado, TipoComunicado } from '../types';
 
 export interface FiltroComunicados {
   estado?: EstadoComunicado;
@@ -77,6 +77,8 @@ export interface InputComunicado {
   decanatoIds: number[];
   /** Categoría editorial obligatoria. */
   categoria: CategoriaComunicado;
+  /** Solo se envía al crear; el tipo es inmutable en PATCH. */
+  tipo?: TipoComunicado;
 }
 
 /** POST /comunicados (201). Zod cámara: decanato_ids en snake_case. */
@@ -86,6 +88,7 @@ export async function crearComunicado(input: InputComunicado): Promise<Comunicad
     cuerpo: input.cuerpo,
     decanato_ids: input.decanatoIds,
     categoria: input.categoria,
+    tipo: input.tipo ?? 'COMUNICADO',
   });
   return data;
 }

@@ -52,6 +52,30 @@ describe('accionesPermitidas', () => {
     expect(r.puedeEliminar).toBe(true);
   });
 
+  it('COMUNICADOR autor de un AVISO en BORRADOR → publica directo, sin revisión', () => {
+    const r = accionesPermitidas({
+      ...contexto('COMUNICADOR', true),
+      estado: 'BORRADOR',
+      tipo: 'AVISO_DECANATO',
+    });
+    expect(r.puedeEditar).toBe(true);
+    expect(r.puedePublicar).toBe(true);
+    expect(r.puedeSolicitarRevision).toBe(false);
+    expect(r.puedeAprobar).toBe(false);
+    expect(r.puedeRechazar).toBe(false);
+  });
+
+  it('ADMIN no publica ni aprueba un AVISO (solo supervisa)', () => {
+    const r = accionesPermitidas({
+      ...contexto('ADMIN', false),
+      estado: 'BORRADOR',
+      tipo: 'AVISO_DECANATO',
+    });
+    expect(r.puedeEditar).toBe(true);
+    expect(r.puedePublicar).toBe(false);
+    expect(r.puedeSolicitarRevision).toBe(false);
+  });
+
   it('COMUNICADOR ajeno → nada (ni siquiera PUBLICADO)', () => {
     for (const estado of ['PENDIENTE', 'PUBLICADO'] as const) {
       expect(accionesPermitidas({ ...contexto('COMUNICADOR', false), estado })).toEqual(sinAcciones);

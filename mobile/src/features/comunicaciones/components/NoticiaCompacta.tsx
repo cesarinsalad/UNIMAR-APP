@@ -6,6 +6,7 @@ import { colors, radius, spacing } from '@/shared/ui';
 import { PressableScale, Skeleton, ThemedText } from '@/shared/ui';
 import { haceRelativo, minutosLectura } from '@/shared/lib/tiempo';
 import { EtiquetaCategoria } from './EtiquetaCategoria';
+import { EtiquetaTipoComunicado } from './EtiquetaTipoComunicado';
 import { PortadaPlaceholder } from './PortadaPlaceholder';
 import { fuenteImagen } from '../api/adjuntos.api';
 import { estadoCargaPortada } from '../helpers';
@@ -57,6 +58,7 @@ export function NoticiaCompacta({ comunicado }: { comunicado: Comunicado }) {
           <PortadaPlaceholder style={estilos.thumb} tamanoIcono={20} />
         )}
         <View style={estilos.textos}>
+          <EtiquetaTipoComunicado tipo={comunicado.tipo} />
           <EtiquetaCategoria
             comunicado={comunicado}
             mayusculas

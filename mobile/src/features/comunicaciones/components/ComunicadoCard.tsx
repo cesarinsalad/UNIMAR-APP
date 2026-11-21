@@ -6,6 +6,7 @@ import { spacing, radius, colors } from '@/shared/ui';
 import { Skeleton, ThemedText, ThemedView } from '@/shared/ui';
 import { fuenteImagen } from '../api/adjuntos.api';
 import { chipEstado, estadoCargaPortada, etiquetaAudiencia } from '../helpers';
+import { EtiquetaTipoComunicado } from './EtiquetaTipoComunicado';
 import { usePortada } from '../hooks/usePortada';
 import type { Comunicado } from '../types';
 
@@ -37,6 +38,7 @@ export function ComunicadoCard({
           <BannerPortada url={portada.url} cargando={portada.cargando} />
         ) : null}
         <View style={styles.contenido}>
+          <EtiquetaTipoComunicado tipo={comunicado.tipo} />
           <ThemedText variant="caption" tone="tertiary">
             {etiquetaAudiencia(comunicado.decanatoIds)}
           </ThemedText>

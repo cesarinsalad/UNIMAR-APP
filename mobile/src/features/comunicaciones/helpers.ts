@@ -6,8 +6,9 @@ import type { EstadoComunicado } from './types';
 /**
  * Presentación de la audiencia de un comunicado.
  *
- * Regla de dominio (contrato §5): `decanatoIds: []` significa GLOBAL —
- * dirigido a toda la universidad. Con decanatos listados, solo a ellos.
+ * Regla del wire: `decanatoIds: []` significa destino GLOBAL. En comunicados
+ * expresa notificación/destacado (la lectura es abierta); en avisos el BFF
+ * deriva `[decanatoEmisorId]` y esa es también la comunidad que puede leerlo.
  */
 export { etiquetaAudiencia };
 

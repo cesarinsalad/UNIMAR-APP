@@ -47,6 +47,9 @@ function montar(
     portadaUri: null,
     onElegirPortada: jest.fn(),
     onQuitarPortada: jest.fn(),
+    tipo: 'COMUNICADO',
+    onCambiarTipo: jest.fn(),
+    tipoBloqueado: false,
     seleccion: [],
     seleccionEfectiva: [],
     rol: 'ADMIN',
@@ -142,13 +145,68 @@ describe('PasoDetallesComunicado', () => {
       decanatos: DECANATOS,
     });
 
-    expect(contieneTexto(arbol, 'Solo tu decanato')).toBe(true);
-    expect(contieneTexto(arbol, 'Se publicará en Ingeniería y Afines.')).toBe(true);
+    expect(contieneTexto(arbol, 'Tu decanato')).toBe(true);
+    expect(
+      contieneTexto(
+        arbol,
+        'Se notificará y destacará en Ingeniería y Afines; podrá leerlo toda la universidad.',
+      ),
+    ).toBe(true);
     expect(
       arbol.root.findAll(
         (nodo) => nodo.props.accessibilityLabel === 'Audiencia: Toda la universidad',
       ).length,
     ).toBe(0);
+    act(() => arbol.unmount());
+  });
+
+  it('COMUNICADOR puede alternar a aviso y ve su alcance restringido', () => {
+    const { arbol, props } = montar({
+      rol: 'COMUNICADOR',
+      decanatoUsuario: 2,
+      decanatos: DECANATOS,
+    });
+
+    const toggle = arbol.root.findByProps({
+      accessibilityLabel: 'Publicar como aviso de decanato',
+    });
+    act(() => toggle.props.onValueChange(true));
+
+    expect(props.onCambiarTipo).toHaveBeenCalledWith('AVISO_DECANATO');
+    act(() => arbol.unmount());
+  });
+
+  it('ADMIN no ve el toggle de aviso', () => {
+    const { arbol } = montar();
+
+    expect(
+      arbol.root.findAllByProps({
+        accessibilityLabel: 'Publicar como aviso de decanato',
+      }),
+    ).toHaveLength(0);
+    act(() => arbol.unmount());
+  });
+
+  it('ADMIN editando un aviso ve el emisor bloqueado, no el selector global', () => {
+    const { arbol } = montar({
+      tipo: 'AVISO_DECANATO',
+      seleccion: [2],
+      seleccionEfectiva: [2],
+      tipoBloqueado: true,
+    });
+
+    expect(contieneTexto(arbol, 'Decanato emisor')).toBe(true);
+    expect(
+      contieneTexto(
+        arbol,
+        'Solo los estudiantes de Ingeniería y Afines pueden leer este aviso.',
+      ),
+    ).toBe(true);
+    expect(
+      arbol.root.findAll(
+        (nodo) => nodo.props.accessibilityLabel === 'Audiencia: Toda la universidad',
+      ),
+    ).toHaveLength(0);
     act(() => arbol.unmount());
   });
 

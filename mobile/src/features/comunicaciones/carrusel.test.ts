@@ -8,6 +8,8 @@ function makeComunicado(overrides: Partial<Comunicado> = {}): Comunicado {
     titulo: 'Noticia',
     cuerpo: 'cuerpo',
     autorId: 'autor',
+    tipo: 'COMUNICADO',
+    decanatoEmisorId: null,
     estado: 'PUBLICADO',
     aprobadoPor: null,
     motivoRechazo: null,

@@ -1,5 +1,5 @@
 import type { Rol } from '@/features/identidad/types';
-import type { EstadoComunicado } from '../types';
+import type { EstadoComunicado, TipoComunicado } from '../types';
 
 export interface AccionesComunicado {
   puedeEditar: boolean;
@@ -28,8 +28,9 @@ const NADA: AccionesComunicado = {
  * casos de uso + RLS). OCULTAR aquí es UX: la seguridad real se aplica en el
  * servidor (403/400). Opciones:
  *  - editar: autor o ADMIN, solo BORRADOR/PUBLICADO (ESTADOS_EDITABLES).
- *  - solicitar-revisión: autor, BORRADOR.
- *  - aprobar/publicar: ADMIN (PENDIENTE / BORRADOR directo).
+ *  - solicitar-revisión: autor, BORRADOR de un comunicado normal.
+ *  - aprobar: ADMIN, PENDIENTE de un comunicado normal.
+ *  - publicar: ADMIN para comunicados; autor COMUNICADOR para su aviso.
  *  - rechazar: ADMIN, PENDIENTE (con motivo).
  *  - archivar: autor o ADMIN, PUBLICADO.
  *  - desarchivar: autor o ADMIN, ARCHIVADO (vuelve a BORRADOR determinista).
@@ -40,11 +41,14 @@ export function accionesPermitidas(input: {
   rol: Rol | null;
   esAutor: boolean;
   estado: EstadoComunicado;
+  /** Omitido = COMUNICADO (compatibilidad con llamadas existentes). */
+  tipo?: TipoComunicado;
 }): AccionesComunicado {
-  const { rol, esAutor, estado } = input;
+  const { rol, esAutor, estado, tipo = 'COMUNICADO' } = input;
   if (!rol) return NADA;
 
   const esAdmin = rol === 'ADMIN';
+  const esAviso = tipo === 'AVISO_DECANATO';
   const puedeEscribir = esAdmin || (rol === 'COMUNICADOR' && esAutor);
   if (!puedeEscribir) return NADA;
 
@@ -52,10 +56,14 @@ export function accionesPermitidas(input: {
 
   return {
     puedeEditar: estadosEditables,
-    puedeSolicitarRevision: esAutor && estado === 'BORRADOR',
-    puedeAprobar: esAdmin && estado === 'PENDIENTE',
-    puedeRechazar: esAdmin && estado === 'PENDIENTE',
-    puedePublicar: esAdmin && estado === 'BORRADOR',
+    puedeSolicitarRevision: !esAviso && esAutor && estado === 'BORRADOR',
+    puedeAprobar: !esAviso && esAdmin && estado === 'PENDIENTE',
+    puedeRechazar: !esAviso && esAdmin && estado === 'PENDIENTE',
+    puedePublicar:
+      estado === 'BORRADOR' &&
+      (esAviso
+        ? rol === 'COMUNICADOR' && esAutor
+        : esAdmin),
     puedeArchivar: (esAutor || esAdmin) && estado === 'PUBLICADO',
     puedeDesarchivar: (esAutor || esAdmin) && estado === 'ARCHIVADO',
     puedeEliminar: true,

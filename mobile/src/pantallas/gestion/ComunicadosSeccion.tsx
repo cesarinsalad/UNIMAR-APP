@@ -33,6 +33,7 @@ import {
   rechazarComunicado,
   solicitarRevisionComunicado,
 } from '@/features/comunicaciones/api/comunicados.api';
+import { EtiquetaTipoComunicado } from '@/features/comunicaciones/components/EtiquetaTipoComunicado';
 import { ModalRechazo } from '@/features/comunicaciones/components/ModalRechazo';
 import { esDevuelto, visibleEnColaGestion } from '@/features/comunicaciones/helpers';
 import {
@@ -97,7 +98,7 @@ const COLUMNAS: ColumnaTabla[] = [
   { titulo: 'Publicación', flex: 2.2 },
   { titulo: 'Estado', width: 118 },
   { titulo: 'Autor', flex: 1 },
-  { titulo: 'Dirigido a', flex: 1 },
+  { titulo: 'Notifica a', flex: 1 },
   { titulo: 'Fecha', width: 100 },
   { titulo: 'Lecturas', width: 104, align: 'right' },
   { titulo: '', width: 48, align: 'right' },
@@ -238,6 +239,7 @@ export function ComunicadosSeccion({ estado, onEstado }: ComunicadosSeccionProps
       rol: usuario?.rol ?? null,
       esAutor: c.autorId === usuario?.id,
       estado: c.estado,
+      tipo: c.tipo,
     });
     const lista: AccionGestionItem[] = [
       { clave: 'VER', etiqueta: 'Ver detalle', icono: EyeIcon },
@@ -248,7 +250,13 @@ export function ComunicadosSeccion({ estado, onEstado }: ComunicadosSeccionProps
     }
     if (p.puedeAprobar) lista.push({ clave: 'APROBAR', etiqueta: 'Aprobar borrador', icono: CheckCircleIcon });
     if (p.puedeRechazar) lista.push({ clave: 'RECHAZAR', etiqueta: 'Rechazar con motivo', icono: XCircleIcon, destructiva: true });
-    if (p.puedePublicar) lista.push({ clave: 'PUBLICAR', etiqueta: 'Publicar borrador', icono: MegaphoneIcon });
+    if (p.puedePublicar) {
+      lista.push({
+        clave: 'PUBLICAR',
+        etiqueta: c.tipo === 'AVISO_DECANATO' ? 'Publicar aviso' : 'Publicar borrador',
+        icono: MegaphoneIcon,
+      });
+    }
     if (p.puedeArchivar) lista.push({ clave: 'ARCHIVAR', etiqueta: 'Archivar', icono: ArchiveIcon });
     if (p.puedeDesarchivar) {
       lista.push({ clave: 'DESARCHIVAR', etiqueta: 'Desarchivar', icono: ArrowCounterClockwiseIcon });
@@ -619,6 +627,7 @@ function FilaCola({
           {/* Publicación: título + motivo devuelto; el estado va en su
               columna propia (más escaneable que bajo el título). */}
           <View style={{ flex: COLUMNAS[0]?.flex ?? 2, gap: 2 }}>
+            <EtiquetaTipoComunicado tipo={comunicado.tipo} />
             <ThemedText variant="bodySm" weight="semibold" numberOfLines={2}>
               {comunicado.titulo}
             </ThemedText>
@@ -716,6 +725,7 @@ function TarjetaCola({
       </View>
       <Pressable accessibilityRole="button" onPress={onAbrir}>
         <View style={{ gap: 2 }}>
+          <EtiquetaTipoComunicado tipo={comunicado.tipo} />
           <ThemedText variant="body" weight="semibold" numberOfLines={2}>
             {comunicado.titulo}
           </ThemedText>

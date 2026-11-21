@@ -46,6 +46,8 @@ const COMUNICADO: Comunicado = {
   titulo: 'Foro «Alianza por la Educación»',
   cuerpo: 'Invita a debatir las acciones para renovar el sistema educativo.',
   autorId: 'usr-1',
+  tipo: 'COMUNICADO',
+  decanatoEmisorId: null,
   estado: 'PUBLICADO',
   aprobadoPor: null,
   motivoRechazo: null,

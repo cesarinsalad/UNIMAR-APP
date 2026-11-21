@@ -4,6 +4,7 @@ import {
   tieneErrores,
   tieneErroresAdjunto,
   validarAdjunto,
+  validarAvisoDecanato,
   validarFormularioComunicado,
 } from './formulario';
 import type { ErroresFormulario } from './formulario';
@@ -51,6 +52,63 @@ describe('clampAudiencia', () => {
   it('ADMIN respeta la selección (incluido GLOBAL [])', () => {
     expect(clampAudiencia('ADMIN', null, [])).toEqual([]);
     expect(clampAudiencia('ADMIN', null, [3, 5])).toEqual([3, 5]);
+  });
+
+  it('AVISO fija el decanato del autor aunque la selección sea otra', () => {
+    expect(clampAudiencia('COMUNICADOR', 5, [3], 'AVISO_DECANATO')).toEqual([5]);
+    expect(clampAudiencia('ADMIN', null, [], 'AVISO_DECANATO')).toEqual([]);
+    expect(clampAudiencia('ADMIN', null, [2], 'AVISO_DECANATO')).toEqual([2]);
+  });
+});
+
+describe('validarAvisoDecanato', () => {
+  it('un comunicador con su decanato puede emitirlo', () => {
+    expect(
+      validarAvisoDecanato({
+        tipo: 'AVISO_DECANATO',
+        rol: 'COMUNICADOR',
+        decanatoId: 5,
+        decanatoIds: [5],
+      }),
+    ).toBeNull();
+  });
+
+  it('rechaza ADMIN, falta de decanato o audiencia distinta', () => {
+    expect(
+      validarAvisoDecanato({
+        tipo: 'AVISO_DECANATO',
+        rol: 'ADMIN',
+        decanatoId: null,
+        decanatoIds: [],
+      }),
+    ).toContain('comunicador');
+    expect(
+      validarAvisoDecanato({
+        tipo: 'AVISO_DECANATO',
+        rol: 'COMUNICADOR',
+        decanatoId: null,
+        decanatoIds: [],
+      }),
+    ).toContain('decanato');
+    expect(
+      validarAvisoDecanato({
+        tipo: 'AVISO_DECANATO',
+        rol: 'COMUNICADOR',
+        decanatoId: 5,
+        decanatoIds: [3],
+      }),
+    ).toContain('exactamente');
+  });
+
+  it('no aplica a un comunicado normal', () => {
+    expect(
+      validarAvisoDecanato({
+        tipo: 'COMUNICADO',
+        rol: 'ADMIN',
+        decanatoId: null,
+        decanatoIds: [],
+      }),
+    ).toBeNull();
   });
 });
 

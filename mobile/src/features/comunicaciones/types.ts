@@ -14,11 +14,26 @@ export const ESTADOS_COMUNICADO: readonly EstadoComunicado[] = [
   'ARCHIVADO',
 ] as const;
 
+/** El tipo editorial es independiente del estado y de la categoría. */
+export type TipoComunicado = 'COMUNICADO' | 'AVISO_DECANATO';
+
+export const TIPOS_COMUNICADO: readonly TipoComunicado[] = [
+  'COMUNICADO',
+  'AVISO_DECANATO',
+] as const;
+
+export function esAvisoDecanato(comunicado: Pick<Comunicado, 'tipo'>): boolean {
+  return comunicado.tipo === 'AVISO_DECANATO';
+}
+
 export interface Comunicado {
   id: string;
   titulo: string;
   cuerpo: string;
   autorId: string;
+  tipo: TipoComunicado;
+  /** Decanato emisor de un aviso; null en comunicados normales. */
+  decanatoEmisorId: number | null;
   estado: EstadoComunicado;
   aprobadoPor: string | null;
   motivoRechazo: string | null;
