@@ -110,6 +110,17 @@ function boton(arbol: ReactTestRenderer, etiqueta: string) {
   });
 }
 
+/**
+ * Campo de texto por su label visible. No se busca por placeholder: los
+ * placeholders son textos de ayuda que cambian sin tocar el contrato del
+ * formulario (ver `e43ab12`), mientras que el label sí es parte de la UI.
+ */
+function campo(arbol: ReactTestRenderer, label: string) {
+  return arbol.root.find(
+    (nodo) => nodo.props.label === label && typeof nodo.props.onChangeText === 'function',
+  );
+}
+
 function montar(modo: ModoFormularioUsuario) {
   const onCancelar = jest.fn();
   const onGuardado = jest.fn();
@@ -182,15 +193,11 @@ describe('FormularioUsuarioAdmin', () => {
     const { arbol, onGuardado } = montar({ vista: 'crear' });
 
     act(() => {
-      arbol.root
-        .findByProps({ placeholder: 'Ej. 30065516 o V-19000111' })
-        .props.onChangeText('V-19000111');
-      arbol.root
-        .findByProps({ placeholder: 'Ej. María Docente' })
-        .props.onChangeText('Laura Gómez');
-      arbol.root
-        .findByProps({ placeholder: 'usuario@unimar.edu.ve' })
-        .props.onChangeText('laura@unimar.edu.ve');
+      campo(arbol, 'Cédula').props.onChangeText('V-19000111');
+      campo(arbol, 'Nombre completo').props.onChangeText('Laura Gómez');
+      campo(arbol, 'Correo institucional (opcional)').props.onChangeText(
+        'laura@unimar.edu.ve',
+      );
       boton(arbol, 'Rol Comunicador').props.onPress();
     });
 
