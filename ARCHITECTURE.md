@@ -93,7 +93,9 @@ API institucional a través del BFF.
 ```
 roles(id, nombre)
 decanatos(id, nombre)
-usuarios(id, cedula UNIQUE, nombre, email, rol_id → roles, decanato_id → decanatos, preferencias jsonb, created_at)
+carreras(id, decanato_id → decanatos, nombre UNIQUE)
+usuarios(id, cedula UNIQUE, nombre, email, rol_id → roles, decanato_id → decanatos,
+         carrera_id → carreras, trimestre int, es_egresado bool, preferencias jsonb, created_at)
 dispositivos(id, usuario_id → usuarios, push_token UNIQUE, plataforma,
              registrado_at, ultimo_uso_at)
 
@@ -103,8 +105,11 @@ comunicados(id, titulo, cuerpo, autor_id → usuarios,
             estado CHECK (BORRADOR|PENDIENTE|PUBLICADO|ARCHIVADO),
             publicado_at, programado_para, expira_at, created_at, updated_at)
 comunicado_audiencias(comunicado_id, decanato_id)          -- solo COMUNICADO; 0 filas = GLOBAL
+comunicado_audiencia_carreras(comunicado_id, carrera_id)   -- opcional; refina por carreras (COMUNICADO y AVISO_DECANATO)
+comunicado_audiencia_trimestres(comunicado_id, trimestre)  -- opcional; '1'..'12' o 'EGRESADO' (COMUNICADO y AVISO_DECANATO)
 comunicado_adjuntos(id, comunicado_id, storage_path, nombre, mime_type)
 comunicado_lecturas(comunicado_id, usuario_id, leido_at)   -- PK compuesta
+comunicado_interes(comunicado_id, usuario_id, created_at)  -- PK compuesta; confirmación positiva opcional
 
 eventos(id, titulo, descripcion,
         tipo CHECK (OFICIAL|PERSONAL),
@@ -124,10 +129,20 @@ cuota_recordatorios_enviados(usuario_id → usuarios, periodo, enviado_at)
 Notas de modelado:
 - **Audiencias normalizadas** con tablas pivote (sin arrays): integridad
   referencial, RLS indexable vía `EXISTS`, catálogos editables sin migrar datos.
-- Un solo mecanismo de audiencias reutilizado por comunicados y eventos
-  (candidato a *shared kernel* DSBC). La excepción es `AVISO_DECANATO`: su
-  emisor es la fuente única de lectura y fan-out y no escribe la pivot, para
-  que nunca pueda degradar a GLOBAL.
+- Un solo mecanismo de audiencias por decanato reutilizado por comunicados y
+  eventos (candidato a *shared kernel* DSBC). La excepción es `AVISO_DECANATO`:
+  su emisor es la fuente única de decanato en lectura y fan-out y no escribe
+  `comunicado_audiencias`, para que nunca pueda degradar a GLOBAL. `eventos`
+  conserva segmentación únicamente por decanato (`evento_audiencias`).
+- **Segmentación jerárquica de 3 niveles** en comunicados y avisos
+  (`Decanato → Carreras → Trimestre/Egresados`): los niveles 2 y 3 son
+  opcionales (`[]` = sin restricción en ese nivel). El trigger
+  `comunicado_audiencia_carreras_validar_decanato` exige que toda carrera en
+  `comunicado_audiencia_carreras` pertenezca al `decanato_emisor_id` (en avisos)
+  o a un decanato presente en `comunicado_audiencias` (en comunicados). En
+  comunicados multi-decanato, si `carrera_ids` solo selecciona carreras de un
+  decanato `D1` mientras `D2` también está incluido, el filtro por carrera
+  aplica sobre usuarios de `D1` y los de `D2` pasan sin filtro de carrera.
 - **`comunicados.tipo`** es independiente de `categoria`: `DECANATOS` sigue
   siendo una temática editorial, no un control de acceso. Tipo y emisor son
   inmutables después de crear la publicación.
@@ -138,14 +153,17 @@ Notas de modelado:
 ## 5. Políticas RLS clave (en migraciones SQL versionadas)
 
 - `comunicados SELECT`: un `COMUNICADO` vigente lo lee toda la comunidad
-  (sus audiencias solo afectan notificación/destacado). Un `AVISO_DECANATO`
-  solo lo lee el rol `ESTUDIANTE` cuyo `decanato_id` coincide con
-  `decanato_emisor_id`. COMUNICADOR/ADMIN ven sus propios en cualquier estado
-  y ADMIN conserva acceso de supervisión; el feed del ADMIN excluye avisos,
-  que solo aparecen en `gestion=true`. Los eliminados lógicamente
-  (`deleted_at`) no los ve el público; autor/ADMIN conservan acceso directo y
-  el repositorio filtra `deleted_at IS NULL` en toda la app. Restaurar es SQL
-  manual con `postgres`.
+  (sus audiencias de decanato/carrera/trimestre solo afectan notificación,
+  carrusel destacado y alcance). Un `AVISO_DECANATO` solo lo lee el rol
+  `ESTUDIANTE` cuyo `decanato_id` coincide con `decanato_emisor_id` y cumple
+  los filtros opcionales de `comunicado_audiencia_carreras` (para carreras
+  seleccionadas de ese decanato) y `comunicado_audiencia_trimestres`
+  (`'EGRESADO'` si `es_egresado = true`, o `trimestre::text`).
+  COMUNICADOR/ADMIN ven sus propios en cualquier estado y ADMIN conserva acceso
+  de supervisión; el feed del ADMIN excluye avisos, que solo aparecen en
+  `gestion=true`. Los eliminados lógicamente (`deleted_at`) no los ve el
+  público; autor/ADMIN conservan acceso directo y el repositorio filtra
+  `deleted_at IS NULL` en toda la app. Restaurar es SQL manual con `postgres`.
 - `comunicados INSERT/UPDATE`: COMUNICADOR solo si audiencia ⊆ su decanato;
   ADMIN sin restricción. Un AVISO solo lo inserta un COMUNICADOR con
   `decanato_emisor_id = decanato_id` del JWT, y no puede cambiar tipo/emisor.
@@ -165,20 +183,25 @@ Notas de modelado:
   roles; `ADMIN_SISTEMA` tiene rango editorial -1 (fail-closed).
 - `alcance_comunicados()`: en comunicados normales la audiencia objetivo cuenta
   `ESTUDIANTE`, `PROFESOR` y `PERSONAL` (`PERSONAL` solo en globales por su
-  `decanato_id` NULL); en avisos cuenta únicamente estudiantes del emisor.
-  El COMUNICADOR solo ve agregados de su decanato/globales/autores propios;
-  el ADMIN ve la consola global.
+  `decanato_id` NULL); en avisos cuenta únicamente estudiantes del emisor. En
+  ambos tipos aplica además la intersección opcional de
+  `comunicado_audiencia_carreras` y `comunicado_audiencia_trimestres`. El
+  COMUNICADOR solo ve agregados de su decanato/globales/autores propios; el
+  ADMIN ve la consola global.
 - `eventos UPDATE/DELETE`: PERSONAL solo el dueño; OFICIAL solo ADMIN o el
   COMUNICADOR que lo creó.
 - `evento_audiencias INSERT`: ADMIN sin límite; COMUNICADOR solo su decanato.
 - `evento_recordatorios_enviados`: solo en modo sistema (sin claims).
 - `cuota_recordatorios_enviados`: solo en modo sistema (sin claims).
-- `notificaciones`, `comunicado_lecturas`, `dispositivos`: solo filas propias.
-- `usuarios` y `roles`: `SELECT` habilitado para `app_bff` (JOINs de autor,
-  resolución de cédula, jobs y consola de `ADMIN_SISTEMA`); `INSERT` en
-  `usuarios` solo en modo sistema o `ADMIN_SISTEMA`; `UPDATE` en `usuarios`
-  permitido a modo sistema, `ADMIN_SISTEMA` o el propio usuario (para sus
-  `preferencias`), resguardado por el trigger `proteger_campos_admin_usuario()`
+- `notificaciones`, `comunicado_lecturas`, `comunicado_interes`,
+  `dispositivos`: solo filas propias.
+- `usuarios`, `roles` y `carreras`: `SELECT` habilitado para `app_bff` (JOINs
+  de autor, catálogos, resolución de cédula, jobs y consola de `ADMIN_SISTEMA`);
+  `INSERT` en `usuarios` solo en modo sistema o `ADMIN_SISTEMA`; `UPDATE` en
+  `usuarios` permitido a modo sistema, `ADMIN_SISTEMA` o el propio usuario
+  (para sus `preferencias`), resguardado por el trigger
+  `proteger_campos_admin_usuario()` (protege `rol_id`, `decanato_id`,
+  `carrera_id`, `trimestre`, `es_egresado`, `cedula`, `nombre`, `email`)
   que bloquea cambios de rol/decanato/identidad por otros roles y prohíbe la
   autodegradación de `ADMIN_SISTEMA`; `DELETE` en `usuarios` y escrituras en
   `roles` restringidos a modo sistema.

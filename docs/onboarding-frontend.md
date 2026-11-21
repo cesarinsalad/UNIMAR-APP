@@ -122,7 +122,10 @@ Base URL: `http://localhost:3000/api/v1`.
       "cedula": "20123456",
       "nombre": "Ana Administradora",
       "rol": "ADMIN",
-      "decanato_id": null
+      "decanato_id": null,
+      "carrera_id": null,
+      "trimestre": null,
+      "es_egresado": false
     }
   }
 }
@@ -132,21 +135,27 @@ enviarlo en el header `Authorization` de los demás requests.
 
 **Usuarios mock** (hasta que UNIMAR entregue API real):
 
-| Usuario | Correo | Rol | Decanato |
-|---------|--------|-----|----------|
-| Ana | ana.admin@unimar.edu.ve | ADMIN (Dirección de Comunicación) | null |
-| Bruno | bruno.otra@unimar.edu.ve | ESTUDIANTE | 3 |
-| Flavio | flavio.rosales@unimar.edu.ve | COMUNICADOR | 5 |
-| César | cgarcia.5516@unimar.edu.ve | ESTUDIANTE | 5 |
-| María | maria.docente@unimar.edu.ve | PROFESOR | 5 |
-| Luis | luis.personal@unimar.edu.ve | PERSONAL | null |
-| Sofía | sofia.sistema@unimar.edu.ve | ADMIN_SISTEMA | null |
+| Usuario | Correo | Rol | Decanato | Carrera / Trimestre |
+|---------|--------|-----|----------|---------------------|
+| Ana | ana.admin@unimar.edu.ve | ADMIN (Dirección de Comunicación) | null | null |
+| Bruno | bruno.otra@unimar.edu.ve | ESTUDIANTE | 3 | 8 (Administración), Trim. 6 |
+| Flavio | flavio.rosales@unimar.edu.ve | COMUNICADOR | 5 | null |
+| César | cgarcia.5516@unimar.edu.ve | ESTUDIANTE | 5 | 10 (Ing. Sistemas), Trim. 12 |
+| Elena | elena.egresada@unimar.edu.ve | ESTUDIANTE | 5 | 10 (Ing. Sistemas), Egresada |
+| María | maria.docente@unimar.edu.ve | PROFESOR | 5 | null |
+| Luis | luis.personal@unimar.edu.ve | PERSONAL | null | null |
+| Sofía | sofia.sistema@unimar.edu.ve | ADMIN_SISTEMA | null | null |
 
 (Todas las contraseñas: `unimar123`)
 
 > `ADMIN` en este contrato significa **Dirección de Comunicación**.
 > `ADMIN_SISTEMA` no accede a la consola editorial ni a sus endpoints; opera
 > su consola propia `/admin` sobre `/api/v1/admin`.
+
+#### Catálogos académicos
+| Método | Ruta | Rol | Descripción |
+|--------|------|-----|-------------|
+| GET | `/carreras?decanato_id=` | todos | Lista el catálogo oficial de carreras (`[{ id, nombre, decanatoId }]`); opcionalmente filtra por `decanato_id`. |
 
 #### Preferencias de usuario
 | Método | Ruta | Rol | Descripción |
@@ -171,11 +180,11 @@ enviarlo en el header `Authorization` de los demás requests.
 #### Comunicados — CRUD y ciclo de vida
 | Método | Ruta | Rol | Descripción |
 |--------|------|-----|-------------|
-| POST | `/comunicados` | COMUNICADOR | Crear (body: `titulo`, `cuerpo` [Markdown], `decanato_ids`[], **`categoria`** [obligatoria], `tipo`?, `programado_para`?, `expira_at`?). `tipo` es `COMUNICADO` (default) o `AVISO_DECANATO`. En comunicados, `expira_at` explícito sigue siendo override; sin él se aplica **1 mes calendario**. Los avisos no admiten programación ni `expira_at`: se publican de inmediato y duran **14 días exactos**. |
-| GET | `/comunicados?estado=&categoria=&q=&decanato_id=&gestion=&limit=&offset=` | todos | Listar visibles. **Wire: `{ items, total }`** — el total viene del count bajo las mismas claims (RLS), paginación con fin exacto. `q` busca por título **o cuerpo** (ILIKE, máx 100 chars). `gestion=true` acota al COMUNICADOR a autores de su decanato y abre la cola de avisos al ADMIN; el feed del ADMIN excluye avisos ajenos. `limit` 1-100 (default 20). |
+| POST | `/comunicados` | COMUNICADOR | Crear (body: `titulo`, `cuerpo` [Markdown], `decanato_ids`[], `carrera_ids`[]?, `trimestres`[]?, **`categoria`** [obligatoria], `tipo`?, `programado_para`?, `expira_at`?). `tipo` es `COMUNICADO` (default) o `AVISO_DECANATO`. `carrera_ids` (opcional) y `trimestres` (opcional, valores `'1'`..`'12'` o `'EGRESADO'`) refinan en jerarquía `Decanato → Carreras → Trimestre/Egresados`. En comunicados, `expira_at` explícito sigue siendo override; sin él se aplica **1 mes calendario**. Los avisos no admiten programación ni `expira_at`: se publican de inmediato y duran **14 días exactos**. |
+| GET | `/comunicados?estado=&categoria=&q=&decanato_id=&carrera_id=&trimestre=&gestion=&limit=&offset=` | todos | Listar visibles. **Wire: `{ items, total }`** — el total viene del count bajo las mismas claims (RLS), paginación con fin exacto. `q` busca por título **o cuerpo** (ILIKE, máx 100 chars). `carrera_id` y `trimestre` (`'1'`..`'12'` o `'EGRESADO'`) filtran por segmentación declarada. `gestion=true` acota al COMUNICADOR a autores de su decanato y abre la cola de avisos al ADMIN; el feed del ADMIN excluye avisos ajenos. `limit` 1-100 (default 20). |
 | GET | `/comunicados/conteos` | COMUNICADOR/ADMIN | Resumen del Panel bajo RLS — `{ BORRADOR, PENDIENTE, PUBLICADO, ARCHIVADO, tasaLecturaPromedio30d, publicacionesAnalizadas, recientes[] }`. La tasa y los `recientes` agregan publicados de los últimos 30 días; la función SQL aplica el alcance del rol sin exponer lectores individuales. |
-| GET | `/comunicados/:id` | todos | Detalle (registra lectura si no eres autor) |
-| PATCH | `/comunicados/:id` | autor/ADMIN | Editar (solo BORRADOR/PUBLICADO) |
+| GET | `/comunicados/:id` | todos | Detalle (registra lectura si no eres autor). Incluye `interesMarcado` (confirmación del lector actual). |
+| PATCH | `/comunicados/:id` | autor/ADMIN | Editar `titulo`, `cuerpo`, `categoria`, `decanato_ids`, `carrera_ids`, `trimestres` (solo BORRADOR/PUBLICADO) |
 | POST | `/comunicados/:id/solicitar-revision` | autor | BORRADOR → PENDIENTE (solo comunicados normales) |
 | POST | `/comunicados/:id/aprobar` | ADMIN | PENDIENTE → PUBLICADO (dispara fan-out; solo normales) |
 | POST | `/comunicados/:id/rechazar` | ADMIN | PENDIENTE → BORRADOR con `motivo` (solo normales) |
@@ -183,7 +192,9 @@ enviarlo en el header `Authorization` de los demás requests.
 | POST | `/comunicados/:id/archivar` | autor/ADMIN | PUBLICADO → ARCHIVADO |
 | POST | `/comunicados/:id/desarchivar` | autor/ADMIN | ARCHIVADO → BORRADOR (limpia `aprobadoPor`, `publicadoAt`, `programadoPara` y `expiraAt`; al republicar arranca una vigencia nueva) |
 | DELETE | `/comunicados/:id` | autor/ADMIN | Borrado **lógico** desde cualquier estado (`deleted_at`) → `204`. Deja de aparecer en listados, feed, conteos y dashboard; adjuntos/portada se conservan. |
-| GET | `/comunicados/:id/estadisticas` | autor/ADMIN | `{ lecturas: number }` |
+| POST | `/comunicados/:id/interes` | todos | Confirmación positiva **opcional** del lector ("me resultó interesante/relevante") → `204`. Solo PUBLICADO, nunca el autor; idempotente. |
+| DELETE | `/comunicados/:id/interes` | todos | Retira la confirmación propia → `204`. Idempotente. |
+| GET | `/comunicados/:id/estadisticas` | autor/ADMIN/COMUNICADOR de la audiencia | `{ lecturas: number, interesados: number }`. Solo agregados: nunca expone quién leyó ni quién confirmó. |
 
 **Caducidad y archivado automático.** Un `COMUNICADO` publicado tiene una
 ventana visible de **un mes calendario** desde `programado_para` (si existe) o
@@ -227,18 +238,27 @@ estas 12 claves ASCII; la UI muestra la etiqueta):
 | GET | `/comunicados/:id/portada` | todos | `{ url }` firmada (TTL 300 s); 404 si no tiene. |
 
 - La respuesta de comunicados (crear/listar/obtener/patch) incluye
-  `imagenPath: string | null`, `tipo: 'COMUNICADO' | 'AVISO_DECANATO'` y
-  `decanatoEmisorId: number | null` de la entidad.
+  `imagenPath: string | null`, `tipo: 'COMUNICADO' | 'AVISO_DECANATO'`,
+  `decanatoEmisorId: number | null`, `carreraIds: number[]` y
+  `trimestres: ('1'..'12' | 'EGRESADO')[]` de la entidad.
 - El asset debe estar registrado como adjunto del propio comunicado con
   mime `image/png` o `image/jpeg`; de lo contrario el PUT falla con 400.
 - Proporción de recorte recomendada en el cliente: **3:2**.
 
-**Regla de audiencia:** en un `COMUNICADO`, `decanato_ids` determina a quién
-se notifica y destaca; la lectura es abierta para toda la comunidad si está
-vigente. `[]` = notificación **GLOBAL** (toda la universidad). Un COMUNICADOR
-solo puede dirigir un comunicado a **su propio** decanato; el ADMIN a cualquiera
-o global. Un `AVISO_DECANATO` no usa `decanato_ids` como autoridad: su emisor
-único define lectura, notificación y destacado.
+**Regla de audiencia (jerarquía `Decanato → Carreras → Trimestre/Egresados`):**
+en un `COMUNICADO`, `decanato_ids` (`[]` = **GLOBAL**) más los filtros
+opcionales `carrera_ids` y `trimestres` determinan a quién se notifica,
+destaca y contabiliza en alcance; la lectura es abierta para toda la
+comunidad si está vigente. Un COMUNICADOR solo puede dirigir un comunicado
+a **su propio** decanato (pudiendo refinar con carreras de su decanato y
+trimestres/egresados); el ADMIN a cualquier decanato o global. Un
+`AVISO_DECANATO` fija su decanato desde `decanatoEmisorId` (no usa
+`decanato_ids`), pero sí admite `carrera_ids` de su decanato y
+`trimestres`, restringiendo también la lectura RLS estrictamente a
+estudiantes que cumplan los 3 niveles. En comunicados multi-decanato, si se
+seleccionan carreras solo de un decanato `D1` junto con otro decanato `D2`,
+el filtro de carrera aplica a `D1` y los usuarios de `D2` pasan sin filtro
+de carrera (`eventos` conserva segmentación únicamente por decanato).
 
 #### Adjuntos (subida en dos fases)
 | Método | Ruta | Rol | Descripción |
