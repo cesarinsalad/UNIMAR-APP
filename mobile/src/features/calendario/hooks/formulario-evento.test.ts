@@ -117,13 +117,13 @@ describe('audienciaParaEvento', () => {
 describe('notaRecordatorioEstandar', () => {
   it('indica 1 día antes y 2 horas antes para eventos con hora', () => {
     expect(notaRecordatorioEstandar(false)).toBe(
-      'Recordatorio automático: 1 día antes y 2 horas antes del inicio.',
+      'Recordatorio un día antes y 2 horas antes del inicio del evento.',
     );
   });
 
   it('indica día anterior 9:00 a. m. y mismo día 8:00 a. m. para todo el día', () => {
     expect(notaRecordatorioEstandar(true)).toBe(
-      'Recordatorio automático: el día anterior a las 9:00 a. m. y el mismo día a las 8:00 a. m.',
+      'Recordatorio el día anterior a las 9:00 a. m. y el mismo día a las 8:00 a. m.',
     );
   });
 });

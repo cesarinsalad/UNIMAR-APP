@@ -224,7 +224,7 @@ describe('FormularioEvento', () => {
     expect(contieneTexto(arbol, 'Sin alerta')).toBe(false);
     expect(contieneTexto(arbol, 'Alerta')).toBe(false);
     expect(
-      contieneTexto(arbol, 'Recordatorio automático: 1 día antes y 2 horas antes del inicio.'),
+      contieneTexto(arbol, 'Recordatorio un día antes y 2 horas antes del inicio del evento.'),
     ).toBe(true);
 
     const switchTodoElDia = arbol.root.findByProps({ accessibilityLabel: 'Todo el día' });
@@ -235,7 +235,7 @@ describe('FormularioEvento', () => {
     expect(
       contieneTexto(
         arbol,
-        'Recordatorio automático: el día anterior a las 9:00 a. m. y el mismo día a las 8:00 a. m.',
+        'Recordatorio el día anterior a las 9:00 a. m. y el mismo día a las 8:00 a. m.',
       ),
     ).toBe(true);
     act(() => arbol.unmount());
