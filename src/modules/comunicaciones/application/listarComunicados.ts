@@ -1,7 +1,7 @@
 import type { Claims } from '../../../shared/security/jwt';
 import type { UnitOfWork } from '../../../shared/kernel/unitOfWork';
 import type { IComunicadoRepository } from '../domain/ports';
-import type { Comunicado, Estado } from '../domain/comunicado';
+import type { Comunicado, Estado, TrimestreSegmentacion } from '../domain/comunicado';
 
 /**
  * Página del listado con total conocido. El total se calcula bajo las mismas
@@ -35,6 +35,10 @@ export class ListarComunicados {
       q?: string;
       /** Alcance de un decanato (el ADMIN recorta en la consola de gestión). */
       decanatoId?: number;
+      /** Nivel 2: filtro opcional por carrera en la consola de gestión. */
+      carreraId?: number;
+      /** Nivel 3: filtro opcional por trimestre (1-12) o egresado. */
+      trimestre?: TrimestreSegmentacion;
       /** Cola de gestión: para COMUNICADOR, autores de su decanato. */
       gestion?: boolean;
       limit: number;

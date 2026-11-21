@@ -6,6 +6,7 @@ import type {
   Comunicado,
   Estado,
   TipoComunicado,
+  TrimestreSegmentacion,
 } from './comunicado';
 
 /**
@@ -23,6 +24,10 @@ export interface FiltroListadoComunicados {
    * selector del ADMIN en la consola; RLS ya recorta el universo visible.
    */
   decanatoId?: number;
+  /** Nivel 2: filtro opcional por carrera en la consola de gestión. */
+  carreraId?: number;
+  /** Nivel 3: filtro opcional por trimestre o egresado en la consola de gestión. */
+  trimestre?: TrimestreSegmentacion;
   /**
    * Alcance de gestión de un COMUNICADOR: solo comunicados creados por
    * usuarios de su decanato (o por él mismo si no tiene decanato).
@@ -60,6 +65,17 @@ export interface IComunicadoRepository {
   ): Promise<Comunicado>;
 
   agregarAudiencias(tx: DbTx, comunicadoId: string, decanatoIds: number[]): Promise<void>;
+
+  agregarAudienciaCarreras(tx: DbTx, comunicadoId: string, carreraIds: number[]): Promise<void>;
+
+  agregarAudienciaTrimestres(
+    tx: DbTx,
+    comunicadoId: string,
+    trimestres: TrimestreSegmentacion[],
+  ): Promise<void>;
+
+  /** Resuelve carrera_id -> decanato_id para validar coherencia jerárquica. */
+  obtenerDecanatosDeCarreras(tx: DbTx, carreraIds: number[]): Promise<Map<number, number>>;
 
   buscarPorId(tx: DbTx, id: string): Promise<Comunicado | null>;
 
@@ -104,6 +120,8 @@ export interface IComunicadoRepository {
       expiraAt?: string | null;
       categoria?: Categoria;
       decanatoIds?: number[];
+      carreraIds?: number[];
+      trimestres?: TrimestreSegmentacion[];
       motivoRechazo?: string | null;
     },
   ): Promise<Comunicado | null>;
@@ -131,6 +149,21 @@ export interface IComunicadoRepository {
   registrarLectura(tx: DbTx, comunicadoId: string, usuarioId: string): Promise<void>;
 
   contarLecturas(tx: DbTx, comunicadoId: string): Promise<number>;
+
+  /**
+   * Confirmación positiva del lector (tabla `comunicado_interes`).
+   * Una fila por usuario y comunicado; idempotente vía ON CONFLICT.
+   */
+  marcarInteres(tx: DbTx, comunicadoId: string, usuarioId: string): Promise<void>;
+
+  /** Retira la confirmación del propio usuario. Idempotente. */
+  retirarInteres(tx: DbTx, comunicadoId: string, usuarioId: string): Promise<void>;
+
+  /** True si este usuario ya confirmó interés en el comunicado. */
+  estaInteresado(tx: DbTx, comunicadoId: string, usuarioId: string): Promise<boolean>;
+
+  /** Agregado de confirmaciones para las estadísticas del staff. */
+  contarInteresados(tx: DbTx, comunicadoId: string): Promise<number>;
 
   /** Asigna la portada (ruta+pie en storage) o la quita (null) y devuelve el comunicado. */
   asignarPortada(

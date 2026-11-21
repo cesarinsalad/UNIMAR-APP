@@ -76,6 +76,8 @@ function makeComunicado(overrides: Partial<Comunicado> = {}): Comunicado {
     createdAt: new Date(),
     updatedAt: new Date(),
     decanatoIds: [5],
+    carreraIds: [],
+    trimestres: [],
     ...overrides,
   };
 }
@@ -85,13 +87,25 @@ interface RepoCall {
   args: unknown[];
 }
 
+const CARRERAS_DECANATO_DEFAULT = new Map<number, number>([
+  [7, 4],
+  [8, 3],
+  [9, 3],
+  [10, 5],
+  [11, 5],
+]);
+
 function makeRepo(
   initial: Comunicado | null = null,
   alcance: AlcanceComunicado[] = [],
-  opciones: { fallaEliminar?: boolean } = {},
+  opciones: {
+    fallaEliminar?: boolean;
+    carrerasDecanatos?: Map<number, number>;
+  } = {},
 ): { repo: IComunicadoRepository; calls: RepoCall[] } {
   const calls: RepoCall[] = [];
   let store: Comunicado | null = initial;
+  const carrerasMap = opciones.carrerasDecanatos ?? CARRERAS_DECANATO_DEFAULT;
   const repo: IComunicadoRepository = {
     crear: async (tx, input) => {
       calls.push({ method: 'crear', args: [input] });
@@ -105,12 +119,39 @@ function makeRepo(
         decanatoEmisorId: input.decanatoEmisorId,
         programadoPara: input.programadoPara ? new Date(input.programadoPara) : null,
         expiraAt: input.expiraAt ? new Date(input.expiraAt) : null,
+        decanatoIds: input.decanatoEmisorId ? [input.decanatoEmisorId] : [],
+        carreraIds: [],
+        trimestres: [],
       });
       store = creado;
       return creado;
     },
     agregarAudiencias: async (tx, id, decanatoIds) => {
       calls.push({ method: 'agregarAudiencias', args: [id, decanatoIds] });
+      if (store && store.id === id) {
+        store = { ...store, decanatoIds };
+      }
+    },
+    agregarAudienciaCarreras: async (tx, id, carreraIds) => {
+      calls.push({ method: 'agregarAudienciaCarreras', args: [id, carreraIds] });
+      if (store && store.id === id) {
+        store = { ...store, carreraIds };
+      }
+    },
+    agregarAudienciaTrimestres: async (tx, id, trimestres) => {
+      calls.push({ method: 'agregarAudienciaTrimestres', args: [id, trimestres] });
+      if (store && store.id === id) {
+        store = { ...store, trimestres };
+      }
+    },
+    obtenerDecanatosDeCarreras: async (_tx, carreraIds) => {
+      calls.push({ method: 'obtenerDecanatosDeCarreras', args: [carreraIds] });
+      const out = new Map<number, number>();
+      for (const id of carreraIds) {
+        const dec = carrerasMap.get(id);
+        if (dec !== undefined) out.set(id, dec);
+      }
+      return out;
     },
     buscarPorId: async (tx, id) => {
       calls.push({ method: 'buscarPorId', args: [id] });
@@ -154,6 +195,20 @@ function makeRepo(
     },
     contarLecturas: async (tx, id) => {
       calls.push({ method: 'contarLecturas', args: [id] });
+      return 0;
+    },
+    marcarInteres: async (tx, id, userId) => {
+      calls.push({ method: 'marcarInteres', args: [id, userId] });
+    },
+    retirarInteres: async (tx, id, userId) => {
+      calls.push({ method: 'retirarInteres', args: [id, userId] });
+    },
+    estaInteresado: async (tx, id, userId) => {
+      calls.push({ method: 'estaInteresado', args: [id, userId] });
+      return false;
+    },
+    contarInteresados: async (tx, id) => {
+      calls.push({ method: 'contarInteresados', args: [id] });
       return 0;
     },
     listarAlcanceComunicados: async (_tx, dias) => {
@@ -833,13 +888,16 @@ describe('EstadisticasComunicado', () => {
     const { repo } = makeRepo(makeComunicado({ autorId: 'uuid-c' }));
     const uc = new EstadisticasComunicado(repo, makeUnitOfWork());
     const result = await uc.ejecutar(makeComComunicador('uuid-c', 5), 'com-id');
-    expect(result).toEqual({ lecturas: 0 });
+    expect(result).toEqual({ lecturas: 0, interesados: 0 });
   });
 
   it('ADMIN ve lecturas', async () => {
     const { repo } = makeRepo(makeComunicado({ autorId: 'uuid-other' }));
     const uc = new EstadisticasComunicado(repo, makeUnitOfWork());
-    await expect(uc.ejecutar(makeAdminClaims(), 'com-id')).resolves.toEqual({ lecturas: 0 });
+    await expect(uc.ejecutar(makeAdminClaims(), 'com-id')).resolves.toEqual({
+      lecturas: 0,
+      interesados: 0,
+    });
   });
 
   // Política del panel del comunicador: quien gestiona el decanato mide sus
@@ -849,7 +907,7 @@ describe('EstadisticasComunicado', () => {
     const uc = new EstadisticasComunicado(repo, makeUnitOfWork());
     await expect(
       uc.ejecutar(makeComComunicador('uuid-c', 5), 'com-id'),
-    ).resolves.toEqual({ lecturas: 0 });
+    ).resolves.toEqual({ lecturas: 0, interesados: 0 });
   });
 
   it('Audiencia global ([]): cualquier COMUNICADOR ve lecturas', async () => {
@@ -857,7 +915,7 @@ describe('EstadisticasComunicado', () => {
     const uc = new EstadisticasComunicado(repo, makeUnitOfWork());
     await expect(
       uc.ejecutar(makeComComunicador('uuid-c', null), 'com-id'),
-    ).resolves.toEqual({ lecturas: 0 });
+    ).resolves.toEqual({ lecturas: 0, interesados: 0 });
   });
 
   it('COMUNICADOR de otro decanato -> ForbiddenError', async () => {
@@ -1042,5 +1100,130 @@ describe('ConteosComunicados', () => {
       tasa: 50,
     });
     expect(conteos.recientes[1]?.tasa).toBeNull();
+  });
+});
+
+describe('Segmentación en 3 niveles (Decanato → Carrera → Trimestre/Egresado)', () => {
+  it('COMUNICADOR puede segmentar por carreras de su decanato y trimestres, deduplicando valores', async () => {
+    const { repo } = makeRepo();
+    const uc = new CrearComunicado(repo, makeUnitOfWork());
+
+    const res = await uc.ejecutar(makeComComunicador('uuid-c', 5), {
+      titulo: 'Tesis Ingeniería',
+      cuerpo: 'cuerpo',
+      decanatoIds: [5],
+      carreraIds: [10, 10],
+      trimestres: ['12', 'EGRESADO', '12'],
+      categoria: 'DECANATOS',
+    });
+
+    expect(res.decanatoIds).toEqual([5]);
+    expect(res.carreraIds).toEqual([10]);
+    expect(res.trimestres).toEqual(['12', 'EGRESADO']);
+  });
+
+  it('AVISO_DECANATO admite carreras del decanato emisor y filtro de egresados', async () => {
+    const { repo, calls } = makeRepo();
+    const uc = new CrearComunicado(repo, makeUnitOfWork());
+
+    const res = await uc.ejecutar(makeComComunicador('uuid-c', 5), {
+      titulo: 'Aviso Sistemas',
+      cuerpo: 'cuerpo',
+      decanatoIds: [5],
+      carreraIds: [10],
+      trimestres: ['EGRESADO'],
+      categoria: 'DECANATOS',
+      tipo: 'AVISO_DECANATO',
+    });
+
+    expect(calls.some((c) => c.method === 'agregarAudiencias')).toBe(false);
+    expect(res.carreraIds).toEqual([10]);
+    expect(res.trimestres).toEqual(['EGRESADO']);
+  });
+
+  it('ADMIN puede segmentar un comunicado GLOBAL solo a egresados sin elegir carreras', async () => {
+    const { repo } = makeRepo();
+    const uc = new CrearComunicado(repo, makeUnitOfWork());
+
+    const res = await uc.ejecutar(makeAdminClaims(), {
+      titulo: 'Encuentro de Egresados',
+      cuerpo: 'cuerpo',
+      decanatoIds: [],
+      carreraIds: [],
+      trimestres: ['EGRESADO'],
+      categoria: 'PROMOCIONES_GRADO',
+    });
+
+    expect(res.decanatoIds).toEqual([]);
+    expect(res.carreraIds).toEqual([]);
+    expect(res.trimestres).toEqual(['EGRESADO']);
+  });
+
+  it('rechaza seleccionar carreras si el comunicado es GLOBAL (sin decanatos)', async () => {
+    const { repo } = makeRepo();
+    const uc = new CrearComunicado(repo, makeUnitOfWork());
+
+    await expect(
+      uc.ejecutar(makeAdminClaims(), {
+        titulo: 'Invalido',
+        cuerpo: 'cuerpo',
+        decanatoIds: [],
+        carreraIds: [10],
+        categoria: 'OTROS',
+      }),
+    ).rejects.toThrow(BadRequestError);
+  });
+
+  it('rechaza carreras de otro decanato o carreras inexistentes', async () => {
+    const { repo } = makeRepo();
+    const uc = new CrearComunicado(repo, makeUnitOfWork());
+
+    await expect(
+      uc.ejecutar(makeComComunicador('uuid-c', 5), {
+        titulo: 'Ajena',
+        cuerpo: 'cuerpo',
+        decanatoIds: [5],
+        carreraIds: [8], // Administración pertenece al decanato 3
+        categoria: 'OTROS',
+      }),
+    ).rejects.toThrow(BadRequestError);
+
+    await expect(
+      uc.ejecutar(makeAdminClaims(), {
+        titulo: 'Inexistente',
+        cuerpo: 'cuerpo',
+        decanatoIds: [5],
+        carreraIds: [999],
+        categoria: 'OTROS',
+      }),
+    ).rejects.toThrow(BadRequestError);
+  });
+
+  it('EditarComunicado valida coherencia si cambian decanatoIds dejando carreras huérfanas', async () => {
+    const { repo } = makeRepo(
+      makeComunicado({
+        id: 'com-seg',
+        estado: 'BORRADOR',
+        decanatoIds: [5],
+        carreraIds: [10],
+        trimestres: ['12'],
+      }),
+    );
+    const uc = new EditarComunicado(repo, makeUnitOfWork());
+
+    await expect(
+      uc.ejecutar(makeAdminClaims(), 'com-seg', {
+        decanatoIds: [3],
+      }),
+    ).rejects.toThrow(BadRequestError);
+
+    const ok = await uc.ejecutar(makeAdminClaims(), 'com-seg', {
+      decanatoIds: [3],
+      carreraIds: [8],
+      trimestres: ['6'],
+    });
+    expect(ok.decanatoIds).toEqual([3]);
+    expect(ok.carreraIds).toEqual([8]);
+    expect(ok.trimestres).toEqual(['6']);
   });
 });

@@ -1,5 +1,10 @@
 import { z } from 'zod';
-import { CATEGORIAS, ESTADOS, TIPOS_COMUNICADO } from '../domain/comunicado';
+import {
+  CATEGORIAS,
+  ESTADOS,
+  TIPOS_COMUNICADO,
+  TRIMESTRES_SEGMENTACION,
+} from '../domain/comunicado';
 
 // Rechaza enlaces Markdown con schemes peligrosos (javascript:, data:, vbscript:).
 // El cliente renderiza Markdown a componentes nativos, pero un link malicioso
@@ -20,6 +25,8 @@ export const crearComunicadoSchema = z.object({
     .max(5000, 'Máximo 5000 caracteres')
     .refine(noDangerousSchemes, 'El contenido tiene enlaces con scheme no permitido'),
   decanato_ids: z.array(z.number().int().positive()).default([]),
+  carrera_ids: z.array(z.number().int().positive()).default([]),
+  trimestres: z.array(z.enum(TRIMESTRES_SEGMENTACION)).default([]),
   programado_para: isoDateTime.optional(),
   expira_at: isoDateTime.optional(),
   categoria: z.enum(CATEGORIAS),
@@ -32,6 +39,8 @@ export const editarComunicadoSchema = z
     titulo: z.string().min(1).max(200).optional(),
     cuerpo: z.string().min(1).max(5000).refine(noDangerousSchemes).optional(),
     decanato_ids: z.array(z.number().int().positive()).optional(),
+    carrera_ids: z.array(z.number().int().positive()).optional(),
+    trimestres: z.array(z.enum(TRIMESTRES_SEGMENTACION)).optional(),
     programado_para: isoDateTime.optional(),
     expira_at: isoDateTime.optional(),
     categoria: z.enum(CATEGORIAS).optional(),
@@ -62,6 +71,10 @@ export const listarComunicadosQuerySchema = z.object({
   q: z.string().trim().min(1, 'La búsqueda no puede quedar vacía').max(100, 'Máximo 100 caracteres').optional(),
   /** Alcance de un decanato (selector del ADMIN en la consola de gestión). */
   decanato_id: z.coerce.number().int().positive('ID de decanato inválido').optional(),
+  /** Nivel 2: filtro opcional por carrera en la consola de gestión. */
+  carrera_id: z.coerce.number().int().positive('ID de carrera inválido').optional(),
+  /** Nivel 3: filtro opcional por trimestre (1-12) o egresados en gestión. */
+  trimestre: z.enum(TRIMESTRES_SEGMENTACION).optional(),
   /** Cola de gestión: un COMUNICADOR solo ve autores de su decanato. */
   gestion: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   limit: z.coerce.number().int().min(1).max(100).default(20),

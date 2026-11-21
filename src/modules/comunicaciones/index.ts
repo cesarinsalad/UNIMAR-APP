@@ -32,6 +32,8 @@ import { ArchivarComunicado } from './application/archivarComunicado';
 import { DesarchivarComunicado } from './application/desarchivarComunicado';
 import { EliminarComunicado } from './application/eliminarComunicado';
 import { EstadisticasComunicado } from './application/estadisticasComunicado';
+import { MarcarInteresComunicado } from './application/marcarInteresComunicado';
+import { RetirarInteresComunicado } from './application/retirarInteresComunicado';
 import { AsignarPortada } from './application/asignarPortada';
 import { UrlPortada } from './application/urlPortada';
 import { ArchivarComunicadosVencidosJob } from './application/archivarComunicadosVencidosJob';
@@ -83,6 +85,8 @@ export function createComunicacionesModule(deps: ComunicacionesModuleDeps): Comu
   const desarchivar = new DesarchivarComunicado(comunicadoRepo, deps.uow);
   const eliminar = new EliminarComunicado(comunicadoRepo, deps.uow);
   const estadisticas = new EstadisticasComunicado(comunicadoRepo, deps.uow);
+  const marcarInteres = new MarcarInteresComunicado(comunicadoRepo, deps.uow);
+  const retirarInteres = new RetirarInteresComunicado(comunicadoRepo, deps.uow);
   const asignarPortada = new AsignarPortada(
     comunicadoRepo,
     adjuntoRepo,
@@ -125,6 +129,8 @@ export function createComunicacionesModule(deps: ComunicacionesModuleDeps): Comu
       desarchivar,
       eliminar,
       estadisticas,
+      marcarInteres,
+      retirarInteres,
       asignarPortada,
       urlPortada,
     }),

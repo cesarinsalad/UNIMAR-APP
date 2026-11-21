@@ -62,6 +62,8 @@ function makeComunicado(overrides: Partial<Comunicado> = {}): Comunicado {
     createdAt: new Date(),
     updatedAt: new Date(),
     decanatoIds: [5],
+    carreraIds: [],
+    trimestres: [],
     ...overrides,
   };
 }
@@ -137,6 +139,9 @@ function makeComRepo(initial: Comunicado | null = null): IComunicadoRepository {
   return {
     crear: async () => initial ?? makeComunicado(),
     agregarAudiencias: async () => undefined,
+    agregarAudienciaCarreras: async () => undefined,
+    agregarAudienciaTrimestres: async () => undefined,
+    obtenerDecanatosDeCarreras: async () => new Map(),
     buscarPorId: async (tx, id) => (initial && initial.id === id ? initial : null),
     listar: async () => (initial ? [initial] : []),
     actualizar: async (tx, id, input) => (initial ? ({ ...initial, ...input } as Comunicado) : null),
@@ -147,6 +152,10 @@ function makeComRepo(initial: Comunicado | null = null): IComunicadoRepository {
     contarPorEstado: async () => ({ BORRADOR: 0, PENDIENTE: 0, PUBLICADO: 0, ARCHIVADO: 0 }),
     archivarVencidos: async () => 0,
     contarLecturas: async () => 0,
+    marcarInteres: async () => undefined,
+    retirarInteres: async () => undefined,
+    estaInteresado: async () => false,
+    contarInteresados: async () => 0,
     listarAlcanceComunicados: async () => [],
     asignarPortada: async (tx, id, imagenPath) =>
       initial ? ({ ...initial, imagenPath } as Comunicado) : null,

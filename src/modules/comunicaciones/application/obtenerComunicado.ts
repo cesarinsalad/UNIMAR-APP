@@ -31,7 +31,11 @@ export class ObtenerComunicado {
         await this.repo.registrarLectura(tx, id, claims.sub);
       }
 
-      return comunicado;
+      // Estado de la confirmación opcional de interés (una consulta extra
+      // solo en el detalle; el listado no la necesita).
+      const interesMarcado = await this.repo.estaInteresado(tx, id, claims.sub);
+
+      return { ...comunicado, interesMarcado };
     });
   }
 }

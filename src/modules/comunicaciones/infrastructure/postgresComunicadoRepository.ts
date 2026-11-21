@@ -6,6 +6,7 @@ import type {
   Comunicado,
   Estado,
   TipoComunicado,
+  TrimestreSegmentacion,
 } from '../domain/comunicado';
 import { ESTADOS } from '../domain/comunicado';
 
@@ -30,6 +31,8 @@ interface ComunicadoRow {
   created_at: Date;
   updated_at: Date;
   decanato_ids: number[];
+  carrera_ids?: number[];
+  trimestres?: string[];
   lecturas_count?: number;
 }
 
@@ -61,25 +64,49 @@ function mapRow(row: ComunicadoRow): Comunicado {
       (row.tipo ?? 'COMUNICADO') === 'AVISO_DECANATO' && row.decanato_emisor_id
         ? [row.decanato_emisor_id]
         : row.decanato_ids ?? [],
+    carreraIds: row.carrera_ids ?? [],
+    trimestres: (row.trimestres ?? []) as TrimestreSegmentacion[],
     // ?? 0: tolera DB sin la subquery (o comunicado_lecturas vacía).
     lecturasCount: row.lecturas_count ?? 0,
   };
 }
 
-// `autor_nombre` viene de una subquery escalar contra `usuarios`
-// (tabla del módulo Identidad — misma DB, JOIN de lectura puro: sin cruce
-// de código entre módulos). Subquery en vez de JOIN para notene tocar el
-// GROUP BY c.id (el JOIN forzaría agrupar por u.nombre: error 42803).
-// `lecturas_count` igual: subquery escalar sobre `comunicado_lecturas`,
-// cuyo RLS ya recorta qué filas ve cada rol (autor/ADMIN/lector).
+// `autor_nombre`, `lecturas_count` y los 3 niveles de audiencia vienen como
+// subconsultas correlacionadas sobre `c`: evita el producto cartesiano de
+// múltiples LEFT JOINs con GROUP BY y mantiene el WHERE compartido con `contar`.
 const BASE_SELECT = `
   SELECT
     c.*,
     (SELECT u.nombre FROM usuarios u WHERE u.id = c.autor_id) AS autor_nombre,
     (SELECT count(*)::int FROM comunicado_lecturas l WHERE l.comunicado_id = c.id) AS lecturas_count,
-    COALESCE(array_agg(ca.decanato_id) FILTER (WHERE ca.decanato_id IS NOT NULL), '{}') AS decanato_ids
+    COALESCE(
+      ARRAY(
+        SELECT ca.decanato_id
+          FROM comunicado_audiencias ca
+         WHERE ca.comunicado_id = c.id
+         ORDER BY ca.decanato_id
+      ),
+      '{}'
+    ) AS decanato_ids,
+    COALESCE(
+      ARRAY(
+        SELECT cac.carrera_id
+          FROM comunicado_audiencia_carreras cac
+         WHERE cac.comunicado_id = c.id
+         ORDER BY cac.carrera_id
+      ),
+      '{}'
+    ) AS carrera_ids,
+    COALESCE(
+      ARRAY(
+        SELECT cat.trimestre
+          FROM comunicado_audiencia_trimestres cat
+         WHERE cat.comunicado_id = c.id
+         ORDER BY CASE WHEN cat.trimestre = 'EGRESADO' THEN 99 ELSE cat.trimestre::int END
+      ),
+      '{}'
+    ) AS trimestres
   FROM comunicados c
-  LEFT JOIN comunicado_audiencias ca ON ca.comunicado_id = c.id
 `;
 
 // Filtro del repositorio = el del puerto (documentado en domain/ports.ts).
@@ -129,6 +156,56 @@ function construirWhere(filtro: FiltroComunicados): {
            WHERE cad.comunicado_id = c.id AND cad.decanato_id = $${params.length}
          )
        )))`,
+    );
+  }
+  if (filtro.carreraId !== undefined) {
+    params.push(filtro.carreraId);
+    const carreraParam = params.length;
+    where.push(
+      `EXISTS (
+        SELECT 1
+          FROM carreras car
+         WHERE car.id = $${carreraParam}
+           AND (
+             (c.tipo = 'AVISO_DECANATO' AND c.decanato_emisor_id = car.decanato_id)
+             OR (
+               c.tipo = 'COMUNICADO'
+               AND (
+                 NOT EXISTS (SELECT 1 FROM comunicado_audiencias cag WHERE cag.comunicado_id = c.id)
+                 OR EXISTS (
+                   SELECT 1 FROM comunicado_audiencias cad
+                    WHERE cad.comunicado_id = c.id AND cad.decanato_id = car.decanato_id
+                 )
+               )
+             )
+           )
+           AND (
+             NOT EXISTS (
+               SELECT 1
+                 FROM comunicado_audiencia_carreras cac
+                 JOIN carreras car2 ON car2.id = cac.carrera_id
+                WHERE cac.comunicado_id = c.id AND car2.decanato_id = car.decanato_id
+             )
+             OR EXISTS (
+               SELECT 1 FROM comunicado_audiencia_carreras cac
+                WHERE cac.comunicado_id = c.id AND cac.carrera_id = car.id
+             )
+           )
+      )`,
+    );
+  }
+  if (filtro.trimestre !== undefined) {
+    params.push(filtro.trimestre);
+    const trimParam = params.length;
+    where.push(
+      `(NOT EXISTS (
+          SELECT 1 FROM comunicado_audiencia_trimestres cat
+           WHERE cat.comunicado_id = c.id
+        )
+        OR EXISTS (
+          SELECT 1 FROM comunicado_audiencia_trimestres cat
+           WHERE cat.comunicado_id = c.id AND cat.trimestre = $${trimParam}
+        ))`,
     );
   }
   if (filtro.excluirAvisos) {
@@ -198,7 +275,7 @@ export class PostgresComunicadoRepository implements IComunicadoRepository {
       throw new Error('No se pudo crear el comunicado');
     }
     const result = await tx.query<ComunicadoRow>(
-      `${BASE_SELECT} WHERE c.id = $1 GROUP BY c.id`,
+      `${BASE_SELECT} WHERE c.id = $1`,
       [id],
     );
     const row = result.rows[0];
@@ -220,9 +297,46 @@ export class PostgresComunicadoRepository implements IComunicadoRepository {
     );
   }
 
+  async agregarAudienciaCarreras(
+    tx: DbTx,
+    comunicadoId: string,
+    carreraIds: number[],
+  ): Promise<void> {
+    if (carreraIds.length === 0) return;
+    await tx.query(
+      'INSERT INTO comunicado_audiencia_carreras (comunicado_id, carrera_id) SELECT $1, unnest($2::int[]) ON CONFLICT DO NOTHING',
+      [comunicadoId, carreraIds],
+    );
+  }
+
+  async agregarAudienciaTrimestres(
+    tx: DbTx,
+    comunicadoId: string,
+    trimestres: TrimestreSegmentacion[],
+  ): Promise<void> {
+    if (trimestres.length === 0) return;
+    await tx.query(
+      'INSERT INTO comunicado_audiencia_trimestres (comunicado_id, trimestre) SELECT $1, unnest($2::text[]) ON CONFLICT DO NOTHING',
+      [comunicadoId, trimestres],
+    );
+  }
+
+  async obtenerDecanatosDeCarreras(tx: DbTx, carreraIds: number[]): Promise<Map<number, number>> {
+    const mapa = new Map<number, number>();
+    if (carreraIds.length === 0) return mapa;
+    const result = await tx.query<{ id: number; decanato_id: number }>(
+      'SELECT id, decanato_id FROM carreras WHERE id = ANY($1::int[])',
+      [carreraIds],
+    );
+    for (const row of result.rows) {
+      mapa.set(row.id, row.decanato_id);
+    }
+    return mapa;
+  }
+
   async buscarPorId(tx: DbTx, id: string): Promise<Comunicado | null> {
     const result = await tx.query<ComunicadoRow>(
-      `${BASE_SELECT} WHERE c.id = $1 AND c.deleted_at IS NULL GROUP BY c.id`,
+      `${BASE_SELECT} WHERE c.id = $1 AND c.deleted_at IS NULL`,
       [id],
     );
     return result.rows[0] ? mapRow(result.rows[0]) : null;
@@ -239,7 +353,7 @@ export class PostgresComunicadoRepository implements IComunicadoRepository {
     params.push(filtro.limit, filtro.offset);
 
     const result = await tx.query<ComunicadoRow>(
-      `${BASE_SELECT} ${whereSql} GROUP BY c.id ORDER BY c.created_at DESC LIMIT $${params.length - 1} OFFSET $${params.length}`,
+      `${BASE_SELECT} ${whereSql} ORDER BY c.created_at DESC LIMIT $${params.length - 1} OFFSET $${params.length}`,
       params,
     );
     return result.rows.map(mapRow);
@@ -292,6 +406,8 @@ export class PostgresComunicadoRepository implements IComunicadoRepository {
       expiraAt?: string | null;
       categoria?: string;
       decanatoIds?: number[];
+      carreraIds?: number[];
+      trimestres?: TrimestreSegmentacion[];
       motivoRechazo?: string | null;
     },
   ): Promise<Comunicado | null> {
@@ -331,9 +447,24 @@ export class PostgresComunicadoRepository implements IComunicadoRepository {
       );
     }
 
+    // Orden estricto: eliminar carreras antes de reemplazar decanatos, e
+    // insertar carreras nuevas después, para respetar el trigger de coherencia.
+    if (input.carreraIds !== undefined) {
+      await tx.query('DELETE FROM comunicado_audiencia_carreras WHERE comunicado_id = $1', [id]);
+    }
+
     if (input.decanatoIds !== undefined) {
       await tx.query('DELETE FROM comunicado_audiencias WHERE comunicado_id = $1', [id]);
       await this.agregarAudiencias(tx, id, input.decanatoIds);
+    }
+
+    if (input.carreraIds !== undefined) {
+      await this.agregarAudienciaCarreras(tx, id, input.carreraIds);
+    }
+
+    if (input.trimestres !== undefined) {
+      await tx.query('DELETE FROM comunicado_audiencia_trimestres WHERE comunicado_id = $1', [id]);
+      await this.agregarAudienciaTrimestres(tx, id, input.trimestres);
     }
 
     return this.buscarPorId(tx, id);
@@ -422,6 +553,59 @@ export class PostgresComunicadoRepository implements IComunicadoRepository {
   async contarLecturas(tx: DbTx, comunicadoId: string): Promise<number> {
     const result = await tx.query<{ n: number }>(
       'SELECT count(*)::int AS n FROM comunicado_lecturas WHERE comunicado_id = $1',
+      [comunicadoId],
+    );
+    return result.rows[0]?.n ?? 0;
+  }
+
+  async marcarInteres(
+    tx: DbTx,
+    comunicadoId: string,
+    usuarioId: string,
+  ): Promise<void> {
+    // Mismo guard que `registrarLectura`: una sesión huérfana (usuario
+    // borrado por un reset) no debe romper la acción con un 500 por FK.
+    // La RLS de INSERT revalida comunicado PUBLICADO + fila propia.
+    await tx.query(
+      `INSERT INTO comunicado_interes (comunicado_id, usuario_id)
+       SELECT $1, $2
+       WHERE EXISTS (SELECT 1 FROM usuarios WHERE id = $2)
+       ON CONFLICT (comunicado_id, usuario_id) DO NOTHING`,
+      [comunicadoId, usuarioId],
+    );
+  }
+
+  async retirarInteres(
+    tx: DbTx,
+    comunicadoId: string,
+    usuarioId: string,
+  ): Promise<void> {
+    // La política DELETE acota a la fila propia como segunda barrera.
+    await tx.query(
+      'DELETE FROM comunicado_interes WHERE comunicado_id = $1 AND usuario_id = $2',
+      [comunicadoId, usuarioId],
+    );
+  }
+
+  async estaInteresado(
+    tx: DbTx,
+    comunicadoId: string,
+    usuarioId: string,
+  ): Promise<boolean> {
+    const result = await tx.query<{ marcado: boolean }>(
+      `SELECT EXISTS (
+         SELECT 1 FROM comunicado_interes
+          WHERE comunicado_id = $1 AND usuario_id = $2
+       ) AS marcado`,
+      [comunicadoId, usuarioId],
+    );
+    return result.rows[0]?.marcado ?? false;
+  }
+
+  async contarInteresados(tx: DbTx, comunicadoId: string): Promise<number> {
+    // Bajo RLS solo autor/ADMIN obtienen el total real; el resto ve 0.
+    const result = await tx.query<{ n: number }>(
+      'SELECT count(*)::int AS n FROM comunicado_interes WHERE comunicado_id = $1',
       [comunicadoId],
     );
     return result.rows[0]?.n ?? 0;

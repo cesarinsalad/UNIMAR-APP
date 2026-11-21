@@ -105,6 +105,8 @@ export class PublicarComunicado {
             autorId: actualizado.autorId,
             tipoComunicado: actualizado.tipo,
             decanatoIds: actualizado.decanatoIds,
+            carreraIds: actualizado.carreraIds,
+            trimestres: actualizado.trimestres,
           })
         : [];
 

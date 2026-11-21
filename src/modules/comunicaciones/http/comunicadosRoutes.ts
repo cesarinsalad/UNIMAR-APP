@@ -16,6 +16,8 @@ import type { ArchivarComunicado } from '../application/archivarComunicado';
 import type { DesarchivarComunicado } from '../application/desarchivarComunicado';
 import type { EliminarComunicado } from '../application/eliminarComunicado';
 import type { EstadisticasComunicado } from '../application/estadisticasComunicado';
+import type { MarcarInteresComunicado } from '../application/marcarInteresComunicado';
+import type { RetirarInteresComunicado } from '../application/retirarInteresComunicado';
 import type { AsignarPortada } from '../application/asignarPortada';
 import type { UrlPortada } from '../application/urlPortada';
 import {
@@ -51,6 +53,8 @@ export interface ComunicadosRoutesDeps {
   desarchivar: DesarchivarComunicado;
   eliminar: EliminarComunicado;
   estadisticas: EstadisticasComunicado;
+  marcarInteres: MarcarInteresComunicado;
+  retirarInteres: RetirarInteresComunicado;
   asignarPortada: AsignarPortada;
   urlPortada: UrlPortada;
 }
@@ -86,6 +90,8 @@ export function comunicadosRoutes(deps: ComunicadosRoutesDeps): Router {
         titulo: body.titulo,
         cuerpo: body.cuerpo,
         decanatoIds: body.decanato_ids,
+        carreraIds: body.carrera_ids,
+        trimestres: body.trimestres,
         programadoPara: body.programado_para,
         expiraAt: body.expira_at,
         categoria: body.categoria,
@@ -104,6 +110,8 @@ export function comunicadosRoutes(deps: ComunicadosRoutesDeps): Router {
         categoria: query.categoria,
         q: query.q,
         decanatoId: query.decanato_id,
+        carreraId: query.carrera_id,
+        trimestre: query.trimestre,
         gestion: query.gestion,
         limit: query.limit,
         offset: query.offset,
@@ -144,6 +152,8 @@ export function comunicadosRoutes(deps: ComunicadosRoutesDeps): Router {
         titulo: body.titulo,
         cuerpo: body.cuerpo,
         decanatoIds: body.decanato_ids,
+        carreraIds: body.carrera_ids,
+        trimestres: body.trimestres,
         programadoPara: body.programado_para,
         expiraAt: body.expira_at,
         categoria: body.categoria,
@@ -268,6 +278,28 @@ export function comunicadosRoutes(deps: ComunicadosRoutesDeps): Router {
       const id = parseId(getParamId(req.params.id));
       const result = await deps.urlPortada.ejecutar(requireAuth(req)!, id);
       res.json({ data: result });
+    }),
+  );
+
+  // ── Confirmación positiva y opcional del lector ──
+  // Sin authorize(): todos los roles autenticados la emiten. Las reglas
+  // (PUBLICADO, no autor, comunicado visible por RLS) las aplica el caso
+  // de uso + la segunda barrera de RLS. 204 sin cuerpo; idempotente.
+  router.post(
+    '/:id/interes',
+    asyncHandler(async (req, res) => {
+      const id = parseId(getParamId(req.params.id));
+      await deps.marcarInteres.ejecutar(requireAuth(req)!, id);
+      res.status(204).send();
+    }),
+  );
+
+  router.delete(
+    '/:id/interes',
+    asyncHandler(async (req, res) => {
+      const id = parseId(getParamId(req.params.id));
+      await deps.retirarInteres.ejecutar(requireAuth(req)!, id);
+      res.status(204).send();
     }),
   );
 

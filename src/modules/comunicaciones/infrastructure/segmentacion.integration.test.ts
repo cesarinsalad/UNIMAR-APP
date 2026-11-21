@@ -1,0 +1,497 @@
+import 'dotenv/config';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { Pool, type PoolClient } from 'pg';
+import type { DbTx } from '../../../shared/kernel/db';
+import type { Role } from '../../../shared/security/rbac';
+import type { TipoComunicado, TrimestreSegmentacion } from '../domain/comunicado';
+import { PostgresComunicadoRepository } from './postgresComunicadoRepository';
+
+const RUN_DB_TESTS = process.env.RUN_DB_TESTS === '1';
+const DATABASE_URL =
+  process.env.DATABASE_URL ?? 'postgresql://app_bff:app_bff_dev_password@localhost:54322/postgres';
+
+function claimsFor(
+  userId: string,
+  role: Role,
+  decanatoId: number | null,
+  nombre: string,
+  seg: { carreraId?: number | null; trimestre?: number | null; esEgresado?: boolean } = {},
+) {
+  return JSON.stringify({
+    sub: userId,
+    role,
+    decanato_id: decanatoId,
+    carrera_id: seg.carreraId ?? null,
+    trimestre: seg.trimestre ?? null,
+    es_egresado: seg.esEgresado ?? false,
+    nombre,
+  });
+}
+
+async function setClaims(client: PoolClient, json: string): Promise<void> {
+  await client.query('SELECT set_config($1, $2, true)', ['request.jwt.claims', json]);
+}
+
+interface UsuariosTest {
+  adminId: string;
+  com5: string;
+  estSis12: string;
+  estSis5: string;
+  estSisEgr: string;
+  estInd12: string;
+  estAdm6: string;
+  prof5: string;
+  personal: string;
+}
+
+/**
+ * Integración real en PostgreSQL de `PostgresComunicadoRepository` + RLS +
+ * triggers para segmentación en 3 niveles:
+ * - Persistencia y edición en cascada (`crear` + `actualizar` pivotes).
+ * - Lectura RLS: `COMUNICADO` abierto vs `AVISO_DECANATO` acotado por
+ *   decanato emisor + carrera + trimestre/egresado.
+ * - Filtros `listar` y `contar` sincronizados (`carreraId`, `trimestre`,
+ *   multi-decanato mixto).
+ * - `alcance_comunicados(30)` con multi-decanato mixto y avisos de 3 niveles.
+ */
+describe.skipIf(!RUN_DB_TESTS)('Segmentación 3 niveles en PostgresComunicadoRepository (RLS + SQL)', () => {
+  let pool: Pool;
+  const repo = new PostgresComunicadoRepository();
+
+  beforeAll(() => {
+    pool = new Pool({ connectionString: DATABASE_URL });
+  });
+
+  afterAll(async () => {
+    await pool.end();
+  });
+
+  async function withTx<T>(fn: (client: PoolClient) => Promise<T>): Promise<T> {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      return await fn(client);
+    } finally {
+      try {
+        await client.query('ROLLBACK');
+      } catch {
+        /* conexión rota */
+      }
+      client.release();
+    }
+  }
+
+  async function seedUsuarios(c: PoolClient): Promise<UsuariosTest> {
+    const ts = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+
+    async function ins(
+      sufijo: string,
+      rol: Role,
+      decanatoId: number | null,
+      carreraId: number | null = null,
+      trimestre: number | null = null,
+      esEgresado = false,
+    ): Promise<string> {
+      const r = await c.query<{ id: string }>(
+        `INSERT INTO usuarios (cedula, nombre, email, rol_id, decanato_id, carrera_id, trimestre, es_egresado)
+         VALUES ($1, $2, $3, (SELECT id FROM roles WHERE nombre = $4), $5, $6, $7, $8)
+         RETURNING id`,
+        [
+          `SEG-${ts}-${sufijo}`,
+          `Seg ${sufijo}`,
+          `seg-${ts}-${sufijo}@test.ve`,
+          rol,
+          decanatoId,
+          carreraId,
+          trimestre,
+          esEgresado,
+        ],
+      );
+      return r.rows[0]!.id;
+    }
+
+    return {
+      adminId: await ins('adm', 'ADMIN', null),
+      com5: await ins('com5', 'COMUNICADOR', 5),
+      estSis12: await ins('sis12', 'ESTUDIANTE', 5, 10, 12, false),
+      estSis5: await ins('sis5', 'ESTUDIANTE', 5, 10, 5, false),
+      estSisEgr: await ins('sisegr', 'ESTUDIANTE', 5, 10, null, true),
+      estInd12: await ins('ind12', 'ESTUDIANTE', 5, 11, 12, false),
+      estAdm6: await ins('adm6', 'ESTUDIANTE', 3, 8, 6, false),
+      prof5: await ins('prof5', 'PROFESOR', 5),
+      personal: await ins('pers', 'PERSONAL', null),
+    };
+  }
+
+  async function crearYPublicarViaRepo(
+    c: PoolClient,
+    params: {
+      titulo: string;
+      autorId: string;
+      aprobadorId: string;
+      tipo?: TipoComunicado;
+      decanatoEmisorId?: number | null;
+      decanatoIds: number[];
+      carreraIds: number[];
+      trimestres: TrimestreSegmentacion[];
+    },
+  ) {
+    const tx = c as unknown as DbTx;
+    const tipo = params.tipo ?? 'COMUNICADO';
+    const creado = await repo.crear(tx, {
+      titulo: params.titulo,
+      cuerpo: 'cuerpo de prueba',
+      autorId: params.autorId,
+      tipo,
+      decanatoEmisorId: tipo === 'AVISO_DECANATO' ? (params.decanatoEmisorId ?? 5) : null,
+      programadoPara: null,
+      expiraAt: null,
+      categoria: 'DECANATOS',
+    });
+
+    if (tipo === 'COMUNICADO') {
+      await repo.agregarAudiencias(tx, creado.id, params.decanatoIds);
+    }
+    await repo.agregarAudienciaCarreras(tx, creado.id, params.carreraIds);
+    await repo.agregarAudienciaTrimestres(tx, creado.id, params.trimestres);
+
+    const ahora = new Date();
+    const expira = new Date(ahora.getTime() + 14 * 86_400_000).toISOString();
+    const publicado = await repo.transicionarEstado(tx, creado.id, {
+      estado: 'PUBLICADO',
+      aprobadoPor: tipo === 'COMUNICADO' ? params.aprobadorId : null,
+      publicadoAt: ahora,
+      programadoPara: null,
+      expiraAt: expira,
+    });
+    return publicado!;
+  }
+
+  it('crear y actualizar cambia decanatos, carreras y trimestres respetando el trigger de coherencia', async () => {
+    await withTx(async (c) => {
+      const tx = c as unknown as DbTx;
+      const u = await seedUsuarios(c);
+      await setClaims(c, claimsFor(u.adminId, 'ADMIN', null, 'Admin'));
+
+      const creado = await repo.crear(tx, {
+        titulo: 'Cascada edición',
+        cuerpo: 'cuerpo',
+        autorId: u.adminId,
+        tipo: 'COMUNICADO',
+        decanatoEmisorId: null,
+        programadoPara: null,
+        expiraAt: null,
+        categoria: 'DECANATOS',
+      });
+      await repo.agregarAudiencias(tx, creado.id, [5]);
+      await repo.agregarAudienciaCarreras(tx, creado.id, [10]);
+      await repo.agregarAudienciaTrimestres(tx, creado.id, ['EGRESADO', '12', '1']);
+
+      const leido = await repo.buscarPorId(tx, creado.id);
+      expect(leido?.decanatoIds).toEqual([5]);
+      expect(leido?.carreraIds).toEqual([10]);
+      expect(leido?.trimestres).toEqual(['1', '12', 'EGRESADO']);
+
+      // Reemplaza simultáneamente decanato 5→3 y carrera 10→8: validar que
+      // `actualizar` borre carreras previas antes de quitar el decanato 5.
+      const editado = await repo.actualizar(tx, creado.id, {
+        decanatoIds: [3],
+        carreraIds: [8],
+        trimestres: ['6'],
+      });
+      expect(editado?.decanatoIds).toEqual([3]);
+      expect(editado?.carreraIds).toEqual([8]);
+      expect(editado?.trimestres).toEqual(['6']);
+
+      const mixto = await repo.actualizar(tx, creado.id, {
+        decanatoIds: [5, 6],
+        carreraIds: [10],
+        trimestres: [],
+      });
+      expect(mixto?.decanatoIds).toEqual([5, 6]);
+      expect(mixto?.carreraIds).toEqual([10]);
+      expect(mixto?.trimestres).toEqual([]);
+    });
+  });
+
+  it('lectura RLS: COMUNICADO segmentado es abierto a toda la comunidad; AVISO_DECANATO solo al estudiante exacto', async () => {
+    await withTx(async (c) => {
+      const tx = c as unknown as DbTx;
+      const u = await seedUsuarios(c);
+      const marker = `RLS-SEG-${Date.now()}`;
+
+      await setClaims(c, claimsFor(u.adminId, 'ADMIN', null, 'Admin'));
+      const comSeg = await crearYPublicarViaRepo(c, {
+        titulo: `${marker} com-seg`,
+        autorId: u.adminId,
+        aprobadorId: u.adminId,
+        decanatoIds: [5],
+        carreraIds: [10],
+        trimestres: ['12'],
+      });
+
+      await setClaims(c, claimsFor(u.com5, 'COMUNICADOR', 5, 'COM5'));
+      const avisoDec5 = await crearYPublicarViaRepo(c, {
+        titulo: `${marker} aviso-dec5`,
+        autorId: u.com5,
+        aprobadorId: u.com5,
+        tipo: 'AVISO_DECANATO',
+        decanatoEmisorId: 5,
+        decanatoIds: [5],
+        carreraIds: [],
+        trimestres: [],
+      });
+      const avisoSis = await crearYPublicarViaRepo(c, {
+        titulo: `${marker} aviso-sis`,
+        autorId: u.com5,
+        aprobadorId: u.com5,
+        tipo: 'AVISO_DECANATO',
+        decanatoEmisorId: 5,
+        decanatoIds: [5],
+        carreraIds: [10],
+        trimestres: [],
+      });
+      const avisoSis12Egr = await crearYPublicarViaRepo(c, {
+        titulo: `${marker} aviso-sis12egr`,
+        autorId: u.com5,
+        aprobadorId: u.com5,
+        tipo: 'AVISO_DECANATO',
+        decanatoEmisorId: 5,
+        decanatoIds: [5],
+        carreraIds: [10],
+        trimestres: ['12', 'EGRESADO'],
+      });
+
+      async function titulosVisiblesPara(
+        id: string,
+        rol: Role,
+        decanatoId: number | null,
+        seg: { carreraId?: number | null; trimestre?: number | null; esEgresado?: boolean } = {},
+      ): Promise<string[]> {
+        await setClaims(c, claimsFor(id, rol, decanatoId, rol, seg));
+        const items = await repo.listar(tx, { q: marker, limit: 20, offset: 0 });
+        return items.map((i) => i.titulo.replace(`${marker} `, '')).sort();
+      }
+
+      expect(
+        await titulosVisiblesPara(u.estSis12, 'ESTUDIANTE', 5, { carreraId: 10, trimestre: 12 }),
+      ).toEqual(['aviso-dec5', 'aviso-sis', 'aviso-sis12egr', 'com-seg']);
+
+      expect(
+        await titulosVisiblesPara(u.estSisEgr, 'ESTUDIANTE', 5, { carreraId: 10, esEgresado: true }),
+      ).toEqual(['aviso-dec5', 'aviso-sis', 'aviso-sis12egr', 'com-seg']);
+
+      expect(
+        await titulosVisiblesPara(u.estSis5, 'ESTUDIANTE', 5, { carreraId: 10, trimestre: 5 }),
+      ).toEqual(['aviso-dec5', 'aviso-sis', 'com-seg']);
+
+      expect(
+        await titulosVisiblesPara(u.estInd12, 'ESTUDIANTE', 5, { carreraId: 11, trimestre: 12 }),
+      ).toEqual(['aviso-dec5', 'com-seg']);
+
+      // Otro decanato, profesor o personal solo leen el COMUNICADO abierto (ningún aviso).
+      expect(
+        await titulosVisiblesPara(u.estAdm6, 'ESTUDIANTE', 3, { carreraId: 8, trimestre: 6 }),
+      ).toEqual(['com-seg']);
+      expect(await titulosVisiblesPara(u.prof5, 'PROFESOR', 5)).toEqual(['com-seg']);
+      expect(await titulosVisiblesPara(u.personal, 'PERSONAL', null)).toEqual(['com-seg']);
+
+      // Verificación puntual con buscarPorId en el caso negativo:
+      await setClaims(c, claimsFor(u.estInd12, 'ESTUDIANTE', 5, 'Ind12', { carreraId: 11, trimestre: 12 }));
+      await expect(repo.buscarPorId(tx, comSeg.id)).resolves.not.toBeNull();
+      await expect(repo.buscarPorId(tx, avisoDec5.id)).resolves.not.toBeNull();
+      await expect(repo.buscarPorId(tx, avisoSis.id)).resolves.toBeNull();
+      await expect(repo.buscarPorId(tx, avisoSis12Egr.id)).resolves.toBeNull();
+    });
+  });
+
+  it('filtros listar y contar por carreraId, trimestre y multi-decanato mixto están sincronizados', async () => {
+    await withTx(async (c) => {
+      const tx = c as unknown as DbTx;
+      const u = await seedUsuarios(c);
+      const marker = `FIL-SEG-${Date.now()}`;
+
+      await setClaims(c, claimsFor(u.adminId, 'ADMIN', null, 'Admin'));
+      await crearYPublicarViaRepo(c, {
+        titulo: `${marker} global`,
+        autorId: u.adminId,
+        aprobadorId: u.adminId,
+        decanatoIds: [],
+        carreraIds: [],
+        trimestres: [],
+      });
+      await crearYPublicarViaRepo(c, {
+        titulo: `${marker} global-egr`,
+        autorId: u.adminId,
+        aprobadorId: u.adminId,
+        decanatoIds: [],
+        carreraIds: [],
+        trimestres: ['EGRESADO'],
+      });
+      await crearYPublicarViaRepo(c, {
+        titulo: `${marker} dec5`,
+        autorId: u.adminId,
+        aprobadorId: u.adminId,
+        decanatoIds: [5],
+        carreraIds: [],
+        trimestres: [],
+      });
+      await crearYPublicarViaRepo(c, {
+        titulo: `${marker} sis-12`,
+        autorId: u.adminId,
+        aprobadorId: u.adminId,
+        decanatoIds: [5],
+        carreraIds: [10],
+        trimestres: ['12'],
+      });
+      await crearYPublicarViaRepo(c, {
+        titulo: `${marker} ind-12`,
+        autorId: u.adminId,
+        aprobadorId: u.adminId,
+        decanatoIds: [5],
+        carreraIds: [11],
+        trimestres: ['12'],
+      });
+      await crearYPublicarViaRepo(c, {
+        titulo: `${marker} mixto`,
+        autorId: u.adminId,
+        aprobadorId: u.adminId,
+        decanatoIds: [5, 3],
+        carreraIds: [10],
+        trimestres: [],
+      });
+
+      await setClaims(c, claimsFor(u.com5, 'COMUNICADOR', 5, 'COM5'));
+      await crearYPublicarViaRepo(c, {
+        titulo: `${marker} aviso-sis12`,
+        autorId: u.com5,
+        aprobadorId: u.com5,
+        tipo: 'AVISO_DECANATO',
+        decanatoEmisorId: 5,
+        decanatoIds: [5],
+        carreraIds: [10],
+        trimestres: ['12'],
+      });
+
+      async function filtrar(extra: { decanatoId?: number; carreraId?: number; trimestre?: TrimestreSegmentacion }) {
+        const filtro = { q: marker, ...extra };
+        const items = await repo.listar(tx, { ...filtro, limit: 50, offset: 0 });
+        const total = await repo.contar(tx, filtro);
+        expect(total).toBe(items.length);
+        return items.map((i) => i.titulo.replace(`${marker} `, '')).sort();
+      }
+
+      // En carrera 10 (Sistemas, dec 5): global, global-egr, dec5, sis-12, mixto y aviso-sis12.
+      expect(await filtrar({ carreraId: 10 })).toEqual([
+        'aviso-sis12',
+        'dec5',
+        'global',
+        'global-egr',
+        'mixto',
+        'sis-12',
+      ]);
+
+      // En carrera 8 (Administración, dec 3): `mixto` incluyó dec 3 sin restringir
+      // carreras de dec 3, así que aplica; `dec5`, `sis-12`, `ind-12` y `aviso-sis12` quedan fuera.
+      expect(await filtrar({ carreraId: 8 })).toEqual([
+        'global',
+        'global-egr',
+        'mixto',
+      ]);
+
+      // Trimestre XII: todo lo sin trimestre o con '12' (excluye global-egr).
+      expect(await filtrar({ trimestre: '12' })).toEqual([
+        'aviso-sis12',
+        'dec5',
+        'global',
+        'ind-12',
+        'mixto',
+        'sis-12',
+      ]);
+
+      // Carrera 10 + Trimestre XII:
+      expect(await filtrar({ carreraId: 10, trimestre: '12' })).toEqual([
+        'aviso-sis12',
+        'dec5',
+        'global',
+        'mixto',
+        'sis-12',
+      ]);
+
+      // Carrera 10 + EGRESADO:
+      expect(await filtrar({ carreraId: 10, trimestre: 'EGRESADO' })).toEqual([
+        'dec5',
+        'global',
+        'global-egr',
+        'mixto',
+      ]);
+    });
+  });
+
+  it('alcance_comunicados(30): calcula denominador exacto en multi-decanato mixto y AVISO_DECANATO de 3 niveles', async () => {
+    await withTx(async (c) => {
+      const tx = c as unknown as DbTx;
+      const u = await seedUsuarios(c);
+      const ts = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      // Añade un estudiante de Postgrado (decanato 6) para cubrir multi-decanato mixto [5, 6].
+      await c.query(
+        `INSERT INTO usuarios (cedula, nombre, email, rol_id, decanato_id, trimestre)
+         VALUES ($1, 'Est Postgrado', $2, (SELECT id FROM roles WHERE nombre = 'ESTUDIANTE'), 6, 1)`,
+        [`SEG-${ts}-post1`, `seg-${ts}-post1@test.ve`],
+      );
+
+      const marker = `ALC-MIX-${ts}`;
+      await setClaims(c, claimsFor(u.adminId, 'ADMIN', null, 'Admin'));
+      const comMixto = await crearYPublicarViaRepo(c, {
+        titulo: `${marker} mixto`,
+        autorId: u.adminId,
+        aprobadorId: u.adminId,
+        decanatoIds: [5, 6],
+        carreraIds: [10],
+        trimestres: [],
+      });
+
+      await setClaims(c, claimsFor(u.com5, 'COMUNICADOR', 5, 'COM5'));
+      const aviso3Niv = await crearYPublicarViaRepo(c, {
+        titulo: `${marker} aviso-3`,
+        autorId: u.com5,
+        aprobadorId: u.com5,
+        tipo: 'AVISO_DECANATO',
+        decanatoEmisorId: 5,
+        decanatoIds: [5],
+        carreraIds: [10],
+        trimestres: ['12', 'EGRESADO'],
+      });
+
+      const espMixto = await c.query<{ count: number }>(
+        `SELECT count(*)::int AS count
+           FROM usuarios usr
+           JOIN roles r ON r.id = usr.rol_id
+          WHERE r.nombre IN ('ESTUDIANTE', 'PROFESOR', 'PERSONAL')
+            AND (
+              (usr.decanato_id = 5 AND usr.carrera_id = 10)
+              OR usr.decanato_id = 6
+            )`,
+      );
+
+      const espAviso = await c.query<{ count: number }>(
+        `SELECT count(*)::int AS count
+           FROM usuarios usr
+           JOIN roles r ON r.id = usr.rol_id
+          WHERE r.nombre = 'ESTUDIANTE'
+            AND usr.decanato_id = 5
+            AND usr.carrera_id = 10
+            AND (usr.es_egresado = true OR usr.trimestre = 12)`,
+      );
+
+      await setClaims(c, claimsFor(u.adminId, 'ADMIN', null, 'Admin'));
+      const rows = await repo.listarAlcanceComunicados(tx, 30);
+
+      const filaMixto = rows.find((r) => r.id === comMixto.id);
+      const filaAviso = rows.find((r) => r.id === aviso3Niv.id);
+
+      expect(filaMixto?.audiencia).toBe(espMixto.rows[0]!.count);
+      expect(filaAviso?.audiencia).toBe(espAviso.rows[0]!.count);
+    });
+  });
+});

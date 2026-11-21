@@ -240,4 +240,42 @@ describe.skipIf(!RUN_DB_TESTS)('Repo Comunicados: alcance agregado', () => {
       expect(dec5?.audiencia).toBe(lectoresDec5.rows[0]!.count);
     });
   });
+
+  it('alcance respeta carrera y trimestre/egresado incluyendo refinamiento multi-decanato', async () => {
+    await withTx(async (c) => {
+      const tx = c as unknown as DbTx;
+      const ts = Date.now();
+      const admin = await c.query<{ id: string }>(
+        "INSERT INTO usuarios (cedula, nombre, email, rol_id) VALUES ($1, 'Admin seg', $2, (SELECT id FROM roles WHERE nombre='ADMIN')) RETURNING id",
+        [`ALC-SEG-${ts}-A`, `alc-seg-${ts}-a@test.ve`],
+      );
+      const adminId = admin.rows[0]!.id;
+      await setClaims(c, adminId, 'ADMIN', null);
+
+      const marker = `ALC-SEG-${ts}`;
+      const comId = await crearPublicado(c, `${marker} sis-egr`, adminId, 5);
+      await c.query(
+        'INSERT INTO comunicado_audiencia_carreras (comunicado_id, carrera_id) VALUES ($1, 10)',
+        [comId],
+      );
+      await c.query(
+        "INSERT INTO comunicado_audiencia_trimestres (comunicado_id, trimestre) VALUES ($1, 'EGRESADO')",
+        [comId],
+      );
+
+      const esperado = await c.query<{ count: number }>(
+        `SELECT count(*)::int AS count
+           FROM usuarios u
+           JOIN roles r ON r.id = u.rol_id
+          WHERE r.nombre IN ('ESTUDIANTE', 'PROFESOR', 'PERSONAL')
+            AND u.decanato_id = 5
+            AND u.carrera_id = 10
+            AND u.es_egresado = true`,
+      );
+
+      const rows = await repo.listarAlcanceComunicados(tx, 30);
+      const fila = rows.find((i) => i.titulo === `${marker} sis-egr`);
+      expect(fila?.audiencia).toBe(esperado.rows[0]!.count);
+    });
+  });
 });

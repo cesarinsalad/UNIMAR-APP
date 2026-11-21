@@ -48,6 +48,8 @@ function makeComunicado(overrides: Partial<Comunicado> = {}): Comunicado {
     createdAt: new Date('2026-11-01T12:00:00Z'),
     updatedAt: new Date('2026-11-01T12:00:00Z'),
     decanatoIds: [],
+    carreraIds: [],
+    trimestres: [],
     ...overrides,
   };
 }
@@ -64,6 +66,9 @@ function makeRepo(initial: Comunicado): RepoTest {
   const repo: IComunicadoRepository = {
     crear: async () => store,
     agregarAudiencias: async () => {},
+    agregarAudienciaCarreras: async () => {},
+    agregarAudienciaTrimestres: async () => {},
+    obtenerDecanatosDeCarreras: async () => new Map(),
     buscarPorId: async () => store,
     listar: async () => [store],
     contar: async () => 1,
@@ -78,6 +83,10 @@ function makeRepo(initial: Comunicado): RepoTest {
     marcarEliminado: async () => false,
     registrarLectura: async () => {},
     contarLecturas: async () => 0,
+    marcarInteres: async () => {},
+    retirarInteres: async () => {},
+    estaInteresado: async () => false,
+    contarInteresados: async () => 0,
     listarAlcanceComunicados: async () => [],
     asignarPortada: async () => store,
   };

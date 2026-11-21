@@ -8,6 +8,7 @@ import type {
   CrearComunicadoInput,
   TipoComunicado,
 } from '../domain/comunicado';
+import { validarCarrerasEnDecanatos } from './validarAudiencia';
 
 /**
  * Caso de uso: crear un comunicado nuevo.
@@ -28,14 +29,18 @@ export class CrearComunicado {
 
   async ejecutar(claims: Claims, input: CrearComunicadoInput): Promise<Comunicado> {
     const tipo: TipoComunicado = input.tipo ?? 'COMUNICADO';
+    const decanatoIds = [...new Set(input.decanatoIds)];
+    const carreraIds = [...new Set(input.carreraIds ?? [])];
+    const trimestres = [...new Set(input.trimestres ?? [])];
+
     if (!hasRole(claims.role, 'COMUNICADOR')) {
       throw new ForbiddenError('Solo comunicadores o administradores pueden crear comunicados');
     }
 
     if (claims.role === 'COMUNICADOR') {
       if (
-        input.decanatoIds.length !== 1 ||
-        input.decanatoIds[0] !== claims.decanato_id
+        decanatoIds.length !== 1 ||
+        decanatoIds[0] !== claims.decanato_id
       ) {
         throw new BadRequestError(
           'El comunicador solo puede dirigirse a su propio decanato',
@@ -57,7 +62,20 @@ export class CrearComunicado {
       }
     }
 
+    const decanatosPermitidos =
+      tipo === 'AVISO_DECANATO' && claims.decanato_id !== null
+        ? [claims.decanato_id]
+        : decanatoIds;
+
     return this.uow.runAs(claims, async (tx) => {
+      await validarCarrerasEnDecanatos({
+        tx,
+        repo: this.repo,
+        carreraIds,
+        decanatosPermitidos,
+        esRestringidoDecanatoPropio: tipo === 'AVISO_DECANATO' || claims.role === 'COMUNICADOR',
+      });
+
       const creado = await this.repo.crear(tx, {
         titulo: input.titulo,
         cuerpo: input.cuerpo,
@@ -69,13 +87,15 @@ export class CrearComunicado {
         categoria: input.categoria,
       });
 
-      // El aviso no escribe la pivot: su emisor es la fuente única de
-      // audiencia. Evita que un borrado de audiencias lo convierta en GLOBAL.
+      // El aviso no escribe la pivot de decanatos: su emisor es la fuente única
+      // de decanato. Evita que un borrado de audiencias lo convierta en GLOBAL.
       if (tipo === 'COMUNICADO') {
-        await this.repo.agregarAudiencias(tx, creado.id, input.decanatoIds);
+        await this.repo.agregarAudiencias(tx, creado.id, decanatoIds);
       }
+      await this.repo.agregarAudienciaCarreras(tx, creado.id, carreraIds);
+      await this.repo.agregarAudienciaTrimestres(tx, creado.id, trimestres);
 
-      // Devolvemos el comunicado completo, incluyendo las audiencias recién creadas.
+      // Devolvemos el comunicado completo, incluyendo los 3 niveles recién creados.
       const completo = await this.repo.buscarPorId(tx, creado.id);
       if (!completo) {
         throw new Error('El comunicado recién creado no se encontró');

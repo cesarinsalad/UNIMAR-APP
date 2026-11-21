@@ -1,3 +1,10 @@
+import {
+  TRIMESTRES_SEGMENTACION,
+  type TrimestreSegmentacion,
+} from '../../../shared/kernel/segmentacion';
+
+export { TRIMESTRES_SEGMENTACION, type TrimestreSegmentacion };
+
 /**
  * Entidad del dominio Comunicaciones.
  *
@@ -128,7 +135,11 @@ export interface Comunicado {
   autorNombre: string;
   createdAt: Date;
   updatedAt: Date;
-  decanatoIds: number[]; // audiencia; [] = GLOBAL
+  decanatoIds: number[]; // Nivel 1 audiencia; [] = GLOBAL
+  /** Nivel 2 (opcional): carreras dentro de los decanatos; [] = todas. */
+  carreraIds: number[];
+  /** Nivel 3 (opcional): trimestres ('1'..'12') y/o 'EGRESADO'; [] = todos. */
+  trimestres: TrimestreSegmentacion[];
   /**
    * Lecturas confirmadas del comunicado. Solo lo pueblan las consultas de
    * listado/detalle (subquery escalar en el repo): en contexto donde las
@@ -137,6 +148,12 @@ export interface Comunicado {
    * tolerar constructores que no lo calculan (tests, job del sistema).
    */
   lecturasCount?: number;
+  /**
+   * Confirmación positiva y opcional del lector. Solo la puebla el detalle
+   * (`ObtenerComunicado`) con una consulta aparte; en listados queda
+   * `undefined`. El autor nunca la emite: la API lo rechaza.
+   */
+  interesMarcado?: boolean;
 }
 
 /**
@@ -157,6 +174,10 @@ export interface CrearComunicadoInput {
   titulo: string;
   cuerpo: string;
   decanatoIds: number[];
+  /** Nivel 2 (opcional): carreras dentro de los decanatos activos. */
+  carreraIds?: number[];
+  /** Nivel 3 (opcional): trimestres 1-12 y/o EGRESADO. */
+  trimestres?: TrimestreSegmentacion[];
   /** Categoría editorial obligatoria (catálogo de 12). */
   categoria: Categoria;
   /** Omitido = COMUNICADO, para compatibilidad con clientes antiguos. */

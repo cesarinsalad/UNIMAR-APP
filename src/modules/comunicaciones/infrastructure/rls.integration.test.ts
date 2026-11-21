@@ -18,8 +18,17 @@ function claimsFor(
     | 'ADMIN_SISTEMA',
   decanatoId: number | null,
   nombre: string,
+  seg: { carreraId?: number | null; trimestre?: number | null; esEgresado?: boolean } = {},
 ) {
-  return JSON.stringify({ sub: userId, role, decanato_id: decanatoId, nombre });
+  return JSON.stringify({
+    sub: userId,
+    role,
+    decanato_id: decanatoId,
+    carrera_id: seg.carreraId ?? null,
+    trimestre: seg.trimestre ?? null,
+    es_egresado: seg.esEgresado ?? false,
+    nombre,
+  });
 }
 
 async function setClaims(client: PoolClient, json: string): Promise<void> {
@@ -54,6 +63,8 @@ interface TestComunicados {
  * - comunicado_audiencias: INSERT con decanato permitido, DELETE autor/ADMIN
  * - comunicado_adjuntos: SELECT hereda del comunicado, INSERT solo autor/ADMIN, DELETE autor/ADMIN
  * - comunicado_lecturas: INSERT solo propias, SELECT autor/ADMIN/propias
+ * - comunicado_interes: INSERT propio sobre PUBLICADO visible, SELECT
+ *   autor/ADMIN/propias, DELETE solo la propia
  *
  * Se saltan salvo que se pase RUN_DB_TESTS=1, para que `npm test` no dependa de Docker.
  *
@@ -1065,6 +1076,192 @@ describe.skipIf(!RUN_DB_TESTS)('RLS Comunicaciones (ABAC)', () => {
   });
 
   // ──────────────────────────────────────────────────────────
+  // comunicado_interes: confirmación positiva del lector
+  // ──────────────────────────────────────────────────────────
+  describe('comunicado_interes INSERT', () => {
+    it('ESTUDIANTE confirma interés propio en un publicado visible OK', async () => {
+      await withTx(async (c) => {
+        const u = await seedUsuarios(c);
+        const coms = await seedComunicados(c, u);
+        await setClaims(c, claimsFor(u.est5, 'ESTUDIANTE', 5, 'Est5'));
+
+        await c.query(
+          'INSERT INTO comunicado_interes (comunicado_id, usuario_id) VALUES ($1, $2)',
+          [coms.publicado5, u.est5],
+        );
+
+        const result = await c.query<{ n: number }>(
+          'SELECT count(*)::int AS n FROM comunicado_interes WHERE comunicado_id = $1',
+          [coms.publicado5],
+        );
+        expect(result.rows[0]!.n).toBe(1);
+      });
+    });
+
+    it('ESTUDIANTE intenta confirmar por otro -> error 42501', async () => {
+      await withTx(async (c) => {
+        const u = await seedUsuarios(c);
+        const coms = await seedComunicados(c, u);
+        await setClaims(c, claimsFor(u.est5, 'ESTUDIANTE', 5, 'Est5'));
+
+        await expect(
+          c.query('INSERT INTO comunicado_interes (comunicado_id, usuario_id) VALUES ($1, $2)', [
+            coms.publicado5,
+            u.est3,
+          ]),
+        ).rejects.toMatchObject({ code: '42501' });
+      });
+    });
+
+    it('el autor no puede confirmar interés en su propio comunicado -> error 42501', async () => {
+      await withTx(async (c) => {
+        const u = await seedUsuarios(c);
+        const coms = await seedComunicados(c, u);
+        await setClaims(c, claimsFor(u.com5, 'COMUNICADOR', 5, 'COM5'));
+
+        await expect(
+          c.query('INSERT INTO comunicado_interes (comunicado_id, usuario_id) VALUES ($1, $2)', [
+            coms.publicado5,
+            u.com5,
+          ]),
+        ).rejects.toMatchObject({ code: '42501' });
+      });
+    });
+
+    it('un aviso fuera de la audiencia no admite interés -> error 42501', async () => {
+      await withTx(async (c) => {
+        const u = await seedUsuarios(c);
+        const coms = await seedComunicados(c, u);
+        // Los COMUNICADO normales son legibles por toda la comunidad; los
+        // avisos sí restringen lectura por decanato emisor. est3 no ve el
+        // aviso del decanato 5, así que la RLS rechaza la confirmación.
+        await setClaims(c, claimsFor(u.est3, 'ESTUDIANTE', 3, 'Est3'));
+
+        await expect(
+          c.query('INSERT INTO comunicado_interes (comunicado_id, usuario_id) VALUES ($1, $2)', [
+            coms.aviso5,
+            u.est3,
+          ]),
+        ).rejects.toMatchObject({ code: '42501' });
+      });
+    });
+  });
+
+  describe('comunicado_interes SELECT', () => {
+    it('el autor ve el agregado de su comunicado', async () => {
+      await withTx(async (c) => {
+        const u = await seedUsuarios(c);
+        const coms = await seedComunicados(c, u);
+        await setClaims(c, claimsFor(u.est5, 'ESTUDIANTE', 5, 'Est5'));
+        await c.query(
+          'INSERT INTO comunicado_interes (comunicado_id, usuario_id) VALUES ($1, $2)',
+          [coms.publicado5, u.est5],
+        );
+
+        await setClaims(c, claimsFor(u.com5, 'COMUNICADOR', 5, 'COM5'));
+        const result = await c.query<{ n: number }>(
+          'SELECT count(*)::int AS n FROM comunicado_interes WHERE comunicado_id = $1',
+          [coms.publicado5],
+        );
+        expect(result.rows[0]!.n).toBe(1);
+      });
+    });
+
+    it('ESTUDIANTE ve solo su propia confirmación', async () => {
+      await withTx(async (c) => {
+        const u = await seedUsuarios(c);
+        const coms = await seedComunicados(c, u);
+
+        await setClaims(c, claimsFor(u.est5, 'ESTUDIANTE', 5, 'Est5'));
+        await c.query(
+          'INSERT INTO comunicado_interes (comunicado_id, usuario_id) VALUES ($1, $2)',
+          [coms.publicado5, u.est5],
+        );
+        await setClaims(c, claimsFor(u.est3, 'ESTUDIANTE', 3, 'Est3'));
+        await c.query(
+          'INSERT INTO comunicado_interes (comunicado_id, usuario_id) VALUES ($1, $2)',
+          [coms.publicado3, u.est3],
+        );
+
+        await setClaims(c, claimsFor(u.est5, 'ESTUDIANTE', 5, 'Est5'));
+        const result = await c.query<{ usuario_id: string }>(
+          'SELECT usuario_id FROM comunicado_interes',
+        );
+        expect(result.rows.map((r) => r.usuario_id)).toEqual([u.est5]);
+      });
+    });
+  });
+
+  describe('comunicado_interes DELETE', () => {
+    it('retira solo la confirmación propia', async () => {
+      await withTx(async (c) => {
+        const u = await seedUsuarios(c);
+        const coms = await seedComunicados(c, u);
+
+        await setClaims(c, claimsFor(u.est5, 'ESTUDIANTE', 5, 'Est5'));
+        await c.query(
+          'INSERT INTO comunicado_interes (comunicado_id, usuario_id) VALUES ($1, $2)',
+          [coms.publicadoGlobal, u.est5],
+        );
+        await setClaims(c, claimsFor(u.est3, 'ESTUDIANTE', 3, 'Est3'));
+        await c.query(
+          'INSERT INTO comunicado_interes (comunicado_id, usuario_id) VALUES ($1, $2)',
+          [coms.publicadoGlobal, u.est3],
+        );
+
+        await setClaims(c, claimsFor(u.est5, 'ESTUDIANTE', 5, 'Est5'));
+        await c.query(
+          'DELETE FROM comunicado_interes WHERE comunicado_id = $1 AND usuario_id = $2',
+          [coms.publicadoGlobal, u.est3],
+        );
+
+        // La RLS no deja borrar la fila ajena: ambas siguen presentes. Se
+        // cuenta como ADMIN, porque est5 solo puede ver su propia fila.
+        await setClaims(c, claimsFor(u.adminId, 'ADMIN', null, 'Admin'));
+        const result = await c.query<{ n: number }>(
+          'SELECT count(*)::int AS n FROM comunicado_interes WHERE comunicado_id = $1',
+          [coms.publicadoGlobal],
+        );
+        expect(result.rows[0]!.n).toBe(2);
+      });
+    });
+  });
+
+  describe('interés (PostgresComunicadoRepository)', () => {
+    const repo = new PostgresComunicadoRepository();
+
+    it('marcar es idempotente y estaInteresado refleja la fila', async () => {
+      await withTx(async (c) => {
+        const u = await seedUsuarios(c);
+        const coms = await seedComunicados(c, u);
+        await setClaims(c, claimsFor(u.est5, 'ESTUDIANTE', 5, 'Est5'));
+
+        await repo.marcarInteres(c, coms.publicado5, u.est5);
+        await repo.marcarInteres(c, coms.publicado5, u.est5);
+
+        await expect(repo.estaInteresado(c, coms.publicado5, u.est5)).resolves.toBe(true);
+        await expect(repo.contarInteresados(c, coms.publicado5)).resolves.toBe(1);
+
+        await repo.retirarInteres(c, coms.publicado5, u.est5);
+        await expect(repo.estaInteresado(c, coms.publicado5, u.est5)).resolves.toBe(false);
+      });
+    });
+
+    it('sesión huérfana (sub inexistente): no lanza ni inserta (best-effort)', async () => {
+      await withTx(async (c) => {
+        const u = await seedUsuarios(c);
+        const coms = await seedComunicados(c, u);
+        const subHuerfano = '00000000-0000-4000-8000-000000000000';
+        await setClaims(c, claimsFor(subHuerfano, 'ESTUDIANTE', 5, 'Huérfano'));
+
+        await expect(
+          repo.marcarInteres(c, coms.publicadoGlobal, subHuerfano),
+        ).resolves.toBeUndefined();
+      });
+    });
+  });
+
+  // ──────────────────────────────────────────────────────────
   // registrarLectura: best-effort ante sesión huérfana
   // ──────────────────────────────────────────────────────────
   describe('registrarLectura (PostgresComunicadoRepository)', () => {
@@ -1102,6 +1299,72 @@ describe.skipIf(!RUN_DB_TESTS)('RLS Comunicaciones (ABAC)', () => {
           [coms.publicadoGlobal],
         );
         expect(result.rows[0]!.n).toBe(0);
+      });
+    });
+  });
+
+  // ──────────────────────────────────────────────────────────
+  // Segmentación en 3 niveles (RLS de avisos + coherencia de pivotes)
+  // ──────────────────────────────────────────────────────────
+  describe('Segmentación 3 niveles (RLS + triggers)', () => {
+    it('AVISO_DECANATO filtra lectura por carrera, trimestre y egresado', async () => {
+      await withTx(async (c) => {
+        const u = await seedUsuarios(c);
+        await setClaims(c, claimsFor(u.com5, 'COMUNICADOR', 5, 'COM5'));
+
+        const aviso = await c.query<{ id: string }>(
+          `INSERT INTO comunicados
+             (titulo, cuerpo, autor_id, tipo, decanato_emisor_id, estado, publicado_at, categoria)
+           VALUES ('Aviso Sistemas Egresados', 'c', $1, 'AVISO_DECANATO', 5, 'PUBLICADO', now(), 'DECANATOS')
+           RETURNING id`,
+          [u.com5],
+        );
+        const avisoId = aviso.rows[0]!.id;
+        await c.query(
+          'INSERT INTO comunicado_audiencia_carreras (comunicado_id, carrera_id) VALUES ($1, 10)',
+          [avisoId],
+        );
+        await c.query(
+          "INSERT INTO comunicado_audiencia_trimestres (comunicado_id, trimestre) VALUES ($1, '12'), ($1, 'EGRESADO')",
+          [avisoId],
+        );
+
+        // Estudiante Sistemas 12 -> SÍ ve el aviso
+        await setClaims(c, claimsFor(u.est5, 'ESTUDIANTE', 5, 'Sis12', { carreraId: 10, trimestre: 12 }));
+        const veSis12 = await c.query('SELECT id FROM comunicados WHERE id = $1', [avisoId]);
+        expect(veSis12.rowCount).toBe(1);
+
+        // Egresado de Sistemas -> SÍ ve el aviso
+        await setClaims(c, claimsFor(u.est5, 'ESTUDIANTE', 5, 'SisEgr', { carreraId: 10, esEgresado: true }));
+        const veEgr = await c.query('SELECT id FROM comunicados WHERE id = $1', [avisoId]);
+        expect(veEgr.rowCount).toBe(1);
+
+        // Estudiante Industrial 12 (carrera 11) -> NO ve el aviso
+        await setClaims(c, claimsFor(u.est5, 'ESTUDIANTE', 5, 'Ind12', { carreraId: 11, trimestre: 12 }));
+        const veInd12 = await c.query('SELECT id FROM comunicados WHERE id = $1', [avisoId]);
+        expect(veInd12.rowCount).toBe(0);
+
+        // Estudiante Sistemas 5to trimestre -> NO ve el aviso
+        await setClaims(c, claimsFor(u.est5, 'ESTUDIANTE', 5, 'Sis5', { carreraId: 10, trimestre: 5 }));
+        const veSis5 = await c.query('SELECT id FROM comunicados WHERE id = $1', [avisoId]);
+        expect(veSis5.rowCount).toBe(0);
+      });
+    });
+
+    it('trigger rechaza insertar carrera fuera de decanatos del comunicado', async () => {
+      await withTx(async (c) => {
+        const u = await seedUsuarios(c);
+        await setClaims(c, claimsFor(u.adminId, 'ADMIN', null, 'Admin'));
+        const com = await c.query<{ id: string }>(
+          "INSERT INTO comunicados (titulo, cuerpo, autor_id, estado, categoria) VALUES ('T', 'c', $1, 'BORRADOR', 'OTROS') RETURNING id",
+          [u.adminId],
+        );
+        const comId = com.rows[0]!.id;
+        await c.query('INSERT INTO comunicado_audiencias (comunicado_id, decanato_id) VALUES ($1, 5)', [comId]);
+
+        await expect(
+          c.query('INSERT INTO comunicado_audiencia_carreras (comunicado_id, carrera_id) VALUES ($1, 8)', [comId]),
+        ).rejects.toThrow();
       });
     });
   });

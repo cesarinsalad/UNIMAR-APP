@@ -46,6 +46,8 @@ function makeComunicado(overrides: Partial<Comunicado> = {}): Comunicado {
     createdAt: new Date(),
     updatedAt: new Date(),
     decanatoIds: [],
+    carreraIds: [],
+    trimestres: [],
     ...overrides,
   };
 }
@@ -58,6 +60,9 @@ function makeRepo(
   return {
     crear: async () => store,
     agregarAudiencias: async () => {},
+    agregarAudienciaCarreras: async () => {},
+    agregarAudienciaTrimestres: async () => {},
+    obtenerDecanatosDeCarreras: async () => new Map(),
     buscarPorId: async () => store,
     listar: async () => [store],
     actualizar: async () => store,
@@ -75,6 +80,10 @@ function makeRepo(
     contarPorEstado: async () => ({ BORRADOR: 0, PENDIENTE: 0, PUBLICADO: 0, ARCHIVADO: 0 }),
     archivarVencidos: async () => 0,
     contarLecturas: async () => 0,
+    marcarInteres: async () => {},
+    retirarInteres: async () => {},
+    estaInteresado: async () => false,
+    contarInteresados: async () => 0,
     listarAlcanceComunicados: async () => [],
   };
 }
@@ -161,6 +170,33 @@ describe('hooks de eventos en Comunicaciones', () => {
       tipoComunicado: 'AVISO_DECANATO',
       decanatoIds: [5],
       autorId: 'uuid-com',
+    });
+  });
+
+  it('propaga carreraIds y trimestres al publicar o aprobar', async () => {
+    const bus = new EventBus();
+    const eventos: EventoComunicadoPublicado[] = [];
+    bus.suscribir('COMUNICADO_PUBLICADO', async (e) => {
+      eventos.push(e);
+      return null;
+    });
+
+    const { uow } = makeControlledUow();
+    const uc = new AprobarComunicado(
+      makeRepo('PENDIENTE', {
+        decanatoIds: [5],
+        carreraIds: [10],
+        trimestres: ['11', '12', 'EGRESADO'],
+      }),
+      uow,
+      bus,
+    );
+    await uc.ejecutar(makeAdminClaims(), 'com-id', {});
+
+    expect(eventos[0]).toMatchObject({
+      decanatoIds: [5],
+      carreraIds: [10],
+      trimestres: ['11', '12', 'EGRESADO'],
     });
   });
 

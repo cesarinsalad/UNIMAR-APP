@@ -65,6 +65,8 @@ function makeComunicado(overrides: Partial<Comunicado> = {}): Comunicado {
     createdAt: new Date(),
     updatedAt: new Date(),
     decanatoIds: [5],
+    carreraIds: [],
+    trimestres: [],
     ...overrides,
   };
 }
@@ -78,6 +80,9 @@ function makeRepos(store: Store) {
   const comRepo: IComunicadoRepository = {
     crear: async () => store.comunicado,
     agregarAudiencias: async () => undefined,
+    agregarAudienciaCarreras: async () => undefined,
+    agregarAudienciaTrimestres: async () => undefined,
+    obtenerDecanatosDeCarreras: async () => new Map(),
     buscarPorId: async (_tx, id) => (store.comunicado.id === id ? store.comunicado : null),
     listar: async () => [store.comunicado],
     actualizar: async (_tx, id, input) => {
@@ -96,6 +101,10 @@ function makeRepos(store: Store) {
     contarPorEstado: async () => ({ BORRADOR: 0, PENDIENTE: 0, PUBLICADO: 0, ARCHIVADO: 0 }),
     archivarVencidos: async () => 0,
     contarLecturas: async () => 0,
+    marcarInteres: async () => undefined,
+    retirarInteres: async () => undefined,
+    estaInteresado: async () => false,
+    contarInteresados: async () => 0,
     listarAlcanceComunicados: async () => [],
     asignarPortada: async (_tx, id, imagenPath, imagenPie) => {
       if (store.comunicado.id !== id) return null;
