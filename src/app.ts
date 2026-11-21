@@ -15,6 +15,7 @@ export interface AppDeps {
   jwtService: IJwtService;
   uow: UnitOfWork;
   decanatosRouter: Router;
+  carrerasRouter: Router;
   preferenciasRouter: Router;
   adminUsuariosRouter: Router;
   comunicacionesRouter: Router;
@@ -63,6 +64,7 @@ export function createApp(deps: AppDeps): Express {
 
   app.use('/api/v1/auth', authRouter(deps.authService));
   app.use('/api/v1/decanatos', deps.decanatosRouter);
+  app.use('/api/v1/carreras', deps.carrerasRouter);
   app.use('/api/v1/preferencias', deps.preferenciasRouter);
   app.use('/api/v1/admin', deps.adminUsuariosRouter);
   app.use('/api/v1', deps.comunicacionesRouter);

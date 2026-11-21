@@ -3,6 +3,7 @@ import type {
   ICedulaResolver,
   IUsuarioIdResolver,
 } from '../../../shared/kernel/cedulaResolver';
+import type { Carrera } from './carrera';
 import type { Decanato } from './decanato';
 import type {
   CrearUsuarioAdminInput,
@@ -35,6 +36,12 @@ export interface PerfilUniversitario {
   nombre: string;
   /** FK a la tabla decanatos. null cuando el usuario no pertenece a un decanato (ej. ADMIN). */
   decanatoId: number | null;
+  /** FK a la tabla carreras (opcional en APIs antiguas o roles no estudiantiles). */
+  carreraId?: number | null;
+  /** Trimestre cursado (1..12); null si egresado o rol no estudiantil. */
+  trimestre?: number | null;
+  /** True si el estudiante ya egresó de la carrera. */
+  esEgresado?: boolean;
   email?: string | null;
 }
 
@@ -53,6 +60,9 @@ export interface Usuario {
   nombre: string;
   rolNombre: string;
   decanatoId: number | null;
+  carreraId: number | null;
+  trimestre: number | null;
+  esEgresado: boolean;
   preferencias: Record<string, unknown>;
 }
 
@@ -96,6 +106,14 @@ export interface IUsuarioRepository extends ICedulaResolver, IUsuarioIdResolver 
  */
 export interface IDecanatoRepository {
   listar(tx: DbTx): Promise<Decanato[]>;
+}
+
+/**
+ * Puerto del catálogo de carreras (solo lectura). Alimenta el Nivel 2
+ * de segmentación en Comunicados y Avisos de Decanato.
+ */
+export interface ICarreraRepository {
+  listar(tx: DbTx, decanatoId?: number): Promise<Carrera[]>;
 }
 
 /**

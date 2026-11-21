@@ -16,35 +16,64 @@ INSERT INTO decanatos (nombre) VALUES
   ('Extensión')
 ON CONFLICT (nombre) DO NOTHING;
 
+-- Catálogo espejo del que fija la migración 20261121130000 (ids canónicos).
+INSERT INTO carreras (decanato_id, nombre) VALUES
+  (2, 'Artes, mención Diseño Gráfico'),
+  (2, 'Idiomas Modernos'),
+  (2, 'Psicología, mención Intervención Social'),
+  (2, 'Educación Integral'),
+  (2, 'Comunicación Social'),
+  (2, 'Turismo'),
+  (4, 'Derecho'),
+  (3, 'Administración'),
+  (3, 'Contaduría Pública'),
+  (5, 'Ingeniería de Sistemas'),
+  (5, 'Ingeniería Industrial')
+ON CONFLICT (nombre) DO NOTHING;
+
 -- Los roles no-estudiante se pre-aprovisionan: la API de UNIMAR no conoce
 -- los roles de la app; el upsert de login NUNCA sobrescribe el rol.
 -- ADMIN = Dirección de Comunicación; ADMIN_SISTEMA = administrador del
 -- sistema (sin permisos editoriales). PERSONAL no pertenece a un decanato.
-INSERT INTO usuarios (cedula, nombre, email, rol_id, decanato_id) VALUES
+INSERT INTO usuarios (cedula, nombre, email, rol_id, decanato_id, carrera_id, trimestre, es_egresado) VALUES
   ('20123456', 'Ana Administradora', 'ana.admin@unimar.edu.ve',
-     (SELECT id FROM roles WHERE nombre = 'ADMIN'), NULL),
+     (SELECT id FROM roles WHERE nombre = 'ADMIN'), NULL, NULL, NULL, false),
   ('17420667', 'Flavio Rosales (Comunicador)', 'flavio.rosales@unimar.edu.ve',
-     (SELECT id FROM roles WHERE nombre = 'COMUNICADOR'), 5),
+     (SELECT id FROM roles WHERE nombre = 'COMUNICADOR'), 5, NULL, NULL, false),
   ('30065516', 'César García', 'cgarcia.5516@unimar.edu.ve',
-     (SELECT id FROM roles WHERE nombre = 'ESTUDIANTE'), 5),
+     (SELECT id FROM roles WHERE nombre = 'ESTUDIANTE'), 5, 10, 12, false),
+  ('25123456', 'Elena Egresada', 'elena.egresada@unimar.edu.ve',
+     (SELECT id FROM roles WHERE nombre = 'ESTUDIANTE'), 5, 10, NULL, true),
   ('19876543', 'María Docente', 'maria.docente@unimar.edu.ve',
-     (SELECT id FROM roles WHERE nombre = 'PROFESOR'), 5),
+     (SELECT id FROM roles WHERE nombre = 'PROFESOR'), 5, NULL, NULL, false),
   ('18765432', 'Luis Personal', 'luis.personal@unimar.edu.ve',
-     (SELECT id FROM roles WHERE nombre = 'PERSONAL'), NULL),
+     (SELECT id FROM roles WHERE nombre = 'PERSONAL'), NULL, NULL, NULL, false),
   ('11223344', 'Sofía Sistema', 'sofia.sistema@unimar.edu.ve',
-     (SELECT id FROM roles WHERE nombre = 'ADMIN_SISTEMA'), NULL)
+     (SELECT id FROM roles WHERE nombre = 'ADMIN_SISTEMA'), NULL, NULL, NULL, false)
 ON CONFLICT (cedula) DO NOTHING;
 
 -- Población demo para que el dashboard de gestión tenga denominadores de
 -- audiencia reales (el login real hace upsert de estudiantes desde la API
--- universitaria; estos son solo datos de desarrollo). 12 por decanato.
-INSERT INTO usuarios (cedula, nombre, email, rol_id, decanato_id)
+-- universitaria; estos son solo datos de desarrollo). 12 por decanato,
+-- distribuidos en sus carreras y trimestres 1..11 + egresado (n=12).
+INSERT INTO usuarios (cedula, nombre, email, rol_id, decanato_id, carrera_id, trimestre, es_egresado)
 SELECT
   (900000 + d.id * 100 + n)::text,
   format('Estudiante Demo %s · %s', n, d.nombre),
   format('demo.%s.%s@unimar.edu.ve', d.id, n),
   (SELECT id FROM roles WHERE nombre = 'ESTUDIANTE'),
-  d.id
+  d.id,
+  (
+    SELECT car.id
+      FROM (
+        SELECT id, row_number() OVER (ORDER BY id) AS rn, count(*) OVER () AS total
+          FROM carreras
+         WHERE decanato_id = d.id
+      ) car
+     WHERE car.rn = ((n - 1) % car.total) + 1
+  ),
+  CASE WHEN n <= 11 THEN n ELSE NULL END,
+  (n = 12)
 FROM decanatos d
 CROSS JOIN generate_series(1, 12) AS n
 ON CONFLICT (cedula) DO NOTHING;
@@ -190,7 +219,7 @@ INSERT INTO eventos (titulo, descripcion, tipo, usuario_id, inicio_at, fin_at, d
 
 -- Lecturas demo para el diagnóstico de alcance del dashboard.
 -- La audiencia objetivo se calcula sobre los estudiantes registrados:
--- 85 en total (84 demo + César) y 13 en el decanato 5.
+-- 86 en total (84 demo + César + Elena) y 14 en el decanato 5.
 INSERT INTO comunicado_lecturas (comunicado_id, usuario_id)
 SELECT c.id, u.id
 FROM comunicados c

@@ -14,6 +14,9 @@ export interface LoginResult {
     nombre: string;
     rol: string;
     decanato_id: number | null;
+    carrera_id: number | null;
+    trimestre: number | null;
+    es_egresado: boolean;
   };
 }
 
@@ -23,7 +26,8 @@ export interface LoginResult {
  * Flujo:
  * 1. Validar credenciales contra la universidad (puerto IUniversityAuthService).
  * 2. Crear o actualizar el usuario local (upsert — nunca toca el rol).
- * 3. Mintear el JWT propio con claims (sub, role, decanato_id) que la RLS leerá.
+ * 3. Mintear el JWT propio con claims (sub, role, decanato_id, carrera_id,
+ *    trimestre, es_egresado) que la RLS leerá.
  */
 export class AuthService {
   constructor(
@@ -44,6 +48,9 @@ export class AuthService {
       sub: usuario.id,
       role: usuario.rolNombre,
       decanato_id: usuario.decanatoId,
+      carrera_id: usuario.carreraId,
+      trimestre: usuario.trimestre,
+      es_egresado: usuario.esEgresado,
       nombre: usuario.nombre,
     });
 
@@ -55,6 +62,9 @@ export class AuthService {
         nombre: usuario.nombre,
         rol: usuario.rolNombre,
         decanato_id: usuario.decanatoId,
+        carrera_id: usuario.carreraId,
+        trimestre: usuario.trimestre,
+        es_egresado: usuario.esEgresado,
       },
     };
   }

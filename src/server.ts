@@ -9,7 +9,9 @@ import {
   MockUniversityAuthService,
   PostgresUsuarioRepository,
   PostgresDecanatoRepository,
+  PostgresCarreraRepository,
   ListarDecanatos,
+  ListarCarreras,
   ObtenerPreferencias,
   ActualizarPreferencias,
   ListarUsuariosAdmin,
@@ -17,6 +19,7 @@ import {
   CrearUsuarioAdmin,
   ActualizarUsuarioAdmin,
   decanatosRouter,
+  carrerasRouter,
   preferenciasRouter,
   adminUsuariosRouter,
 } from './modules/identidad';
@@ -136,9 +139,13 @@ const academicoModule = createAcademicoModule({
   sistemaApiKey: env.SISTEMA_API_KEY,
 });
 
-// Catálogo de decanatos (Paso 3 — selectores de audiencia del cliente).
+// Catálogo de decanatos y carreras (selectores de segmentación del cliente).
 const listarDecanatos = new ListarDecanatos(
   new PostgresDecanatoRepository(),
+  uow,
+);
+const listarCarreras = new ListarCarreras(
+  new PostgresCarreraRepository(),
   uow,
 );
 const obtenerPreferencias = new ObtenerPreferencias(usuarioRepo, uow);
@@ -153,6 +160,7 @@ const app = createApp({
   jwtService,
   uow,
   decanatosRouter: decanatosRouter({ jwtService, listar: listarDecanatos }),
+  carrerasRouter: carrerasRouter({ jwtService, listar: listarCarreras }),
   preferenciasRouter: preferenciasRouter({
     jwtService,
     obtener: obtenerPreferencias,

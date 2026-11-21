@@ -7,6 +7,9 @@ interface MockUsuario {
   cedula: string;
   nombre: string;
   decanatoId: number | null;
+  carreraId: number | null;
+  trimestre: number | null;
+  esEgresado: boolean;
   emailFromProfile?: string;
 }
 
@@ -17,6 +20,9 @@ const MOCK_USUARIOS: MockUsuario[] = [
     cedula: '20123456',
     nombre: 'Ana Administradora',
     decanatoId: null,
+    carreraId: null,
+    trimestre: null,
+    esEgresado: false,
   },
   {
     email: 'bruno.otra@unimar.edu.ve',
@@ -24,6 +30,9 @@ const MOCK_USUARIOS: MockUsuario[] = [
     cedula: '21234567',
     nombre: 'Bruno OtraEscuela',
     decanatoId: 3,
+    carreraId: 8,
+    trimestre: 6,
+    esEgresado: false,
   },
   {
     email: 'flavio.rosales@unimar.edu.ve',
@@ -31,6 +40,9 @@ const MOCK_USUARIOS: MockUsuario[] = [
     cedula: '17420667',
     nombre: 'Flavio Rosales (Comunicador)',
     decanatoId: 5,
+    carreraId: null,
+    trimestre: null,
+    esEgresado: false,
   },
   {
     email: 'cgarcia.5516@unimar.edu.ve',
@@ -38,6 +50,19 @@ const MOCK_USUARIOS: MockUsuario[] = [
     cedula: '30065516',
     nombre: 'César García',
     decanatoId: 5,
+    carreraId: 10,
+    trimestre: 12,
+    esEgresado: false,
+  },
+  {
+    email: 'elena.egresada@unimar.edu.ve',
+    password: 'unimar123',
+    cedula: '25123456',
+    nombre: 'Elena Egresada',
+    decanatoId: 5,
+    carreraId: 10,
+    trimestre: null,
+    esEgresado: true,
   },
   {
     email: 'maria.docente@unimar.edu.ve',
@@ -45,6 +70,9 @@ const MOCK_USUARIOS: MockUsuario[] = [
     cedula: '19876543',
     nombre: 'María Docente',
     decanatoId: 5,
+    carreraId: null,
+    trimestre: null,
+    esEgresado: false,
   },
   {
     email: 'luis.personal@unimar.edu.ve',
@@ -52,6 +80,9 @@ const MOCK_USUARIOS: MockUsuario[] = [
     cedula: '18765432',
     nombre: 'Luis Personal',
     decanatoId: null,
+    carreraId: null,
+    trimestre: null,
+    esEgresado: false,
   },
   {
     email: 'sofia.sistema@unimar.edu.ve',
@@ -59,6 +90,9 @@ const MOCK_USUARIOS: MockUsuario[] = [
     cedula: '11223344',
     nombre: 'Sofía Sistema',
     decanatoId: null,
+    carreraId: null,
+    trimestre: null,
+    esEgresado: false,
   },
 ];
 
@@ -87,6 +121,9 @@ export class MockUniversityAuthService implements IUniversityAuthService {
       cedula: usuario.cedula,
       nombre: usuario.nombre,
       decanatoId: usuario.decanatoId,
+      carreraId: usuario.carreraId,
+      trimestre: usuario.trimestre,
+      esEgresado: usuario.esEgresado,
       email: credenciales.email,
     };
   }

@@ -22,6 +22,9 @@ interface UsuarioRow {
   nombre: string;
   rol_nombre: string;
   decanato_id: number | null;
+  carrera_id: number | null;
+  trimestre: number | null;
+  es_egresado: boolean;
   preferencias: Record<string, unknown>;
 }
 
@@ -82,16 +85,38 @@ export class PostgresUsuarioRepository
     IAdminUsuariosRepository
 {
   async upsertDesdePerfil(tx: DbTx, perfil: PerfilUniversitario): Promise<Usuario> {
+    const esEgresado = perfil.esEgresado ?? null;
+    const trimestre = esEgresado === true ? null : (perfil.trimestre ?? null);
+    const carreraId = perfil.carreraId ?? null;
+
     const result = await tx.query<UsuarioRow>(
       `
-      INSERT INTO usuarios (cedula, nombre, decanato_id, email, rol_id)
-      VALUES ($1, $2, $3, $4, (SELECT id FROM roles WHERE nombre = 'ESTUDIANTE'))
+      INSERT INTO usuarios (cedula, nombre, decanato_id, email, rol_id, carrera_id, trimestre, es_egresado)
+      VALUES ($1, $2, $3, $4, (SELECT id FROM roles WHERE nombre = 'ESTUDIANTE'), $5, $6, COALESCE($7::boolean, false))
       ON CONFLICT (cedula) DO UPDATE
         SET nombre = EXCLUDED.nombre,
             decanato_id = CASE
               WHEN (SELECT nombre FROM roles WHERE id = usuarios.rol_id) = 'ESTUDIANTE'
                 THEN COALESCE(EXCLUDED.decanato_id, usuarios.decanato_id)
               ELSE usuarios.decanato_id
+            END,
+            carrera_id = CASE
+              WHEN (SELECT nombre FROM roles WHERE id = usuarios.rol_id) = 'ESTUDIANTE'
+                THEN COALESCE(EXCLUDED.carrera_id, usuarios.carrera_id)
+              ELSE usuarios.carrera_id
+            END,
+            trimestre = CASE
+              WHEN (SELECT nombre FROM roles WHERE id = usuarios.rol_id) = 'ESTUDIANTE'
+                THEN CASE
+                  WHEN COALESCE($7::boolean, usuarios.es_egresado) THEN NULL
+                  ELSE COALESCE(EXCLUDED.trimestre, usuarios.trimestre)
+                END
+              ELSE usuarios.trimestre
+            END,
+            es_egresado = CASE
+              WHEN (SELECT nombre FROM roles WHERE id = usuarios.rol_id) = 'ESTUDIANTE'
+                THEN COALESCE($7::boolean, usuarios.es_egresado)
+              ELSE usuarios.es_egresado
             END,
             email = COALESCE(EXCLUDED.email, usuarios.email)
       RETURNING
@@ -100,9 +125,20 @@ export class PostgresUsuarioRepository
         nombre,
         (SELECT nombre FROM roles WHERE id = usuarios.rol_id) AS rol_nombre,
         decanato_id,
+        carrera_id,
+        trimestre,
+        es_egresado,
         preferencias
       `,
-      [perfil.cedula, perfil.nombre, perfil.decanatoId, perfil.email ?? null],
+      [
+        perfil.cedula,
+        perfil.nombre,
+        perfil.decanatoId,
+        perfil.email ?? null,
+        carreraId,
+        trimestre,
+        esEgresado,
+      ],
     );
 
     const row = result.rows[0];
@@ -116,6 +152,9 @@ export class PostgresUsuarioRepository
       nombre: row.nombre,
       rolNombre: row.rol_nombre,
       decanatoId: row.decanato_id,
+      carreraId: row.carrera_id,
+      trimestre: row.trimestre,
+      esEgresado: row.es_egresado,
       preferencias: row.preferencias,
     };
   }

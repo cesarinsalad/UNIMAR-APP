@@ -13,14 +13,31 @@ describe('JwtService', () => {
     nombre: 'Ana Administradora',
   };
 
-  it('roundtrip: sign y verify preservan claims', () => {
-    const token = service.sign(claims);
+  it('roundtrip: sign y verify preservan claims incluyendo segmentación', () => {
+    const token = service.sign({
+      ...claims,
+      carrera_id: 10,
+      trimestre: 12,
+      es_egresado: false,
+    });
     const decoded = service.verify(token);
 
     expect(decoded.sub).toBe(claims.sub);
     expect(decoded.role).toBe(claims.role);
     expect(decoded.decanato_id).toBe(claims.decanato_id);
+    expect(decoded.carrera_id).toBe(10);
+    expect(decoded.trimestre).toBe(12);
+    expect(decoded.es_egresado).toBe(false);
     expect(decoded.nombre).toBe(claims.nombre);
+  });
+
+  it('defaults seguros cuando faltan claims opcionales de segmentación', () => {
+    const token = service.sign(claims);
+    const decoded = service.verify(token);
+
+    expect(decoded.carrera_id).toBeNull();
+    expect(decoded.trimestre).toBeNull();
+    expect(decoded.es_egresado).toBe(false);
   });
 
   it('lanza UnauthorizedError si el token fue alterado', () => {

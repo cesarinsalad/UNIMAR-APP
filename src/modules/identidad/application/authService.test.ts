@@ -35,6 +35,9 @@ describe('AuthService', () => {
       nombre: perfil.nombre,
       rolNombre: 'ADMIN',
       decanatoId: null,
+      carreraId: null,
+      trimestre: null,
+      esEgresado: false,
       preferencias: {},
     };
 
@@ -92,6 +95,9 @@ describe('AuthService', () => {
       nombre: perfil.nombre,
       rolNombre: 'COMUNICADOR',
       decanatoId: 5,
+      carreraId: null,
+      trimestre: null,
+      esEgresado: false,
       preferencias: {},
     };
 
@@ -121,6 +127,66 @@ describe('AuthService', () => {
       sub: 'uuid-flavio',
       role: 'COMUNICADOR',
       decanato_id: 5,
+      carrera_id: null,
+      trimestre: null,
+      es_egresado: false,
+    });
+  });
+
+  it('propaga carrera, trimestre y egresado de estudiantes al JWT y respuesta', async () => {
+    const perfil = {
+      cedula: '25123456',
+      nombre: 'Elena Egresada',
+      decanatoId: 5,
+      carreraId: 10,
+      trimestre: null,
+      esEgresado: true,
+      email: 'elena.egresada@unimar.edu.ve',
+    };
+    const usuarioEgresado: Usuario = {
+      id: 'uuid-elena',
+      cedula: perfil.cedula,
+      nombre: perfil.nombre,
+      rolNombre: 'ESTUDIANTE',
+      decanatoId: 5,
+      carreraId: 10,
+      trimestre: null,
+      esEgresado: true,
+      preferencias: {},
+    };
+
+    const signedClaims: Claims[] = [];
+    const authService = new AuthService(
+      { validateCredentials: async () => perfil },
+      {
+        upsertDesdePerfil: async () => usuarioEgresado,
+        obtenerCedula: async () => usuarioEgresado.cedula,
+        obtenerUsuarioIdPorCedula: async () => usuarioEgresado.id,
+      },
+      {
+        sign: (c: Claims) => {
+          signedClaims.push(c);
+          return 'jwt-elena';
+        },
+        verify: () => ({}) as Claims,
+      },
+      makeUnitOfWork(),
+    );
+
+    const res = await authService.login({ email: 'elena.egresada@unimar.edu.ve', password: 'unimar123' });
+
+    expect(signedClaims[0]).toMatchObject({
+      sub: 'uuid-elena',
+      decanato_id: 5,
+      carrera_id: 10,
+      trimestre: null,
+      es_egresado: true,
+    });
+    expect(res.usuario).toMatchObject({
+      decanato_id: 5,
+      carrera_id: 10,
+      trimestre: null,
+      es_egresado: true,
     });
   });
 });

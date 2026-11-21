@@ -1,4 +1,5 @@
 import type { DbTx } from './db';
+import type { TrimestreSegmentacion } from './segmentacion';
 
 /**
  * Bus de eventos del Shared Kernel (Paso 3).
@@ -31,6 +32,10 @@ export interface EventoComunicadoPublicado {
   tipoComunicado?: 'COMUNICADO' | 'AVISO_DECANATO';
   /** `[]` = GLOBAL; n decanatos = audiencia local. */
   decanatoIds: number[];
+  /** Nivel 2 (opcional): `[]` u omitido = todas las carreras de los decanatos. */
+  carreraIds?: number[];
+  /** Nivel 3 (opcional): `[]` u omitido = todos los trimestres y egresados. */
+  trimestres?: TrimestreSegmentacion[];
 }
 
 export interface EventoComunicadoRechazado {

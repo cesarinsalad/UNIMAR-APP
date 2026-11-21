@@ -9,12 +9,14 @@
 export { AuthService } from './application/authService';
 export type { LoginResult } from './application/authService';
 export { ListarDecanatos } from './application/listarDecanatos';
+export { ListarCarreras } from './application/listarCarreras';
 export { ObtenerPreferencias } from './application/obtenerPreferencias';
 export { ActualizarPreferencias } from './application/actualizarPreferencias';
 export { ListarUsuariosAdmin } from './application/listarUsuariosAdmin';
 export { ObtenerResumenRoles } from './application/obtenerResumenRoles';
 export { CrearUsuarioAdmin } from './application/crearUsuarioAdmin';
 export { ActualizarUsuarioAdmin } from './application/actualizarUsuarioAdmin';
+export type { Carrera } from './domain/carrera';
 export type {
   ActualizarUsuarioAdminInput,
   CrearUsuarioAdminInput,
@@ -29,7 +31,9 @@ export type {
 export { MockUniversityAuthService } from './infrastructure/mockUniversityAuthService';
 export { PostgresUsuarioRepository } from './infrastructure/postgresUsuarioRepository';
 export { PostgresDecanatoRepository } from './infrastructure/postgresDecanatoRepository';
+export { PostgresCarreraRepository } from './infrastructure/postgresCarreraRepository';
 export { authRouter } from './http/authRoutes';
 export { decanatosRouter } from './http/decanatosRoutes';
+export { carrerasRouter } from './http/carrerasRoutes';
 export { preferenciasRouter } from './http/preferenciasRoutes';
 export { adminUsuariosRouter } from './http/adminUsuariosRoutes';

@@ -327,5 +327,27 @@ describe.skipIf(!RUN_DB_TESTS)('PostgresUsuarioRepository (ABAC)', () => {
         expect(resultado.nombre).toBe('Comunicador Actualizado');
       });
     });
+
+    it('ESTUDIANTE no puede modificar carrera_id, trimestre o es_egresado vía UPDATE (trigger 42501)', async () => {
+      await withTx(async (c) => {
+        const ts = Date.now();
+        const estId = await seedConRol(c, `SEG-EST-${ts}`, 'ESTUDIANTE', 5);
+        await setClaims(c, claimsJson(estId, 'ESTUDIANTE', 5));
+
+        await expect(
+          c.query(
+            'UPDATE usuarios SET carrera_id = 10, trimestre = 12 WHERE id = $1',
+            [estId],
+          ),
+        ).rejects.toThrow();
+
+        await expect(
+          c.query(
+            'UPDATE usuarios SET es_egresado = true, trimestre = NULL WHERE id = $1',
+            [estId],
+          ),
+        ).rejects.toThrow();
+      });
+    });
   });
 });
