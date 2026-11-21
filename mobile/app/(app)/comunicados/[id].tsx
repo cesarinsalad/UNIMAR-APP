@@ -15,7 +15,6 @@ import { LinearGradient } from 'expo-linear-gradient';
 
 import { fuenteImagen } from '@/features/comunicaciones/api/adjuntos.api';
 import { CuerpoMarkdown } from '@/features/comunicaciones/components/CuerpoMarkdown';
-import { EtiquetaTipoComunicado } from '@/features/comunicaciones/components/EtiquetaTipoComunicado';
 import { SeccionAdjuntos } from '@/features/comunicaciones/components/SeccionAdjuntos';
 import { estadoCargaPortada } from '@/features/comunicaciones/helpers';
 import {
@@ -173,7 +172,6 @@ function DetalleLector({
         ) : null}
 
         <View style={estilos.contenido}>
-          <EtiquetaTipoComunicado tipo={comunicado.tipo} />
           <ThemedText variant="headline" weight="bold">
             {comunicado.titulo}
           </ThemedText>

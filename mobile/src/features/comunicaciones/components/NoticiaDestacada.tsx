@@ -6,7 +6,6 @@ import { router } from 'expo-router';
 import { radius, spacing } from '@/shared/ui';
 import { PressableScale, Skeleton, ThemedText, ThemedView } from '@/shared/ui';
 import { haceRelativo, minutosLectura } from '@/shared/lib/tiempo';
-import { EtiquetaTipoComunicado } from './EtiquetaTipoComunicado';
 import { PortadaPlaceholder } from './PortadaPlaceholder';
 import { fuenteImagen } from '../api/adjuntos.api';
 import { estadoCargaPortada } from '../helpers';
@@ -72,7 +71,6 @@ export function NoticiaDestacada({
             tamanoIcono={44}
           />
         )}
-        <EtiquetaTipoComunicado tipo={comunicado.tipo} style={estilos.badge} />
         <LinearGradient
           colors={['transparent', 'rgba(0,0,0,0.55)', 'rgba(0,0,0,0.85)']}
           style={estilos.gradiente}
@@ -98,7 +96,6 @@ const estilos = StyleSheet.create({
     borderRadius: radius.card,
   },
   imagen: { width: '100%' },
-  badge: { position: 'absolute', left: spacing.lg, top: spacing.lg, zIndex: 2 },
   gradiente: { position: 'absolute', left: 0, right: 0, bottom: 0, height: '55%' },
   contenido: {
     position: 'absolute',

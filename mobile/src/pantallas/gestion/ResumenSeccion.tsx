@@ -11,7 +11,6 @@ import {
   MegaphoneIcon,
   PencilSimpleIcon,
 } from 'phosphor-react-native';
-import { EtiquetaTipoComunicado } from '@/features/comunicaciones/components/EtiquetaTipoComunicado';
 import { useConteosComunicados } from '@/features/comunicaciones/hooks/useConteosComunicados';
 import { useComunicadosFeed } from '@/features/comunicaciones/hooks/useComunicadosFeed';
 import {
@@ -442,7 +441,6 @@ function PreviewComunicado({
       style={[estilos.fila, conSeparador && estilos.filaSeparada]}>
       <View style={[estilos.barra, { backgroundColor: colors.brand.primary }]} />
       <View style={estilos.filaCuerpo}>
-        <EtiquetaTipoComunicado tipo={comunicado.tipo} />
         <ThemedText variant="bodySm" weight="semibold" numberOfLines={2}>
           {comunicado.titulo}
         </ThemedText>

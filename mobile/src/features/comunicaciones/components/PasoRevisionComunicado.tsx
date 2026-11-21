@@ -1,7 +1,6 @@
 import { Image, ScrollView, StyleSheet, View } from 'react-native';
 import { PaperclipIcon } from 'phosphor-react-native';
 
-import { Badge } from '@/shared/ui/Badge';
 import { ThemedButton } from '@/shared/ui/ThemedButton';
 import { ThemedText } from '@/shared/ui/ThemedText';
 import { colors, layout, radius, spacing } from '@/shared/ui/theme';
@@ -59,9 +58,6 @@ export function PasoRevisionComunicado({
         </ThemedText>
         {portadaUri ? (
           <Image source={fuenteImagen(portadaUri)} style={estilos.portada} resizeMode="cover" />
-        ) : null}
-        {tipo === 'AVISO_DECANATO' ? (
-          <Badge label="Aviso de decanato" />
         ) : null}
         <ThemedText variant="title" weight="bold">
           {tituloVisible}

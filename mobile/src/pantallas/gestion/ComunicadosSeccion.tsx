@@ -33,7 +33,6 @@ import {
   rechazarComunicado,
   solicitarRevisionComunicado,
 } from '@/features/comunicaciones/api/comunicados.api';
-import { EtiquetaTipoComunicado } from '@/features/comunicaciones/components/EtiquetaTipoComunicado';
 import { ModalRechazo } from '@/features/comunicaciones/components/ModalRechazo';
 import { esDevuelto, visibleEnColaGestion } from '@/features/comunicaciones/helpers';
 import {
@@ -627,7 +626,6 @@ function FilaCola({
           {/* Publicación: título + motivo devuelto; el estado va en su
               columna propia (más escaneable que bajo el título). */}
           <View style={{ flex: COLUMNAS[0]?.flex ?? 2, gap: 2 }}>
-            <EtiquetaTipoComunicado tipo={comunicado.tipo} />
             <ThemedText variant="bodySm" weight="semibold" numberOfLines={2}>
               {comunicado.titulo}
             </ThemedText>
@@ -725,7 +723,6 @@ function TarjetaCola({
       </View>
       <Pressable accessibilityRole="button" onPress={onAbrir}>
         <View style={{ gap: 2 }}>
-          <EtiquetaTipoComunicado tipo={comunicado.tipo} />
           <ThemedText variant="body" weight="semibold" numberOfLines={2}>
             {comunicado.titulo}
           </ThemedText>
