@@ -36,20 +36,24 @@ function texto(arbol: ReactTestRenderer): string {
 }
 
 describe('SeccionInteres', () => {
-  it('sin confirmación muestra la pregunta y el botón afirmativo', async () => {
+  it('sin confirmación muestra la pregunta y el botón primario afirmativo', async () => {
     preparar();
     const arbol = await montar(false);
     const json = texto(arbol);
 
-    expect(json).toContain('¿Te resultó interesante o relevante?');
-    expect(json).toContain('Sí, me resultó relevante');
-    expect(json).not.toContain('Quitar mi confirmación');
+    expect(json).toContain('¿Te resultó relevante este artículo?');
+    expect(
+      arbol.root.findByProps({ accessibilityLabel: 'Sí, me resultó relevante' }),
+    ).toBeTruthy();
+    expect(json).not.toContain('Cancelar');
   });
 
   it('confirmar llama a la mutación de marcar', async () => {
     const { marcar } = preparar();
     const arbol = await montar(false);
-    const boton = arbol.root.findByProps({ accessibilityLabel: 'Sí, me resultó relevante' });
+    const boton = arbol.root.findByProps({
+      accessibilityLabel: 'Sí, me resultó relevante',
+    });
 
     await act(async () => {
       boton.props.onPress();
@@ -63,10 +67,10 @@ describe('SeccionInteres', () => {
     const arbol = await montar(true);
     const json = texto(arbol);
 
-    expect(json).toContain('Gracias. Tu confirmación quedó registrada.');
-    expect(json).toContain('Quitar mi confirmación');
+    expect(json).toContain('Gracias por confirmar.');
+    expect(json).toContain('Cancelar');
 
-    const boton = arbol.root.findByProps({ accessibilityLabel: 'Quitar mi confirmación' });
+    const boton = arbol.root.findByProps({ accessibilityLabel: 'Cancelar mi confirmación' });
     await act(async () => {
       boton.props.onPress();
     });
@@ -77,7 +81,9 @@ describe('SeccionInteres', () => {
   it('si el BFF falla muestra un error inline sin romper la sección', async () => {
     preparar({ rechaza: true });
     const arbol = await montar(false);
-    const boton = arbol.root.findByProps({ accessibilityLabel: 'Sí, me resultó relevante' });
+    const boton = arbol.root.findByProps({
+      accessibilityLabel: 'Sí, me resultó relevante',
+    });
 
     await act(async () => {
       boton.props.onPress();

@@ -5,7 +5,6 @@ import { CheckCircle } from 'phosphor-react-native';
 import { useInteresComunicado } from '../hooks/useInteresComunicado';
 import { ThemedButton } from '@/shared/ui/ThemedButton';
 import { ThemedText } from '@/shared/ui/ThemedText';
-import { ThemedView } from '@/shared/ui/ThemedView';
 import { colors, spacing } from '@/shared/ui/theme';
 
 interface Props {
@@ -19,6 +18,10 @@ interface Props {
  * opcional. No es un "like": solo existe la respuesta afirmativa y se puede
  * retirar. El contador no se muestra al lector para no sesgar la respuesta;
  * el autor lo verá en las estadísticas del staff.
+ *
+ * Formato compacto de una sola fila: la pregunta y el botón comparten línea
+ * (el texto cede ancho, el botón no se encoge). Sin tarjeta ni párrafo de
+ * ayuda: ocupa lo mínimo al final del documento.
  */
 export function SeccionInteres({ comunicadoId, marcado }: Props) {
   const { marcar, retirar } = useInteresComunicado(comunicadoId);
@@ -39,70 +42,66 @@ export function SeccionInteres({ comunicadoId, marcado }: Props) {
   }
 
   return (
-    <ThemedView variant="card" style={estilos.tarjeta}>
-      <View style={estilos.textos}>
-        <ThemedText variant="bodySm" weight="semibold">
-          ¿Te resultó interesante o relevante?
-        </ThemedText>
-        <ThemedText variant="caption" tone="secondary">
-          Tu confirmación es opcional y nos ayuda a saber qué publicaciones aportan más.
-        </ThemedText>
-      </View>
-
-      {marcado ? (
-        <View style={estilos.confirmado}>
-          <View style={estilos.gracias}>
-            <CheckCircle size={18} color={colors.status.success} weight="fill" />
-            <ThemedText variant="caption" tone="secondary" style={estilos.graciasTexto}>
-              Gracias. Tu confirmación quedó registrada.
+    <View style={estilos.contenedor}>
+      <View style={estilos.fila}>
+        {marcado ? (
+          <>
+            <CheckCircle size={16} color={colors.status.success} weight="fill" />
+            <ThemedText variant="caption" tone="secondary" style={estilos.texto}>
+              Gracias por confirmar.
             </ThemedText>
-          </View>
-          <ThemedButton
-            title="Quitar mi confirmación"
-            variant="ghost"
-            size="sm"
-            loading={pendiente}
-            onPress={() => void alternar()}
-          />
-        </View>
-      ) : (
-        <ThemedButton
-          title="Sí, me resultó relevante"
-          variant="tonal"
-          size="md"
-          loading={pendiente}
-          icon={<CheckCircle size={18} color={colors.brand.primary} weight="bold" />}
-          onPress={() => void alternar()}
-        />
-      )}
+            <ThemedButton
+              title="Cancelar"
+              accessibilityLabel="Cancelar mi confirmación"
+              variant="tonal"
+              size="sm"
+              loading={pendiente}
+              onPress={() => void alternar()}
+            />
+          </>
+        ) : (
+          <>
+            <ThemedText
+              variant="bodySm"
+              tone="secondary"
+              style={estilos.texto}
+              numberOfLines={2}>
+              ¿Te resultó relevante este artículo?
+            </ThemedText>
+            <ThemedButton
+              title="Sí"
+              accessibilityLabel="Sí, me resultó relevante"
+              variant="primary"
+              size="sm"
+              loading={pendiente}
+              onPress={() => void alternar()}
+            />
+          </>
+        )}
+      </View>
 
       {error ? (
         <ThemedText variant="caption" style={estilos.error}>
           {error}
         </ThemedText>
       ) : null}
-    </ThemedView>
+    </View>
   );
 }
 
 const estilos = StyleSheet.create({
-  tarjeta: {
-    backgroundColor: colors.brand.surfaceBlue,
-    gap: spacing.md,
-  },
-  textos: {
+  contenedor: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border.subtle,
+    paddingTop: spacing.md,
     gap: spacing.xs,
   },
-  confirmado: {
-    gap: spacing.xs,
-    alignItems: 'flex-start',
-  },
-  gracias: {
+  fila: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.xs,
+    gap: spacing.sm,
   },
-  graciasTexto: {
+  texto: {
     flex: 1,
   },
   error: {

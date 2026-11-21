@@ -17,6 +17,8 @@ export interface ThemedButtonProps {
   loading?: boolean;
   disabled?: boolean;
   style?: StyleProp<ViewStyle>;
+  /** Etiqueta accesible cuando el texto visible es abreviado. */
+  accessibilityLabel?: string;
 }
 
 export function ThemedButton({
@@ -28,6 +30,7 @@ export function ThemedButton({
   loading = false,
   disabled = false,
   style,
+  accessibilityLabel,
 }: ThemedButtonProps) {
   const sizeStyles = SIZE_STYLES[size];
   const variantStyles = VARIANT_STYLES[variant];
@@ -36,7 +39,7 @@ export function ThemedButton({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={title}
+      accessibilityLabel={accessibilityLabel ?? title}
       accessibilityState={{ disabled: isDisabled, busy: loading }}
       onPress={isDisabled ? undefined : onPress}
       disabled={isDisabled}
