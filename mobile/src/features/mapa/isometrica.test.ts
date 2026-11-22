@@ -1,0 +1,86 @@
+import { lugarPorId } from './catalogo';
+import { LUGARES } from './datos/campus';
+import {
+  ALTO_ISO,
+  ANCHO_ISO,
+  baseIso,
+  centroTechoIso,
+  descomponerRects,
+  lugarEnPuntoIso,
+  ordenPintor,
+  proyectarIso,
+  techoIso,
+} from './isometrica';
+
+describe('proyección isométrica', () => {
+  it('mantiene bases y techos de todo el campus dentro del lienzo 2400×1300', () => {
+    for (const lugar of LUGARES) {
+      for (const pts of [baseIso(lugar), techoIso(lugar)]) {
+        for (const [x, y] of pts) {
+          expect(x).toBeGreaterThanOrEqual(0);
+          expect(x).toBeLessThanOrEqual(ANCHO_ISO);
+          expect(y).toBeGreaterThanOrEqual(0);
+          expect(y).toBeLessThanOrEqual(ALTO_ISO);
+        }
+      }
+    }
+  });
+
+  it('descompone rectángulos en 1 pieza y las formas en L en 2 piezas', () => {
+    const a21 = lugarPorId('a-21')!;
+    const biblioteca = lugarPorId('biblioteca')!;
+    const a30 = lugarPorId('a-30-39')!;
+
+    expect(descomponerRects(a21.poligono)).toHaveLength(1);
+    expect(descomponerRects(biblioteca.poligono)).toHaveLength(2);
+    expect(descomponerRects(a30.poligono)).toHaveLength(2);
+  });
+
+  it('ordenPintor cubre todos los lugares y respeta oclusiones de bloques en L', () => {
+    const piezas = ordenPintor(LUGARES);
+    const ids = new Set(piezas.map((p) => p.lugar.id));
+    expect(ids.size).toBe(LUGARES.length);
+
+    const idxBibNorte = piezas.findIndex(
+      (p) => p.lugar.id === 'biblioteca' && p.caja.minY === 232,
+    );
+    const idxServ = piezas.findIndex((p) => p.lugar.id === 'servicio-comunitario');
+    const idxBibSur = piezas.findIndex(
+      (p) => p.lugar.id === 'biblioteca' && p.caja.minY === 318,
+    );
+    expect(idxBibNorte).toBeGreaterThanOrEqual(0);
+    expect(idxServ).toBeGreaterThan(idxBibNorte);
+    expect(idxBibSur).toBeGreaterThan(idxServ);
+
+    const idxA30Norte = piezas.findIndex(
+      (p) => p.lugar.id === 'a-30-39' && p.caja.minY === 10,
+    );
+    const idxBanosNorte = piezas.findIndex((p) => p.lugar.id === 'banos-norte');
+    expect(idxA30Norte).toBeGreaterThanOrEqual(0);
+    expect(idxBanosNorte).toBeGreaterThan(idxA30Norte);
+  });
+
+  it('lugarEnPuntoIso identifica techos de 3 pisos, 2 pisos y zonas planas', () => {
+    const a30 = lugarPorId('a-30-39')!;
+    const a01 = lugarPorId('a-01-04')!;
+    const a21 = lugarPorId('a-21')!;
+    const biblioteca = lugarPorId('biblioteca')!;
+    const canchas = lugarPorId('canchas')!;
+    const serv = lugarPorId('servicio-comunitario')!;
+
+    expect(lugarEnPuntoIso(centroTechoIso(a30), LUGARES)?.id).toBe('a-30-39');
+    expect(lugarEnPuntoIso(centroTechoIso(a01), LUGARES)?.id).toBe('a-01-04');
+    expect(lugarEnPuntoIso(centroTechoIso(a21), LUGARES)?.id).toBe('a-21');
+    expect(lugarEnPuntoIso(centroTechoIso(biblioteca), LUGARES)?.id).toBe('biblioteca');
+    expect(lugarEnPuntoIso(centroTechoIso(canchas), LUGARES)?.id).toBe('canchas');
+    expect(lugarEnPuntoIso(centroTechoIso(serv), LUGARES)?.id).toBe('servicio-comunitario');
+  });
+
+  it('lugarEnPuntoIso da prioridad al edificio frontal cuando oculta a uno trasero', () => {
+    // El techo de A-05 (2 pisos, y≥520) sube visualmente sobre el techo de
+    // A-08 (1 piso, y≤520): (460, 522, 28) cae en el mismo píxel que (446, 508, 14)
+    // de A-08, y debe ganar el edificio frontal A-05.
+    const puntoSolapado = proyectarIso(460, 522, 28);
+    expect(lugarEnPuntoIso(puntoSolapado, LUGARES)?.id).toBe('a-05');
+  });
+});

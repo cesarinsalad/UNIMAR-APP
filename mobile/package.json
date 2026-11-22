@@ -15,7 +15,8 @@
     "web:deploy": "expo export -p web && npx wrangler pages deploy dist --project-name unimarapp --commit-dirty=true",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
-    "test": "jest"
+    "test": "jest",
+    "mapa:generar": "node scripts/generar-mapa-iso.mjs"
   },
   "dependencies": {
     "@lodev09/react-native-true-sheet": "^4.0.1",

@@ -3,7 +3,7 @@ import js from '@eslint/js';
 import tseslint from 'typescript-eslint';
 
 /** Features de `src/features/` (espejan los módulos del backend). */
-const FEATURES = ['academico', 'calendario', 'comunicaciones', 'identidad', 'notificaciones'];
+const FEATURES = ['academico', 'calendario', 'comunicaciones', 'identidad', 'mapa', 'notificaciones'];
 /** Feature transversal que todas pueden importar (sesión, tipos). */
 const TRANSVERSAL = 'identidad';
 
@@ -69,4 +69,14 @@ export default defineConfig([
       ],
     },
   })),
+  {
+    files: ['scripts/**/*.mjs'],
+    languageOptions: {
+      globals: {
+        Buffer: 'readonly',
+        console: 'readonly',
+        process: 'readonly',
+      },
+    },
+  },
 ]);

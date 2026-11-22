@@ -9,6 +9,7 @@ import { esRolWeb, type PerfilUsuario } from '@/features/identidad/types';
 import { RegistrarDispositivoBoot } from '@/features/notificaciones/components/RegistrarDispositivoBoot';
 import { CampanaConBadge } from '@/features/notificaciones/components/CampanaConBadge';
 import { useNoLeidas } from '@/features/notificaciones/hooks/useNoLeidas';
+import { BotonMapa } from '@/features/mapa/components/BotonMapa';
 import { EnDesarrollo } from '@/pantallas/EnDesarrollo';
 import { rutaInicioAutenticado } from '@/shared/lib/accesoWeb';
 import {
@@ -45,6 +46,8 @@ export default function AppLayout() {
     Platform.OS !== 'web' && pathname === '/comunicados/nuevo';
   // En la propia bandeja la campana se apuntaría a sí misma: se retira.
   const enNotificaciones = pathname.startsWith('/notificaciones');
+  // Igual con el mapa: dentro de él su acceso sobra.
+  const enMapa = pathname.startsWith('/mapa');
 
   const [cambioNotif, setCambioNotif] = useState<{
     ruta: string;
@@ -180,6 +183,7 @@ export default function AppLayout() {
                       </View>
                     </Pressable>
                   ) : null}
+                  {enMapa ? null : <BotonMapa />}
                   {enNotificaciones ? null : (
                     <CampanaConBadge
                       total={totalNoLeidas.data?.total ?? 0}

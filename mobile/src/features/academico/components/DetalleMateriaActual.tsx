@@ -1,15 +1,18 @@
 import { Fragment } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { router } from 'expo-router';
 import {
   CalendarBlankIcon,
   CertificateIcon,
   ClockIcon,
   HashIcon,
   MapPinIcon,
+  MapTrifoldIcon,
   SquaresFourIcon,
   UserIcon,
 } from 'phosphor-react-native';
 
+import { hrefMapa } from '@/shared/lib/mapa';
 import { colors, elevation, highlight, spacing } from '@/shared/ui';
 import { ThemedText, ThemedView } from '@/shared/ui';
 import { colorNotaClases } from './MateriaActualCard';
@@ -69,6 +72,7 @@ export function DetalleMateriaActual({ materia }: { materia: MateriaActualDTO })
               icono={CalendarBlankIcon}
               etiqueta={nombreDia(franja.dia_semana)}
               valor={`${franja.aula} · ${franja.hora_inicio}–${franja.hora_fin}`}
+              aulaEnMapa={franja.aula}
             />
           ))
         ) : (
@@ -78,7 +82,12 @@ export function DetalleMateriaActual({ materia }: { materia: MateriaActualDTO })
               etiqueta="Horario"
               valor={materia.horario}
             />
-            <FilaInfo icono={MapPinIcon} etiqueta="Aula" valor={materia.aula} />
+            <FilaInfo
+              icono={MapPinIcon}
+              etiqueta="Aula"
+              valor={materia.aula}
+              aulaEnMapa={materia.aula}
+            />
           </>
         )}
       </ThemedView>
@@ -182,10 +191,13 @@ function FilaInfo({
   icono: Icono,
   etiqueta,
   valor,
+  aulaEnMapa,
 }: {
   icono: React.ComponentType<{ size: number; color: string }>;
   etiqueta: string;
   valor: string;
+  /** Código de aula: añade el enlace "Ver en mapa" al final de la fila. */
+  aulaEnMapa?: string;
 }) {
   return (
     <View style={estilos.filaInfo}>
@@ -196,6 +208,19 @@ function FilaInfo({
       <ThemedText variant="bodySm" weight="medium" numberOfLines={1} style={estilos.valorInfo}>
         {valor}
       </ThemedText>
+      {aulaEnMapa ? (
+        <Pressable
+          accessibilityRole="link"
+          accessibilityLabel={`Ver aula ${aulaEnMapa} en el mapa`}
+          onPress={() => router.push(hrefMapa({ aula: aulaEnMapa }))}
+          hitSlop={8}
+          style={estilos.enlaceMapa}>
+          <MapTrifoldIcon size={16} color={colors.brand.primary} />
+          <ThemedText variant="caption" weight="semibold" style={estilos.textoEnlaceMapa}>
+            Mapa
+          </ThemedText>
+        </Pressable>
+      ) : null}
     </View>
   );
 }
@@ -292,4 +317,11 @@ const estilos = StyleSheet.create({
   valorInfo: {
     flex: 1,
   },
+  enlaceMapa: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    paddingVertical: spacing.xs,
+  },
+  textoEnlaceMapa: { color: colors.brand.primary },
 });

@@ -1,0 +1,349 @@
+import { rangoCodigos } from '../codigos';
+import type { Lugar, Punto } from '../types';
+
+/**
+ * Catálogo del campus calcado del plano institucional (impreso, 1024×737).
+ * Las coordenadas viven en espacio de planta y alimentan tanto al generador
+ * isométrico como a la detección de toques y resaltados en runtime.
+ *
+ * Edificios multinivel conocidos:
+ * - Bloque A-30 a 39 (3 pisos: 3 aulas en PB, 4 en Piso 1 y 4 en Piso 2;
+ *   distribución exacta aula→piso pendiente de relevar).
+ * - Bloque A-01 a 04 (3 pisos con PB; distribución exacta pendiente).
+ * - Bloque Innovar / PEV / Consejo Superior (2 pisos con PB).
+ * - Bloque Biblioteca / Rectorado / Uniradio (2 pisos con PB).
+ * - Bloque A-20 y A-21 (2 pisos: PB administrativa + aulas 18–21 en Piso 1).
+ * - A-05 y A-06 (2 pisos, una sobre la otra).
+ */
+export const ANCHO_PLANO = 1024;
+export const ALTO_PLANO = 737;
+
+/** Rectángulo [x1,y1]→[x2,y2] como polígono horario. */
+function rect(x1: number, y1: number, x2: number, y2: number): Punto[] {
+  return [
+    [x1, y1],
+    [x2, y1],
+    [x2, y2],
+    [x1, y2],
+  ];
+}
+
+export const LUGARES: readonly Lugar[] = [
+  // ── Franja norte ────────────────────────────────────────────────────
+  {
+    id: 'sala-conferencias-2',
+    nombre: 'Sala de Conferencias 2',
+    rotulo: 'S. Conf. 2',
+    tipo: 'SALA',
+    referente: true,
+    poligono: rect(205, 11, 390, 35),
+  },
+  { id: 'a-42', nombre: 'A-42', tipo: 'AULA', codigos: ['A42'], poligono: rect(205, 35, 267, 60) },
+  { id: 'a-41', nombre: 'A-41', tipo: 'AULA', codigos: ['A41'], poligono: rect(267, 35, 328, 60) },
+  { id: 'a-40', nombre: 'A-40', tipo: 'AULA', codigos: ['A40'], poligono: rect(328, 35, 390, 60) },
+  { id: 'cafetin-norte', nombre: 'Cafetín', tipo: 'COMIDA', poligono: rect(209, 66, 274, 111) },
+  {
+    id: 'bienestar-estudiantil',
+    nombre: 'Bienestar Estudiantil',
+    rotulo: 'Bienestar',
+    tipo: 'SERVICIOS',
+    pisos: 3,
+    poligono: rect(411, 10, 465, 50),
+  },
+  {
+    id: 'control-estudios',
+    nombre: 'Control de Estudios',
+    rotulo: 'Control Est.',
+    tipo: 'ADMINISTRATIVO',
+    pisos: 3,
+    poligono: rect(411, 50, 465, 96),
+  },
+  {
+    id: 'a-30-39',
+    nombre: 'A-30 a 39',
+    tipo: 'AULA',
+    codigos: rangoCodigos('A', 30, 39),
+    pisos: 3,
+    notaPisos: '3 pisos (PB, Piso 1 y Piso 2)',
+    referente: true,
+    poligono: [
+      [465, 10],
+      [598, 10],
+      [598, 72],
+      [530, 72],
+      [530, 96],
+      [465, 96],
+    ],
+  },
+  { id: 'banos-norte', nombre: 'Baños', tipo: 'BANOS', pisos: 3, poligono: rect(530, 72, 598, 96) },
+  {
+    id: 'postgrado',
+    nombre: 'Postgrado e Investigación',
+    rotulo: 'Postgrado',
+    tipo: 'ADMINISTRATIVO',
+    referente: true,
+    poligono: rect(703, 50, 798, 102),
+  },
+  { id: 'simarca', nombre: 'Simarca', tipo: 'ADMINISTRATIVO', poligono: rect(798, 50, 888, 102) },
+
+  // ── Bloques centrales ───────────────────────────────────────────────
+  { id: 'a-29', nombre: 'A-29', tipo: 'AULA', codigos: ['A29'], poligono: rect(274, 124, 330, 168) },
+  { id: 'lab-3', nombre: 'Lab. 3', tipo: 'LABORATORIO', codigos: ['L3'], poligono: rect(330, 124, 390, 168) },
+  { id: 'a-28', nombre: 'A-28', tipo: 'AULA', codigos: ['A28'], poligono: rect(274, 168, 310, 212) },
+  { id: 'lab-5-6', nombre: 'Lab. 5/6', tipo: 'LABORATORIO', codigos: ['L5', 'L6'], poligono: rect(310, 168, 352, 212) },
+  { id: 'a-27', nombre: 'A-27', tipo: 'AULA', codigos: ['A27'], poligono: rect(352, 168, 390, 212) },
+  { id: 'a-24', nombre: 'A-24', tipo: 'AULA', codigos: ['A24'], poligono: rect(411, 117, 463, 212) },
+  { id: 'a-25', nombre: 'A-25', tipo: 'AULA', codigos: ['A25'], poligono: rect(463, 117, 515, 212) },
+  { id: 'a-26', nombre: 'A-26', tipo: 'AULA', codigos: ['A26'], poligono: rect(515, 117, 566, 212) },
+  { id: 'salon-dibujo', nombre: 'Salón de Dibujo', rotulo: 'Dibujo', tipo: 'SALA', poligono: rect(588, 106, 630, 175) },
+  { id: 'a-23', nombre: 'A-23', tipo: 'AULA', codigos: ['A23'], poligono: rect(630, 106, 683, 175) },
+  { id: 'sala-conferencias-1', nombre: 'Sala de Conferencias 1', rotulo: 'S. Conf. 1', tipo: 'SALA', poligono: rect(588, 175, 630, 248) },
+  { id: 'a-22', nombre: 'A-22', tipo: 'AULA', codigos: ['A22'], poligono: rect(630, 175, 683, 248) },
+  {
+    id: 'contabilidad',
+    nombre: 'Contabilidad',
+    tipo: 'ADMINISTRATIVO',
+    referente: true,
+    poligono: rect(703, 106, 805, 186),
+  },
+  {
+    id: 'administracion',
+    nombre: 'Administración',
+    tipo: 'ADMINISTRATIVO',
+    referente: true,
+    poligono: rect(805, 106, 888, 186),
+  },
+  { id: 'caja', nombre: 'Caja', tipo: 'ADMINISTRATIVO', referente: true, poligono: rect(768, 191, 852, 272) },
+  { id: 'seguridad', nombre: 'Seguridad', tipo: 'SERVICIOS', poligono: rect(852, 191, 888, 272) },
+
+  // ── Biblioteca y rectorado (2 pisos) ────────────────────────────────
+  {
+    id: 'biblioteca',
+    nombre: 'Biblioteca',
+    tipo: 'SERVICIOS',
+    pisos: 2,
+    referente: true,
+    poligono: [
+      [272, 232],
+      [380, 232],
+      [380, 361],
+      [315, 361],
+      [315, 318],
+      [272, 318],
+    ],
+  },
+  {
+    id: 'servicio-comunitario',
+    nombre: 'Servicio Comunitario',
+    rotulo: 'Serv. Com.',
+    tipo: 'SERVICIOS',
+    pisos: 2,
+    poligono: rect(272, 318, 315, 361),
+  },
+  {
+    id: 'rectorado',
+    nombre: 'Rectorado',
+    tipo: 'ADMINISTRATIVO',
+    pisos: 2,
+    referente: true,
+    poligono: rect(380, 232, 452, 252),
+  },
+  { id: 'uniradio', nombre: 'Uniradio', tipo: 'SERVICIOS', pisos: 2, poligono: rect(380, 252, 452, 272) },
+  {
+    id: 'centro-idiomas',
+    nombre: 'Centro de Idiomas',
+    rotulo: 'Idiomas',
+    tipo: 'SERVICIOS',
+    pisos: 2,
+    poligono: rect(380, 318, 452, 361),
+  },
+  { id: 'banos-copiado', nombre: 'Baños', tipo: 'BANOS', poligono: rect(475, 232, 500, 297) },
+  {
+    id: 'centro-copiado',
+    nombre: 'Centro de Copiado',
+    rotulo: 'Copiado',
+    tipo: 'SERVICIOS',
+    referente: true,
+    poligono: rect(500, 232, 566, 297),
+  },
+  {
+    id: 'aula-abierta',
+    nombre: 'Aula Abierta',
+    tipo: 'SALA',
+    referente: true,
+    poligono: rect(526, 314, 632, 380),
+  },
+
+  // ── Bloques sur-centro ──────────────────────────────────────────────
+  { id: 'a-13', nombre: 'A-13', tipo: 'AULA', codigos: ['A13'], poligono: rect(404, 399, 441, 432) },
+  { id: 'a-14', nombre: 'A-14', tipo: 'AULA', codigos: ['A14'], poligono: rect(441, 399, 508, 432) },
+  { id: 'a-12', nombre: 'A-12', tipo: 'AULA', codigos: ['A12'], poligono: rect(404, 432, 441, 466) },
+  { id: 'a-11', nombre: 'A-11', tipo: 'AULA', codigos: ['A11'], poligono: rect(441, 432, 478, 466) },
+  { id: 'a-10', nombre: 'A-10', tipo: 'AULA', codigos: ['A10'], poligono: rect(478, 432, 508, 466) },
+  { id: 'sala-juicios', nombre: 'Sala de Juicios', rotulo: 'S. Juicios', tipo: 'SALA', poligono: rect(525, 400, 570, 433) },
+  { id: 'a-15', nombre: 'A-15', tipo: 'AULA', codigos: ['A15'], poligono: rect(570, 400, 625, 433) },
+  { id: 'a-16', nombre: 'A-16', tipo: 'AULA', codigos: ['A16'], poligono: rect(625, 400, 667, 433) },
+  { id: 'lab-1', nombre: 'Lab. 1', tipo: 'LABORATORIO', codigos: ['L1'], poligono: rect(525, 433, 570, 466) },
+  { id: 'lab-2', nombre: 'Lab. 2', tipo: 'LABORATORIO', codigos: ['L2'], poligono: rect(570, 433, 625, 466) },
+  { id: 'a-17', nombre: 'A-17', tipo: 'AULA', codigos: ['A17'], poligono: rect(625, 433, 667, 466) },
+  { id: 'comedor', nombre: 'Comedor', tipo: 'COMIDA', referente: true, poligono: rect(264, 455, 330, 490) },
+  { id: 'banos-comedor', nombre: 'Baños', tipo: 'BANOS', poligono: rect(330, 455, 386, 490) },
+  { id: 'cafetin-sur', nombre: 'Cafetín', tipo: 'COMIDA', referente: true, poligono: rect(264, 490, 386, 559) },
+  { id: 'a-07', nombre: 'A-07', tipo: 'AULA', codigos: ['A7'], poligono: rect(404, 482, 441, 520) },
+  { id: 'a-08', nombre: 'A-08', tipo: 'AULA', codigos: ['A8'], poligono: rect(441, 482, 478, 520) },
+  { id: 'a-09', nombre: 'A-09', tipo: 'AULA', codigos: ['A9'], poligono: rect(478, 482, 508, 520) },
+  {
+    id: 'a-06',
+    nombre: 'A-06',
+    tipo: 'AULA',
+    codigos: ['A6'],
+    pisos: 2,
+    notaPisos: '2 pisos (A-05 y A-06 están una sobre la otra)',
+    poligono: rect(404, 520, 441, 560),
+  },
+  {
+    id: 'a-05',
+    nombre: 'A-05',
+    tipo: 'AULA',
+    codigos: ['A5'],
+    pisos: 2,
+    notaPisos: '2 pisos (A-05 y A-06 están una sobre la otra)',
+    poligono: rect(441, 520, 508, 560),
+  },
+  {
+    id: 'vicerrectorado-academico',
+    nombre: 'Vicerrectorado Académico',
+    rotulo: 'Vice. Acad.',
+    tipo: 'ADMINISTRATIVO',
+    pisos: 2,
+    poligono: rect(525, 482, 570, 520),
+  },
+  { id: 'cejum', nombre: 'Cejum', tipo: 'SERVICIOS', pisos: 2, poligono: rect(570, 482, 625, 500) },
+  {
+    id: 'a-20',
+    nombre: 'A-20',
+    tipo: 'AULA',
+    codigos: ['A20'],
+    pisos: 2,
+    piso: 1,
+    poligono: rect(570, 500, 625, 520),
+  },
+  {
+    id: 'a-18',
+    nombre: 'A-18',
+    tipo: 'AULA',
+    codigos: ['A18'],
+    pisos: 2,
+    piso: 1,
+    poligono: rect(625, 482, 667, 500),
+  },
+  {
+    id: 'a-19',
+    nombre: 'A-19',
+    tipo: 'AULA',
+    codigos: ['A19'],
+    pisos: 2,
+    piso: 1,
+    poligono: rect(625, 500, 667, 520),
+  },
+  {
+    id: 'a-21',
+    nombre: 'A-21 · Sala de Profesores',
+    rotulo: 'A-21',
+    tipo: 'AULA',
+    codigos: ['A21'],
+    pisos: 2,
+    piso: 1,
+    poligono: rect(525, 520, 580, 561),
+  },
+  {
+    id: 'decanato-estudios-generales',
+    nombre: 'Decanato de Estudios Generales',
+    rotulo: 'Dec. E. G.',
+    tipo: 'ADMINISTRATIVO',
+    pisos: 2,
+    poligono: rect(580, 520, 625, 561),
+  },
+  {
+    id: 'decanato-ingenieria',
+    nombre: 'Decanato de Ingeniería',
+    rotulo: 'Dec. Ing.',
+    tipo: 'ADMINISTRATIVO',
+    pisos: 2,
+    poligono: rect(625, 520, 667, 561),
+  },
+
+  // ── Franja sur ──────────────────────────────────────────────────────
+  {
+    id: 'canchas',
+    nombre: 'Canchas',
+    tipo: 'DEPORTES',
+    pisos: 0,
+    referente: true,
+    poligono: rect(119, 492, 189, 642),
+  },
+  { id: 'vicerrectorado-extension', nombre: 'Vicerrectorado de Extensión', rotulo: 'Vice. Ext.', tipo: 'ADMINISTRATIVO', poligono: rect(307, 577, 345, 613) },
+  { id: 'decanato-humanidades', nombre: 'Decanato de Humanidades y Arte', rotulo: 'Dec. Hum.', tipo: 'ADMINISTRATIVO', poligono: rect(345, 577, 380, 613) },
+  { id: 'recursos-humanos', nombre: 'Recursos Humanos', rotulo: 'RR. HH.', tipo: 'ADMINISTRATIVO', poligono: rect(307, 613, 355, 695) },
+  { id: 'secretaria-general', nombre: 'Secretaría General', rotulo: 'Secretaría', tipo: 'ADMINISTRATIVO', poligono: rect(355, 613, 400, 695) },
+  {
+    id: 'aula-extension',
+    nombre: 'Aula Extensión',
+    tipo: 'SALA',
+    referente: true,
+    poligono: rect(404, 580, 483, 695),
+  },
+  { id: 'cst', nombre: 'CST', tipo: 'SERVICIOS', pisos: 3, poligono: rect(511, 577, 548, 606) },
+  {
+    id: 'decanato-derecho',
+    nombre: 'Decanato de Derecho, Adm. y Contaduría',
+    rotulo: 'Dec. Derecho',
+    tipo: 'ADMINISTRATIVO',
+    pisos: 3,
+    poligono: rect(548, 577, 617, 606),
+  },
+  {
+    id: 'lab-4',
+    nombre: 'Lab. 4',
+    tipo: 'LABORATORIO',
+    codigos: ['L4'],
+    pisos: 3,
+    poligono: rect(511, 606, 548, 635),
+  },
+  {
+    id: 'a-01-04',
+    nombre: 'A-01 a 04',
+    tipo: 'AULA',
+    codigos: rangoCodigos('A', 1, 4),
+    pisos: 3,
+    notaPisos: '3 pisos (PB, Piso 1 y Piso 2)',
+    referente: true,
+    poligono: rect(548, 606, 617, 635),
+  },
+  { id: 'innovar', nombre: 'Innovar', tipo: 'SERVICIOS', pisos: 2, poligono: rect(452, 698, 510, 720) },
+  { id: 'pev', nombre: 'PEV', tipo: 'SERVICIOS', pisos: 2, poligono: rect(510, 698, 567, 720) },
+  {
+    id: 'consejo-superior',
+    nombre: 'Consejo Superior',
+    tipo: 'ADMINISTRATIVO',
+    pisos: 2,
+    poligono: rect(452, 720, 567, 737),
+  },
+  {
+    id: 'estacionamiento',
+    nombre: 'Estacionamiento',
+    tipo: 'ESTACIONAMIENTO',
+    pisos: 0,
+    referente: true,
+    poligono: rect(715, 330, 880, 550),
+  },
+  { id: 'ceu', nombre: 'CEU', tipo: 'SERVICIOS', referente: true, poligono: rect(872, 532, 920, 637) },
+  {
+    id: 'servicios-generales',
+    nombre: 'Servicios Generales',
+    rotulo: 'Serv. Generales',
+    tipo: 'SERVICIOS',
+    referente: true,
+    poligono: rect(782, 637, 920, 684),
+  },
+];
