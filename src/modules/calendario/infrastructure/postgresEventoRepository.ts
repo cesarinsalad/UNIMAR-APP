@@ -52,11 +52,19 @@ const BASE_SELECT = `
   SELECT
     e.*,
     (SELECT d.nombre
-       FROM usuarios u
-       JOIN roles r ON r.id = u.rol_id
-       JOIN decanatos d ON d.id = u.decanato_id
-      WHERE u.id = e.usuario_id
-        AND r.nombre <> 'ADMIN') AS organizador_decanato,
+       FROM usuario_perfiles up
+       JOIN roles r ON r.id = up.rol_id
+       JOIN decanatos d ON d.id = up.decanato_id
+      WHERE up.usuario_id = e.usuario_id
+        AND r.nombre = 'COMUNICADOR'
+        AND e.tipo = 'OFICIAL'
+        AND EXISTS (
+          SELECT 1
+            FROM evento_audiencias ea2
+           WHERE ea2.evento_id = e.id
+             AND ea2.decanato_id = up.decanato_id
+        )
+      LIMIT 1) AS organizador_decanato,
     COALESCE(array_agg(ea.decanato_id) FILTER (WHERE ea.decanato_id IS NOT NULL), '{}') AS decanato_ids
   FROM eventos e
   LEFT JOIN evento_audiencias ea ON ea.evento_id = e.id
@@ -383,11 +391,19 @@ export class PostgresEventoRepository implements IEventoRepository {
          e.*,
          d.hito,
          (SELECT dec.nombre
-            FROM usuarios u
-            JOIN roles r ON r.id = u.rol_id
-            JOIN decanatos dec ON dec.id = u.decanato_id
-           WHERE u.id = e.usuario_id
-             AND r.nombre <> 'ADMIN') AS organizador_decanato,
+            FROM usuario_perfiles up
+            JOIN roles r ON r.id = up.rol_id
+            JOIN decanatos dec ON dec.id = up.decanato_id
+           WHERE up.usuario_id = e.usuario_id
+             AND r.nombre = 'COMUNICADOR'
+             AND e.tipo = 'OFICIAL'
+             AND EXISTS (
+               SELECT 1
+                 FROM evento_audiencias ea2
+                WHERE ea2.evento_id = e.id
+                  AND ea2.decanato_id = up.decanato_id
+             )
+           LIMIT 1) AS organizador_decanato,
          COALESCE(array_agg(ea.decanato_id) FILTER (WHERE ea.decanato_id IS NOT NULL), '{}') AS decanato_ids
        FROM disparos d
        JOIN eventos e ON e.id = d.id
@@ -418,7 +434,7 @@ export class PostgresEventoRepository implements IEventoRepository {
       const r = await tx.query<{ usuario_id: string }>(
         `SELECT usuario_id FROM evento_participantes WHERE evento_id = $1
          UNION
-         SELECT id FROM usuarios WHERE decanato_id = ANY($2::int[])`,
+         SELECT DISTINCT usuario_id FROM usuario_perfiles WHERE decanato_id = ANY($2::int[])`,
         [evento.id, evento.decanatoIds],
       );
       return r.rows.map((row) => row.usuario_id);
@@ -434,7 +450,10 @@ export class PostgresEventoRepository implements IEventoRepository {
       return r.rows.map((row) => row.id);
     }
     const r = await tx.query<{ id: string }>(
-      'SELECT id FROM usuarios WHERE id <> $1 AND decanato_id = ANY($2::int[])',
+      `SELECT DISTINCT usuario_id AS id
+         FROM usuario_perfiles
+        WHERE usuario_id <> $1
+          AND decanato_id = ANY($2::int[])`,
       [evento.usuarioId, evento.decanatoIds],
     );
     return r.rows.map((row) => row.id);

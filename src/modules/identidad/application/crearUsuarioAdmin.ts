@@ -1,7 +1,7 @@
 import { BadRequestError, ForbiddenError } from '../../../shared/errors';
 import type { UnitOfWork } from '../../../shared/kernel/unitOfWork';
 import type { Claims } from '../../../shared/security/jwt';
-import { validarAsignacionRolDecanato } from '../domain/administracion';
+import { validarPerfilesAsignacion } from '../domain/administracion';
 import type {
   CrearUsuarioAdminInput,
   IAdminUsuariosRepository,
@@ -10,7 +10,7 @@ import type {
 
 /**
  * Caso de uso: pre-aprovisionar un usuario antes de su primer login
- * (solo ADMIN_SISTEMA).
+ * (solo ADMIN_SISTEMA), asignando uno o varios perfiles.
  */
 export class CrearUsuarioAdmin {
   constructor(
@@ -28,11 +28,18 @@ export class CrearUsuarioAdmin {
     const emailLimpio = input.email?.trim();
     const email = emailLimpio ? emailLimpio.toLowerCase() : null;
 
-    validarAsignacionRolDecanato(input.rol, input.decanatoId);
+    validarPerfilesAsignacion(input.perfiles);
+
+    const decanatoIds = new Set<number>();
+    for (const perfil of input.perfiles) {
+      if (perfil.decanatoId !== null) {
+        decanatoIds.add(perfil.decanatoId);
+      }
+    }
 
     return this.uow.runAs(claims, async (tx) => {
-      if (input.decanatoId !== null) {
-        const existe = await this.repo.existeDecanato(tx, input.decanatoId);
+      for (const decanatoId of decanatoIds) {
+        const existe = await this.repo.existeDecanato(tx, decanatoId);
         if (!existe) {
           throw new BadRequestError('El decanato seleccionado no existe');
         }
@@ -41,8 +48,7 @@ export class CrearUsuarioAdmin {
         cedula,
         nombre,
         email,
-        rol: input.rol,
-        decanatoId: input.decanatoId,
+        perfiles: input.perfiles,
       });
     });
   }

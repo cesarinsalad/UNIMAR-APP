@@ -7,7 +7,8 @@
  * (regla de dependencia de Clean Architecture).
  */
 export { AuthService } from './application/authService';
-export type { LoginResult } from './application/authService';
+export type { LoginOpciones, LoginResult } from './application/authService';
+export { esRolWeb, validarPerfilesAsignacion } from './domain/administracion';
 export { ListarDecanatos } from './application/listarDecanatos';
 export { ListarCarreras } from './application/listarCarreras';
 export { ObtenerPreferencias } from './application/obtenerPreferencias';
@@ -23,6 +24,8 @@ export type {
   FiltroUsuariosAdmin,
   IPreferenciasRepository,
   ListaUsuariosAdmin,
+  PerfilAsignacionInput,
+  PerfilUsuario,
   PreferenciasUsuario,
   ResumenRol,
   ResumenRolesAdmin,

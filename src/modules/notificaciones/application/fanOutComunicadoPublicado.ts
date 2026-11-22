@@ -8,16 +8,14 @@ import type { INotificacionRepository, IDispositivoRepository, IPushService } fr
  * Handler del evento `COMUNICADO_PUBLICADO`.
  *
  * Fase DENTRO del tx (con claims del publicador):
- *  1. Resolver destinatarios por audiencia (excluyendo al autor).
+ *  1. Resolver destinatarios evaluando todos sus perfiles (`usuario_perfiles`)
+ *     y deduplicando por usuario (excluyendo al autor).
  *  2. Insertar UNA fila de notificación en `notificaciones` por destinatario.
- *     La política de INSERT es `WITH CHECK(true)` precisamente para que el
- *     fan-out pueda crear filas para otros usuarios.
+ *     Los avisos de decanato guardan `rolDestino = 'ESTUDIANTE'`.
  *
  * Fase POST-COMMIT (job diferido):
- *  1. Resolver tokens de destinatarios en modo sistema (`uow.run`, sin claims)
- *     porque la política `dispositivos_select_sistema` solo aplica ahí.
- *  2. Enviar push best-effort. Errores del proveedor no se propagan al
- *     cliente que originó la publicación: el comunicado ya está en BD.
+ *  1. Resolver tokens de destinatarios en modo sistema (`uow.run`).
+ *  2. Enviar push best-effort.
  */
 export class FanOutComunicadoPublicado {
   constructor(
@@ -42,6 +40,7 @@ export class FanOutComunicadoPublicado {
 
     const titulo = esAviso ? 'Nuevo aviso de decanato' : 'Nuevo comunicado publicado';
     const cuerpo = evento.titulo;
+    const rolDestino = esAviso ? ('ESTUDIANTE' as const) : null;
 
     await this.notificacionRepo.crearMasivo(evento.tx, {
       usuarioIds: destinatarios,
@@ -49,9 +48,14 @@ export class FanOutComunicadoPublicado {
       titulo,
       cuerpo,
       referenciaId: evento.comunicadoId,
+      rolDestino,
     });
 
-    const data = { tipo: 'COMUNICADO_PUBLICADO', referencia_id: evento.comunicadoId };
+    const data: Record<string, unknown> = {
+      tipo: 'COMUNICADO_PUBLICADO',
+      referencia_id: evento.comunicadoId,
+      ...(rolDestino ? { rol_destino: rolDestino } : {}),
+    };
 
     return async () => {
       const tokens = await this.uow.run((tx) =>
@@ -67,7 +71,8 @@ export class FanOutComunicadoPublicado {
   /**
    * GLOBAL (decanatoIds vacío) → todos los usuarios excepto el autor.
    * Con segmentación (Nivel 1 decanatos, Nivel 2 carreras, Nivel 3 trimestres/
-   * egresados) filtra respetando el refinamiento por decanato en multi-decanato.
+   * egresados) evalúa todos los perfiles de `usuario_perfiles` y deduplica por
+   * `usuario_id`.
    */
   private async resolveDestinatarios(
     tx: DbTx,
@@ -77,16 +82,14 @@ export class FanOutComunicadoPublicado {
     trimestres: TrimestreSegmentacion[],
     soloEstudiantes: boolean,
   ): Promise<string[]> {
-    // Sin Nivel 2 ni Nivel 3 conserva las consultas base simples.
     if (carreraIds.length === 0 && trimestres.length === 0) {
       if (soloEstudiantes) {
-        // Los avisos hablan a la comunidad estudiantil del decanato emisor.
         const r = await tx.query<{ id: string }>(
-          `SELECT u.id
-             FROM usuarios u
-             JOIN roles r ON r.id = u.rol_id
-            WHERE u.id <> $1
-              AND u.decanato_id = ANY($2::int[])
+          `SELECT DISTINCT up.usuario_id AS id
+             FROM usuario_perfiles up
+             JOIN roles r ON r.id = up.rol_id
+            WHERE up.usuario_id <> $1
+              AND up.decanato_id = ANY($2::int[])
               AND r.nombre = 'ESTUDIANTE'`,
           [autorId, decanatoIds],
         );
@@ -100,43 +103,46 @@ export class FanOutComunicadoPublicado {
         return r.rows.map((row) => row.id);
       }
       const r = await tx.query<{ id: string }>(
-        'SELECT id FROM usuarios WHERE id <> $1 AND decanato_id = ANY($2::int[])',
+        `SELECT DISTINCT up.usuario_id AS id
+           FROM usuario_perfiles up
+          WHERE up.usuario_id <> $1
+            AND up.decanato_id = ANY($2::int[])`,
         [autorId, decanatoIds],
       );
       return r.rows.map((row) => row.id);
     }
 
     const params: unknown[] = [autorId];
-    const where: string[] = ['u.id <> $1'];
+    const where: string[] = ['up.usuario_id <> $1'];
     let joins = '';
 
     if (soloEstudiantes) {
-      joins = ' JOIN roles r ON r.id = u.rol_id';
+      joins = ' JOIN roles r ON r.id = up.rol_id';
       where.push("r.nombre = 'ESTUDIANTE'");
     }
 
     if (decanatoIds.length > 0) {
       params.push(decanatoIds);
-      where.push(`u.decanato_id = ANY($${params.length}::int[])`);
+      where.push(`up.decanato_id = ANY($${params.length}::int[])`);
     }
 
     if (carreraIds.length > 0) {
       params.push(carreraIds);
       const cParam = `$${params.length}::int[]`;
       if (soloEstudiantes) {
-        where.push(`u.carrera_id = ANY(${cParam})`);
+        where.push(`up.carrera_id = ANY(${cParam})`);
       } else {
-        // Refinamiento por decanato: si el comunicado eligió carreras de su
-        // decanato, el usuario debe pertenecer a una de ellas; si su decanato
-        // no tiene carreras seleccionadas en este comunicado, pasa íntegro.
+        // Refinamiento por decanato: si el comunicado eligió carreras del
+        // decanato de ese perfil, exige pertenecer a una de ellas; si ese
+        // decanato no tiene carreras seleccionadas, pasa íntegro.
         where.push(
           `(
             NOT EXISTS (
               SELECT 1 FROM carreras car
                WHERE car.id = ANY(${cParam})
-                 AND car.decanato_id = u.decanato_id
+                 AND car.decanato_id = up.decanato_id
             )
-            OR u.carrera_id = ANY(${cParam})
+            OR up.carrera_id = ANY(${cParam})
           )`,
         );
       }
@@ -145,12 +151,14 @@ export class FanOutComunicadoPublicado {
     if (trimestres.length > 0) {
       params.push(trimestres);
       where.push(
-        `(CASE WHEN u.es_egresado THEN 'EGRESADO' ELSE u.trimestre::text END) = ANY($${params.length}::text[])`,
+        `(CASE WHEN up.es_egresado THEN 'EGRESADO' ELSE up.trimestre::text END) = ANY($${params.length}::text[])`,
       );
     }
 
     const r = await tx.query<{ id: string }>(
-      `SELECT u.id FROM usuarios u${joins} WHERE ${where.join(' AND ')}`,
+      `SELECT DISTINCT up.usuario_id AS id
+         FROM usuario_perfiles up${joins}
+        WHERE ${where.join(' AND ')}`,
       params,
     );
     return r.rows.map((row) => row.id);

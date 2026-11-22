@@ -214,16 +214,19 @@ describe.skipIf(!RUN_DB_TESTS)('PostgresUsuarioRepository (ABAC)', () => {
           cedula: `PRE-${ts}`,
           nombre: 'Pre Aprovisionado',
           email: `pre-${ts}@unimar.edu.ve`,
-          rol: 'COMUNICADOR',
-          decanatoId: 5,
+          perfiles: [
+            { rol: 'COMUNICADOR', decanatoId: 5, esPrincipal: true },
+            { rol: 'ESTUDIANTE', decanatoId: 6, esPrincipal: false },
+          ],
         });
         expect(creado.rol).toBe('COMUNICADOR');
         expect(creado.decanatoId).toBe(5);
+        expect(creado.perfiles).toHaveLength(2);
 
         const lista = await repo.listarUsuarios(c, {
           q: `PRE-${ts}`,
-          rol: 'COMUNICADOR',
-          decanatoId: 5,
+          rol: 'ESTUDIANTE',
+          decanatoId: 6,
           limit: 10,
           offset: 0,
         });
@@ -234,14 +237,53 @@ describe.skipIf(!RUN_DB_TESTS)('PostgresUsuarioRepository (ABAC)', () => {
         expect(resumen.some((r) => r.rol === 'ADMIN_SISTEMA' && r.total >= 1)).toBe(true);
 
         const actualizado = await repo.actualizarUsuario(c, creado.id, {
-          rol: 'ADMIN',
-          decanatoId: null,
+          perfiles: [{ rol: 'ADMIN', decanatoId: null, esPrincipal: true }],
           nombre: 'Promovido Dirección',
           email: null,
         });
         expect(actualizado.rol).toBe('ADMIN');
         expect(actualizado.decanatoId).toBeNull();
+        expect(actualizado.perfiles).toHaveLength(1);
         expect(actualizado.nombre).toBe('Promovido Dirección');
+      });
+    });
+
+    it('trigger bloquea combinar ADMIN_SISTEMA con otro rol (23514) y respeta autoedición de nombre', async () => {
+      const repo = new PostgresUsuarioRepository();
+      await withTx(async (c) => {
+        const ts = Date.now();
+        const sysId = await seedConRol(c, `SYS-MIX-${ts}`, 'ADMIN_SISTEMA', null);
+        const otroId = await seedConRol(c, `OTR-MIX-${ts}`, 'ESTUDIANTE', 5);
+        await setClaims(c, claimsJson(sysId, 'ADMIN_SISTEMA', null));
+
+        await c.query('SAVEPOINT sp_sys_mix');
+        await expect(
+          c.query(
+            `INSERT INTO usuario_perfiles (usuario_id, rol_id, decanato_id, es_principal)
+             VALUES ($1, (SELECT id FROM roles WHERE nombre = 'PROFESOR'), 5, false)`,
+            [sysId],
+          ),
+        ).rejects.toThrow();
+        await c.query('ROLLBACK TO SAVEPOINT sp_sys_mix');
+
+        await c.query('SAVEPOINT sp_otr_mix');
+        await expect(
+          c.query(
+            `INSERT INTO usuario_perfiles (usuario_id, rol_id, decanato_id, es_principal)
+             VALUES ($1, (SELECT id FROM roles WHERE nombre = 'ADMIN_SISTEMA'), NULL, false)`,
+            [otroId],
+          ),
+        ).rejects.toThrow();
+        await c.query('ROLLBACK TO SAVEPOINT sp_otr_mix');
+
+        // Puede editar su propio nombre/email conservando intacto su perfil ADMIN_SISTEMA.
+        const selfEdit = await repo.actualizarUsuario(c, sysId, {
+          perfiles: [{ rol: 'ADMIN_SISTEMA', decanatoId: null, esPrincipal: true }],
+          nombre: 'Sofía Renombrada',
+          email: 'sofia.r@unimar.edu.ve',
+        });
+        expect(selfEdit.nombre).toBe('Sofía Renombrada');
+        expect(selfEdit.rol).toBe('ADMIN_SISTEMA');
       });
     });
 
@@ -254,8 +296,7 @@ describe.skipIf(!RUN_DB_TESTS)('PostgresUsuarioRepository (ABAC)', () => {
 
         await expect(
           repo.actualizarUsuario(c, sysId, {
-            rol: 'ADMIN',
-            decanatoId: null,
+            perfiles: [{ rol: 'ADMIN', decanatoId: null, esPrincipal: true }],
             nombre: 'Intento Autodegradación',
             email: null,
           }),
@@ -278,8 +319,7 @@ describe.skipIf(!RUN_DB_TESTS)('PostgresUsuarioRepository (ABAC)', () => {
               cedula: `NO-${ts}`,
               nombre: 'Bloqueado',
               email: null,
-              rol: 'PERSONAL',
-              decanatoId: null,
+              perfiles: [{ rol: 'PERSONAL', decanatoId: null, esPrincipal: true }],
             }),
           ).rejects.toThrow();
         });
@@ -298,8 +338,7 @@ describe.skipIf(!RUN_DB_TESTS)('PostgresUsuarioRepository (ABAC)', () => {
 
           await expect(
             repo.actualizarUsuario(c, actorId, {
-              rol: 'ADMIN_SISTEMA',
-              decanatoId: null,
+              perfiles: [{ rol: 'ADMIN_SISTEMA', decanatoId: null, esPrincipal: true }],
               nombre: 'Escalada',
               email: null,
             }),
@@ -308,23 +347,65 @@ describe.skipIf(!RUN_DB_TESTS)('PostgresUsuarioRepository (ABAC)', () => {
       },
     );
 
-    it('upsertDesdePerfil conserva rol_id y decanato_id para usuarios no-ESTUDIANTE', async () => {
+    it('upsertDesdePerfil conserva roles no-ESTUDIANTE y sincroniza solo el perfil ESTUDIANTE en mixtos', async () => {
       const repo = new PostgresUsuarioRepository();
       await withTx(async (c) => {
         const ts = Date.now();
         const cedula = `UPS-${ts}`;
-        await seedConRol(c, cedula, 'COMUNICADOR', 5);
+        const comId = await seedConRol(c, cedula, 'COMUNICADOR', 5);
 
-        const resultado = await repo.upsertDesdePerfil(c, {
+        const soloCom = await repo.upsertDesdePerfil(c, {
           cedula,
           nombre: 'Comunicador Actualizado',
           decanatoId: null,
           email: `nuevo-${ts}@unimar.edu.ve`,
         });
 
-        expect(resultado.rolNombre).toBe('COMUNICADOR');
-        expect(resultado.decanatoId).toBe(5);
-        expect(resultado.nombre).toBe('Comunicador Actualizado');
+        expect(soloCom.rolNombre).toBe('COMUNICADOR');
+        expect(soloCom.decanatoId).toBe(5);
+        expect(soloCom.nombre).toBe('Comunicador Actualizado');
+        expect(soloCom.perfiles).toHaveLength(1);
+
+        // Si además tiene perfil ESTUDIANTE en Postgrado, actualiza solo ese perfil.
+        await c.query(
+          `INSERT INTO usuario_perfiles (usuario_id, rol_id, decanato_id, trimestre, es_principal)
+           VALUES ($1, (SELECT id FROM roles WHERE nombre = 'ESTUDIANTE'), 6, 1, false)`,
+          [comId],
+        );
+
+        const mixto = await repo.upsertDesdePerfil(c, {
+          cedula,
+          nombre: 'Mixto Actualizado',
+          decanatoId: 6,
+          trimestre: 2,
+          esEgresado: false,
+          email: `mix-${ts}@unimar.edu.ve`,
+        });
+
+        expect(mixto.rolNombre).toBe('COMUNICADOR');
+        expect(mixto.decanatoId).toBe(5);
+        const perfilEst = mixto.perfiles.find((p) => p.rol === 'ESTUDIANTE');
+        const perfilCom = mixto.perfiles.find((p) => p.rol === 'COMUNICADOR');
+        expect(perfilEst?.decanatoId).toBe(6);
+        expect(perfilEst?.trimestre).toBe(2);
+        expect(perfilCom?.decanatoId).toBe(5);
+      });
+    });
+
+    it('listarEstudiantesConRecordatorioCuotas incluye usuarios mixtos cuyo principal no es ESTUDIANTE', async () => {
+      const repo = new PostgresUsuarioRepository();
+      await withTx(async (c) => {
+        const ts = Date.now();
+        const mixId = await seedConRol(c, `CUO-MIX-${ts}`, 'COMUNICADOR', 5);
+        await c.query(
+          `INSERT INTO usuario_perfiles (usuario_id, rol_id, decanato_id, trimestre, es_principal)
+           VALUES ($1, (SELECT id FROM roles WHERE nombre = 'ESTUDIANTE'), 6, 2, false)`,
+          [mixId],
+        );
+        await repo.actualizarRecordatorioCuotas(c, mixId, true);
+
+        const suscritos = await repo.listarEstudiantesConRecordatorioCuotas(c);
+        expect(suscritos).toContain(mixId);
       });
     });
 

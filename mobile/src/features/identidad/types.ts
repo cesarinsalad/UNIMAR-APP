@@ -21,6 +21,13 @@ export const ROLES_LECTOR: readonly Rol[] = ['ESTUDIANTE', 'PROFESOR', 'PERSONAL
 /** Roles con acceso a la consola editorial. */
 export const ROLES_EDITORIAL: readonly Rol[] = ['COMUNICADOR', 'ADMIN'] as const;
 
+/** Roles con acceso a la plataforma web (/gestion o /admin). */
+export const ROLES_WEB: readonly Rol[] = ['COMUNICADOR', 'ADMIN', 'ADMIN_SISTEMA'] as const;
+
+export function esRolWeb(rol: Rol | null | undefined): boolean {
+  return rol ? ROLES_WEB.includes(rol) : false;
+}
+
 /** Roles que pertenecen obligatoriamente a un decanato específico. */
 export const ROLES_CON_DECANATO: readonly Rol[] = [
   'ESTUDIANTE',
@@ -45,6 +52,23 @@ export function estaEnDesarrollo(rol: Rol | null | undefined): boolean {
   return rol ? ROLES_EN_DESARROLLO.includes(rol) : false;
 }
 
+export interface PerfilUsuario {
+  id: string;
+  rol: Rol;
+  decanatoId: number | null;
+  decanatoNombre: string | null;
+  carreraId: number | null;
+  trimestre: number | null;
+  esEgresado: boolean;
+  esPrincipal: boolean;
+}
+
+export interface PerfilAsignacionBody {
+  rol: Rol;
+  decanato_id: number | null;
+  es_principal: boolean;
+}
+
 export interface UsuarioAdmin {
   id: string;
   cedula: string;
@@ -53,6 +77,7 @@ export interface UsuarioAdmin {
   rol: Rol;
   decanatoId: number | null;
   decanatoNombre: string | null;
+  perfiles: PerfilUsuario[];
   createdAt: string;
 }
 
@@ -70,19 +95,18 @@ export interface CrearUsuarioAdminBody {
   cedula: string;
   nombre: string;
   email?: string | null;
-  rol: Rol;
-  decanato_id: number | null;
+  perfiles: PerfilAsignacionBody[];
 }
 
 export interface ActualizarUsuarioAdminBody {
-  rol?: Rol;
-  decanato_id?: number | null;
+  perfiles?: PerfilAsignacionBody[];
   nombre?: string;
   email?: string | null;
 }
 
 export interface Usuario {
   id: string;
+  perfil_id?: string;
   cedula: string;
   nombre: string;
   rol: Rol;
@@ -95,6 +119,7 @@ export interface Usuario {
 export interface SesionActiva {
   token: string;
   usuario: Usuario;
+  perfiles: PerfilUsuario[];
 }
 
 export interface PreferenciasUsuario {
@@ -110,6 +135,7 @@ export interface PushDataPayload {
     | 'NOTA_PUBLICADA'
     | 'CUOTA_RECORDATORIO';
   referencia_id?: string | null;
+  rol_destino?: Rol | null;
 }
 
 export type { JwtClaims } from '@/shared/lib/jwt';

@@ -62,7 +62,7 @@ export function createApp(deps: AppDeps): Express {
   // No requiere autenticación aquí; runAsUser verifica req.auth internamente.
   app.use((req, res, next) => unitOfWorkMiddleware(deps.uow)(req, res, next));
 
-  app.use('/api/v1/auth', authRouter(deps.authService));
+  app.use('/api/v1/auth', authRouter(deps.authService, deps.jwtService));
   app.use('/api/v1/decanatos', deps.decanatosRouter);
   app.use('/api/v1/carreras', deps.carrerasRouter);
   app.use('/api/v1/preferencias', deps.preferenciasRouter);

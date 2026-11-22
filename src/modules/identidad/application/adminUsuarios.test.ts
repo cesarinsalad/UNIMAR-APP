@@ -9,8 +9,11 @@ import type { DbTx } from '../../../shared/kernel/db';
 import type { UnitOfWork } from '../../../shared/kernel/unitOfWork';
 import type { Claims } from '../../../shared/security/jwt';
 import type { Role } from '../../../shared/security/rbac';
-import { validarAsignacionRolDecanato } from '../domain/administracion';
-import type { IAdminUsuariosRepository, UsuarioAdmin } from '../domain/ports';
+import {
+  validarAsignacionRolDecanato,
+  validarPerfilesAsignacion,
+} from '../domain/administracion';
+import type { IAdminUsuariosRepository, PerfilUsuario, UsuarioAdmin } from '../domain/ports';
 import { ActualizarUsuarioAdmin } from './actualizarUsuarioAdmin';
 import { CrearUsuarioAdmin } from './crearUsuarioAdmin';
 import { ListarUsuariosAdmin } from './listarUsuariosAdmin';
@@ -34,15 +37,36 @@ function makeClaims(role: Role = 'ADMIN_SISTEMA', sub = 'uuid-sys'): Claims {
   return { sub, role, decanato_id: sinDecanato ? null : 5, nombre: 'Usuario Test' };
 }
 
+function makePerfil(
+  rol: Role = 'ESTUDIANTE',
+  decanatoId: number | null = 5,
+  esPrincipal = true,
+): PerfilUsuario {
+  return {
+    id: `perf-${rol}`,
+    rol,
+    decanatoId,
+    decanatoNombre: decanatoId === 5 ? 'Ingeniería y Afines' : null,
+    carreraId: null,
+    trimestre: null,
+    esEgresado: false,
+    esPrincipal,
+  };
+}
+
 function makeUsuarioAdmin(overrides: Partial<UsuarioAdmin> = {}): UsuarioAdmin {
+  const rol = overrides.rol ?? 'ESTUDIANTE';
+  const decanatoId =
+    overrides.decanatoId !== undefined ? overrides.decanatoId : rol === 'ESTUDIANTE' ? 5 : null;
   return {
     id: 'uuid-user-1',
     cedula: '30065516',
     nombre: 'César García',
     email: 'cgarcia@unimar.edu.ve',
-    rol: 'ESTUDIANTE',
-    decanatoId: 5,
-    decanatoNombre: 'Ingeniería y Afines',
+    rol,
+    decanatoId,
+    decanatoNombre: decanatoId === 5 ? 'Ingeniería y Afines' : null,
+    perfiles: overrides.perfiles ?? [makePerfil(rol, decanatoId, true)],
     createdAt: '2026-11-21T12:00:00.000Z',
     ...overrides,
   };
@@ -52,6 +76,7 @@ function makeRepo(overrides: Partial<IAdminUsuariosRepository> = {}): IAdminUsua
   return {
     listarUsuarios: vi.fn(async () => ({ items: [], total: 0 })),
     contarPorRol: vi.fn(async () => []),
+    contarTotalUsuarios: vi.fn(async () => 0),
     obtenerUsuarioPorId: vi.fn(async () => null),
     crearUsuario: vi.fn(async () => makeUsuarioAdmin()),
     actualizarUsuario: vi.fn(async () => makeUsuarioAdmin()),
@@ -85,6 +110,41 @@ describe('validarAsignacionRolDecanato', () => {
       expect(() => validarAsignacionRolDecanato(rol, 5)).toThrow(BadRequestError);
     },
   );
+});
+
+describe('validarPerfilesAsignacion', () => {
+  it('acepta combinación libre de roles excepto ADMIN_SISTEMA', () => {
+    expect(() =>
+      validarPerfilesAsignacion([
+        { rol: 'COMUNICADOR', decanatoId: 5, esPrincipal: true },
+        { rol: 'PROFESOR', decanatoId: 5, esPrincipal: false },
+        { rol: 'ESTUDIANTE', decanatoId: 6, esPrincipal: false },
+        { rol: 'PERSONAL', decanatoId: null, esPrincipal: false },
+      ]),
+    ).not.toThrow();
+  });
+
+  it('rechaza perfiles vacíos, duplicados, sin principal único o combinar ADMIN_SISTEMA', () => {
+    expect(() => validarPerfilesAsignacion([])).toThrow(BadRequestError);
+    expect(() =>
+      validarPerfilesAsignacion([
+        { rol: 'PROFESOR', decanatoId: 5, esPrincipal: true },
+        { rol: 'PROFESOR', decanatoId: 3, esPrincipal: false },
+      ]),
+    ).toThrow(BadRequestError);
+    expect(() =>
+      validarPerfilesAsignacion([
+        { rol: 'ADMIN_SISTEMA', decanatoId: null, esPrincipal: true },
+        { rol: 'ESTUDIANTE', decanatoId: 5, esPrincipal: false },
+      ]),
+    ).toThrow(BadRequestError);
+    expect(() =>
+      validarPerfilesAsignacion([
+        { rol: 'COMUNICADOR', decanatoId: 5, esPrincipal: false },
+        { rol: 'ESTUDIANTE', decanatoId: 6, esPrincipal: false },
+      ]),
+    ).toThrow(BadRequestError);
+  });
 });
 
 describe('ListarUsuariosAdmin', () => {
@@ -122,11 +182,13 @@ describe('ListarUsuariosAdmin', () => {
 });
 
 describe('ObtenerResumenRoles', () => {
-  it('calcula totalUsuarios sumando los conteos por rol bajo uow.runAs', async () => {
+  it('devuelve totalUsuarios de personas únicas (no suma de porRol) bajo uow.runAs', async () => {
     const uow = makeUnitOfWork();
     const repo = makeRepo({
+      contarTotalUsuarios: vi.fn(async () => 86),
       contarPorRol: vi.fn(async () => [
         { rol: 'ESTUDIANTE' as const, total: 84 },
+        { rol: 'PROFESOR' as const, total: 3 },
         { rol: 'COMUNICADOR' as const, total: 2 },
         { rol: 'ADMIN' as const, total: 1 },
         { rol: 'ADMIN_SISTEMA' as const, total: 1 },
@@ -137,9 +199,10 @@ describe('ObtenerResumenRoles', () => {
     const res = await uc.ejecutar(makeClaims('ADMIN_SISTEMA'));
 
     expect(res).toEqual({
-      totalUsuarios: 88,
+      totalUsuarios: 86,
       porRol: [
         { rol: 'ESTUDIANTE', total: 84 },
+        { rol: 'PROFESOR', total: 3 },
         { rol: 'COMUNICADOR', total: 2 },
         { rol: 'ADMIN', total: 1 },
         { rol: 'ADMIN_SISTEMA', total: 1 },
@@ -159,7 +222,7 @@ describe('ObtenerResumenRoles', () => {
 });
 
 describe('CrearUsuarioAdmin', () => {
-  it('normaliza campos, valida decanato existente y crea usuario bajo uow.runAs', async () => {
+  it('normaliza campos, valida decanatos únicos y crea usuario multi-perfil bajo uow.runAs', async () => {
     const uow = makeUnitOfWork();
     const creado = makeUsuarioAdmin({
       id: 'uuid-nuevo',
@@ -168,6 +231,10 @@ describe('CrearUsuarioAdmin', () => {
       email: 'laura.gomez@unimar.edu.ve',
       rol: 'COMUNICADOR',
       decanatoId: 5,
+      perfiles: [
+        makePerfil('COMUNICADOR', 5, true),
+        makePerfil('ESTUDIANTE', 6, false),
+      ],
     });
     const crearUsuario = vi.fn(async () => creado);
     const existeDecanato = vi.fn(async () => true);
@@ -179,18 +246,23 @@ describe('CrearUsuarioAdmin', () => {
       cedula: ' V-19111222 ',
       nombre: ' Laura Gómez ',
       email: ' LAURA.GOMEZ@UNIMAR.EDU.VE ',
-      rol: 'COMUNICADOR',
-      decanatoId: 5,
+      perfiles: [
+        { rol: 'COMUNICADOR', decanatoId: 5, esPrincipal: true },
+        { rol: 'ESTUDIANTE', decanatoId: 6, esPrincipal: false },
+      ],
     });
 
     expect(res).toEqual(creado);
     expect(existeDecanato).toHaveBeenCalledWith(fakeTx, 5);
+    expect(existeDecanato).toHaveBeenCalledWith(fakeTx, 6);
     expect(crearUsuario).toHaveBeenCalledWith(fakeTx, {
       cedula: 'V-19111222',
       nombre: 'Laura Gómez',
       email: 'laura.gomez@unimar.edu.ve',
-      rol: 'COMUNICADOR',
-      decanatoId: 5,
+      perfiles: [
+        { rol: 'COMUNICADOR', decanatoId: 5, esPrincipal: true },
+        { rol: 'ESTUDIANTE', decanatoId: 6, esPrincipal: false },
+      ],
     });
   });
 
@@ -204,21 +276,19 @@ describe('CrearUsuarioAdmin', () => {
       cedula: '22334455',
       nombre: 'Carlos Global',
       email: '   ',
-      rol: 'ADMIN',
-      decanatoId: null,
+      perfiles: [{ rol: 'ADMIN', decanatoId: null, esPrincipal: true }],
     });
 
     expect(crearUsuario).toHaveBeenCalledWith(fakeTx, {
       cedula: '22334455',
       nombre: 'Carlos Global',
       email: null,
-      rol: 'ADMIN',
-      decanatoId: null,
+      perfiles: [{ rol: 'ADMIN', decanatoId: null, esPrincipal: true }],
     });
     expect(repo.existeDecanato).not.toHaveBeenCalled();
   });
 
-  it('rechaza combinación rol/decanato incompatible antes de abrir transacción', async () => {
+  it('rechaza combinación rol/decanato incompatible o ADMIN_SISTEMA combinado antes de abrir transacción', async () => {
     const uow = makeUnitOfWork();
     const repo = makeRepo();
     const uc = new CrearUsuarioAdmin(repo, uow);
@@ -228,8 +298,7 @@ describe('CrearUsuarioAdmin', () => {
         cedula: '22334455',
         nombre: 'Sin Decanato',
         email: null,
-        rol: 'COMUNICADOR',
-        decanatoId: null,
+        perfiles: [{ rol: 'COMUNICADOR', decanatoId: null, esPrincipal: true }],
       }),
     ).rejects.toThrow(BadRequestError);
 
@@ -238,8 +307,19 @@ describe('CrearUsuarioAdmin', () => {
         cedula: '22334455',
         nombre: 'Con Decanato',
         email: null,
-        rol: 'ADMIN',
-        decanatoId: 5,
+        perfiles: [{ rol: 'ADMIN', decanatoId: 5, esPrincipal: true }],
+      }),
+    ).rejects.toThrow(BadRequestError);
+
+    await expect(
+      uc.ejecutar(makeClaims('ADMIN_SISTEMA'), {
+        cedula: '22334455',
+        nombre: 'Admin Mixto',
+        email: null,
+        perfiles: [
+          { rol: 'ADMIN_SISTEMA', decanatoId: null, esPrincipal: true },
+          { rol: 'PERSONAL', decanatoId: null, esPrincipal: false },
+        ],
       }),
     ).rejects.toThrow(BadRequestError);
 
@@ -256,8 +336,7 @@ describe('CrearUsuarioAdmin', () => {
         cedula: '22334455',
         nombre: 'Profesor X',
         email: null,
-        rol: 'PROFESOR',
-        decanatoId: 99,
+        perfiles: [{ rol: 'PROFESOR', decanatoId: 99, esPrincipal: true }],
       }),
     ).rejects.toThrow(BadRequestError);
     expect(repo.crearUsuario).not.toHaveBeenCalled();
@@ -277,8 +356,7 @@ describe('CrearUsuarioAdmin', () => {
         cedula: '20123456',
         nombre: 'Duplicado',
         email: null,
-        rol: 'PERSONAL',
-        decanatoId: null,
+        perfiles: [{ rol: 'PERSONAL', decanatoId: null, esPrincipal: true }],
       }),
     ).rejects.toThrow(ConflictError);
   });
@@ -293,8 +371,7 @@ describe('CrearUsuarioAdmin', () => {
         cedula: '22334455',
         nombre: 'Nuevo',
         email: null,
-        rol: 'PERSONAL',
-        decanatoId: null,
+        perfiles: [{ rol: 'PERSONAL', decanatoId: null, esPrincipal: true }],
       }),
     ).rejects.toThrow(ForbiddenError);
     expect(uow._calls).toHaveLength(0);
@@ -335,12 +412,14 @@ describe('ActualizarUsuarioAdmin', () => {
     const uc = new ActualizarUsuarioAdmin(repo, uow);
 
     await expect(
-      uc.ejecutar(makeClaims('ADMIN_SISTEMA', 'uuid-sys'), 'uuid-sys', { rol: 'ADMIN' }),
+      uc.ejecutar(makeClaims('ADMIN_SISTEMA', 'uuid-sys'), 'uuid-sys', {
+        perfiles: [{ rol: 'ADMIN', decanatoId: null, esPrincipal: true }],
+      }),
     ).rejects.toThrow(ForbiddenError);
     expect(repo.actualizarUsuario).not.toHaveBeenCalled();
   });
 
-  it('permite al ADMIN_SISTEMA editar su propio nombre o correo sin cambiar rol', async () => {
+  it('permite al ADMIN_SISTEMA editar su propio nombre o correo sin cambiar perfiles', async () => {
     const uow = makeUnitOfWork();
     const propio = makeUsuarioAdmin({
       id: 'uuid-sys',
@@ -357,15 +436,14 @@ describe('ActualizarUsuarioAdmin', () => {
     const uc = new ActualizarUsuarioAdmin(repo, uow);
 
     const res = await uc.ejecutar(makeClaims('ADMIN_SISTEMA', 'uuid-sys'), 'uuid-sys', {
-      rol: 'ADMIN_SISTEMA',
+      perfiles: [{ rol: 'ADMIN_SISTEMA', decanatoId: null, esPrincipal: true }],
       nombre: ' Sofía Actualizada ',
       email: 'SOFIA.NUEVA@UNIMAR.EDU.VE',
     });
 
     expect(res).toEqual(actualizado);
     expect(actualizarUsuario).toHaveBeenCalledWith(fakeTx, 'uuid-sys', {
-      rol: 'ADMIN_SISTEMA',
-      decanatoId: null,
+      perfiles: [{ rol: 'ADMIN_SISTEMA', decanatoId: null, esPrincipal: true }],
       nombre: 'Sofía Actualizada',
       email: 'sofia.nueva@unimar.edu.ve',
     });
@@ -386,7 +464,9 @@ describe('ActualizarUsuarioAdmin', () => {
     const uc = new ActualizarUsuarioAdmin(repo, uow);
 
     await expect(
-      uc.ejecutar(makeClaims('ADMIN_SISTEMA', 'uuid-sys'), 'uuid-otro-sys', { rol: 'ADMIN' }),
+      uc.ejecutar(makeClaims('ADMIN_SISTEMA', 'uuid-sys'), 'uuid-otro-sys', {
+        perfiles: [{ rol: 'ADMIN', decanatoId: null, esPrincipal: true }],
+      }),
     ).rejects.toThrow(ConflictError);
     expect(repo.actualizarUsuario).not.toHaveBeenCalled();
   });
@@ -408,66 +488,34 @@ describe('ActualizarUsuarioAdmin', () => {
     const uc = new ActualizarUsuarioAdmin(repo, uow);
 
     await uc.ejecutar(makeClaims('ADMIN_SISTEMA', 'uuid-sys'), 'uuid-otro-sys', {
-      rol: 'ADMIN',
+      perfiles: [{ rol: 'ADMIN', decanatoId: null, esPrincipal: true }],
     });
 
     expect(actualizarUsuario).toHaveBeenCalledWith(fakeTx, 'uuid-otro-sys', {
-      rol: 'ADMIN',
-      decanatoId: null,
+      perfiles: [{ rol: 'ADMIN', decanatoId: null, esPrincipal: true }],
       nombre: otroAdmin.nombre,
       email: otroAdmin.email,
     });
   });
 
-  it('limpia decanatoId automáticamente al cambiar de rol con decanato a rol global', async () => {
+  it('rechaza combinar ADMIN_SISTEMA al actualizar un usuario', async () => {
     const uow = makeUnitOfWork();
-    const comunicador = makeUsuarioAdmin({
-      id: 'uuid-com',
-      rol: 'COMUNICADOR',
-      decanatoId: 5,
-    });
-    const actualizarUsuario = vi.fn(async () => ({
-      ...comunicador,
-      rol: 'ADMIN' as const,
-      decanatoId: null,
-      decanatoNombre: null,
-    }));
-    const repo = makeRepo({
-      obtenerUsuarioPorId: vi.fn(async () => comunicador),
-      actualizarUsuario,
-    });
-    const uc = new ActualizarUsuarioAdmin(repo, uow);
-
-    await uc.ejecutar(makeClaims('ADMIN_SISTEMA'), 'uuid-com', { rol: 'ADMIN' });
-
-    expect(actualizarUsuario).toHaveBeenCalledWith(fakeTx, 'uuid-com', {
-      rol: 'ADMIN',
-      decanatoId: null,
-      nombre: comunicador.nombre,
-      email: comunicador.email,
-    });
-  });
-
-  it('exige decanato al promover un rol global a COMUNICADOR sin decanatoId', async () => {
-    const uow = makeUnitOfWork();
-    const personal = makeUsuarioAdmin({
-      id: 'uuid-pers',
-      rol: 'PERSONAL',
-      decanatoId: null,
-      decanatoNombre: null,
-    });
-    const repo = makeRepo({
-      obtenerUsuarioPorId: vi.fn(async () => personal),
-    });
+    const estudiante = makeUsuarioAdmin({ id: 'uuid-est', rol: 'ESTUDIANTE', decanatoId: 5 });
+    const repo = makeRepo({ obtenerUsuarioPorId: vi.fn(async () => estudiante) });
     const uc = new ActualizarUsuarioAdmin(repo, uow);
 
     await expect(
-      uc.ejecutar(makeClaims('ADMIN_SISTEMA'), 'uuid-pers', { rol: 'COMUNICADOR' }),
+      uc.ejecutar(makeClaims('ADMIN_SISTEMA'), 'uuid-est', {
+        perfiles: [
+          { rol: 'ESTUDIANTE', decanatoId: 5, esPrincipal: true },
+          { rol: 'ADMIN_SISTEMA', decanatoId: null, esPrincipal: false },
+        ],
+      }),
     ).rejects.toThrow(BadRequestError);
     expect(repo.actualizarUsuario).not.toHaveBeenCalled();
   });
 
-  it('lanza BadRequestError si el nuevo decanatoId no existe', async () => {
+  it('lanza BadRequestError si algún decanato nuevo no existe', async () => {
     const uow = makeUnitOfWork();
     const estudiante = makeUsuarioAdmin({ id: 'uuid-est', rol: 'ESTUDIANTE', decanatoId: 5 });
     const repo = makeRepo({
@@ -477,12 +525,14 @@ describe('ActualizarUsuarioAdmin', () => {
     const uc = new ActualizarUsuarioAdmin(repo, uow);
 
     await expect(
-      uc.ejecutar(makeClaims('ADMIN_SISTEMA'), 'uuid-est', { decanatoId: 999 }),
+      uc.ejecutar(makeClaims('ADMIN_SISTEMA'), 'uuid-est', {
+        perfiles: [{ rol: 'ESTUDIANTE', decanatoId: 999, esPrincipal: true }],
+      }),
     ).rejects.toThrow(BadRequestError);
     expect(repo.actualizarUsuario).not.toHaveBeenCalled();
   });
 
-  it('permite limpiar email a null sin alterar otros campos', async () => {
+  it('permite limpiar email a null conservando sus perfiles actuales', async () => {
     const uow = makeUnitOfWork();
     const estudiante = makeUsuarioAdmin({ id: 'uuid-est', rol: 'ESTUDIANTE', decanatoId: 5 });
     const actualizarUsuario = vi.fn(async () => ({ ...estudiante, email: null }));
@@ -495,8 +545,7 @@ describe('ActualizarUsuarioAdmin', () => {
     await uc.ejecutar(makeClaims('ADMIN_SISTEMA'), 'uuid-est', { email: '' });
 
     expect(actualizarUsuario).toHaveBeenCalledWith(fakeTx, 'uuid-est', {
-      rol: 'ESTUDIANTE',
-      decanatoId: 5,
+      perfiles: [{ rol: 'ESTUDIANTE', decanatoId: 5, esPrincipal: true }],
       nombre: estudiante.nombre,
       email: null,
     });

@@ -1,4 +1,5 @@
 import type { DbTx } from './db';
+import type { Role } from '../security/rbac';
 import type { TipoNotificacion } from './tiposNotificacion';
 
 /**
@@ -19,6 +20,12 @@ import type { TipoNotificacion } from './tiposNotificacion';
  * compartidos por múltiples módulos.
  */
 
+/** Destinatario con rol opcional requerido para abrir la notificación. */
+export interface DestinatarioNotificacion {
+  usuarioId: string;
+  rolDestino: Role | null;
+}
+
 /** Forma mínima que el job necesita de un repositorio de notificaciones. */
 export interface INotificadorInApp {
   crearMasivo(
@@ -29,6 +36,8 @@ export interface INotificadorInApp {
       titulo: string;
       cuerpo: string;
       referenciaId: string | null;
+      rolDestino?: Role | null;
+      destinatariosConRol?: DestinatarioNotificacion[];
     },
   ): Promise<void>;
 }

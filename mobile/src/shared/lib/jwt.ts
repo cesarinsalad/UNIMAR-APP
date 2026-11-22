@@ -7,6 +7,7 @@
 
 export interface JwtClaims {
   sub: string;
+  perfil_id?: string;
   role:
     | 'ESTUDIANTE'
     | 'PROFESOR'
@@ -47,6 +48,7 @@ function isJwtClaims(value: unknown): value is JwtClaims {
   const v = value as Record<string, unknown>;
   return (
     typeof v.sub === 'string' &&
+    (v.perfil_id === undefined || typeof v.perfil_id === 'string') &&
     (v.role === 'ESTUDIANTE' ||
       v.role === 'PROFESOR' ||
       v.role === 'PERSONAL' ||

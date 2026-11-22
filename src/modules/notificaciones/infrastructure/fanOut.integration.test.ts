@@ -396,4 +396,65 @@ describe.skipIf(!RUN_DB_TESTS)('FanOut segmentación 3 niveles (PostgreSQL + RLS
       expect(res3.titulos).toEqual(['Nuevo aviso de decanato']);
     });
   });
+
+  it('multi-perfil: notifica sin duplicar en comunicado global/multi-decanato y persiste rol_destino en aviso', async () => {
+    await withTx(async (c) => {
+      const cohorte = await seedCohorte(c);
+      // Convertimos prof5 (decanato 5) en estudiante también de Postgrado (decanato 6).
+      await c.query(
+        `INSERT INTO usuario_perfiles (usuario_id, rol_id, decanato_id, trimestre, es_principal)
+         VALUES ($1, (SELECT id FROM roles WHERE nombre = 'ESTUDIANTE'), 6, 2, false)`,
+        [cohorte.prof5],
+      );
+
+      await setClaims(c, claimsFor(cohorte.com5, 'COMUNICADOR', 5, 'COM5'));
+      const comAmbas = await crearComunicadoRef(c, cohorte.com5, 'COMUNICADO', null, 'Ing + Post');
+
+      // Aviso emitido para decanato 6 con claims de comunicador de decanato 6.
+      await setClaims(c, claimsFor(cohorte.com5, 'COMUNICADOR', 6, 'COM6'));
+      const avisoPost = await crearComunicadoRef(c, cohorte.com5, 'AVISO_DECANATO', 6, 'Aviso Post');
+      await setClaims(c, claimsFor(cohorte.com5, 'COMUNICADOR', 5, 'COM5'));
+
+      const { dispRepo, push, uow } = makeDepsStubs();
+      const handler = new FanOutComunicadoPublicado(notiRepo, dispRepo, push, uow);
+
+      await handler.manejar({
+        tipo: 'COMUNICADO_PUBLICADO',
+        tx: c as unknown as DbTx,
+        comunicadoId: comAmbas,
+        titulo: 'Ing + Post',
+        autorId: cohorte.com5,
+        decanatoIds: [5, 6],
+        carreraIds: [],
+        trimestres: [],
+      });
+
+      await handler.manejar({
+        tipo: 'COMUNICADO_PUBLICADO',
+        tx: c as unknown as DbTx,
+        comunicadoId: avisoPost,
+        titulo: 'Aviso Post',
+        autorId: cohorte.com5,
+        tipoComunicado: 'AVISO_DECANATO',
+        decanatoIds: [6],
+        carreraIds: [],
+        trimestres: [],
+      });
+
+      await setClaims(c, claimsFor(cohorte.prof5, 'PROFESOR', 5, 'prof5'));
+      const bandeja = await notiRepo.listar(c as unknown as DbTx, {
+        soloNoLeidas: false,
+        limit: 20,
+        offset: 0,
+      });
+
+      const deComAmbas = bandeja.filter((n) => n.referenciaId === comAmbas);
+      expect(deComAmbas).toHaveLength(1);
+      expect(deComAmbas[0]?.rolDestino).toBeNull();
+
+      const deAvisoPost = bandeja.filter((n) => n.referenciaId === avisoPost);
+      expect(deAvisoPost).toHaveLength(1);
+      expect(deAvisoPost[0]?.rolDestino).toBe('ESTUDIANTE');
+    });
+  });
 });

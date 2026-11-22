@@ -1,3 +1,5 @@
+import type { Rol } from '@/features/identidad/types';
+
 export type TipoNotificacion =
   | 'COMUNICADO_PUBLICADO'
   | 'COMUNICADO_RECHAZADO'
@@ -27,6 +29,7 @@ export interface Notificacion {
   titulo: string;
   cuerpo: string;
   referenciaId: string | null;
+  rolDestino: Rol | null;
   leida: boolean;
   createdAt: string;
 }

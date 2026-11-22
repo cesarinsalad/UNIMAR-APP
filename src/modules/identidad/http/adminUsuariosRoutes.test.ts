@@ -52,6 +52,18 @@ const USUARIO_EJEMPLO: UsuarioAdmin = {
   rol: 'ESTUDIANTE',
   decanatoId: 5,
   decanatoNombre: 'Ingeniería y Afines',
+  perfiles: [
+    {
+      id: 'perf-1',
+      rol: 'ESTUDIANTE',
+      decanatoId: 5,
+      decanatoNombre: 'Ingeniería y Afines',
+      carreraId: 10,
+      trimestre: 12,
+      esEgresado: false,
+      esPrincipal: true,
+    },
+  ],
   createdAt: '2026-11-21T12:00:00.000Z',
 };
 
@@ -220,7 +232,35 @@ describe('GET /api/v1/admin/roles/resumen', () => {
 });
 
 describe('POST /api/v1/admin/usuarios', () => {
-  it('crea usuario con 201 y transforma body snake_case + email vacío a null', async () => {
+  it('crea usuario con 201 usando perfiles snake_case + email vacío a null', async () => {
+    const { app, crearSpy } = buildApp();
+    const res = await request(app)
+      .post('/api/v1/admin/usuarios')
+      .set('Authorization', 'Bearer token-sys')
+      .send({
+        cedula: 'V-19000111',
+        nombre: 'María Docente',
+        email: '',
+        perfiles: [
+          { rol: 'PROFESOR', decanato_id: 5, es_principal: true },
+          { rol: 'ESTUDIANTE', decanato_id: 6, es_principal: false },
+        ],
+      });
+
+    expect(res.status).toBe(201);
+    expect(res.body).toEqual({ data: USUARIO_EJEMPLO });
+    expect(crearSpy).toHaveBeenCalledWith(CLAIMS_ADMIN_SISTEMA, {
+      cedula: 'V-19000111',
+      nombre: 'María Docente',
+      email: null,
+      perfiles: [
+        { rol: 'PROFESOR', decanatoId: 5, esPrincipal: true },
+        { rol: 'ESTUDIANTE', decanatoId: 6, esPrincipal: false },
+      ],
+    });
+  });
+
+  it('acepta payload legado de rol único normalizándolo a perfiles', async () => {
     const { app, crearSpy } = buildApp();
     const res = await request(app)
       .post('/api/v1/admin/usuarios')
@@ -234,13 +274,11 @@ describe('POST /api/v1/admin/usuarios', () => {
       });
 
     expect(res.status).toBe(201);
-    expect(res.body).toEqual({ data: USUARIO_EJEMPLO });
     expect(crearSpy).toHaveBeenCalledWith(CLAIMS_ADMIN_SISTEMA, {
       cedula: 'V-19000111',
       nombre: 'María Docente',
       email: null,
-      rol: 'PROFESOR',
-      decanatoId: 5,
+      perfiles: [{ rol: 'PROFESOR', decanatoId: 5, esPrincipal: true }],
     });
   });
 
@@ -296,13 +334,21 @@ describe('PATCH /api/v1/admin/usuarios/:id', () => {
     const res = await request(app)
       .patch(`/api/v1/admin/usuarios/${USER_UUID}`)
       .set('Authorization', 'Bearer token-sys')
-      .send({ rol: 'ADMIN', decanato_id: null, email: '' });
+      .send({
+        perfiles: [
+          { rol: 'COMUNICADOR', decanato_id: 5, es_principal: true },
+          { rol: 'ESTUDIANTE', decanato_id: 6, es_principal: false },
+        ],
+        email: '',
+      });
 
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ data: USUARIO_EJEMPLO });
     expect(actualizarSpy).toHaveBeenCalledWith(CLAIMS_ADMIN_SISTEMA, USER_UUID, {
-      rol: 'ADMIN',
-      decanatoId: null,
+      perfiles: [
+        { rol: 'COMUNICADOR', decanatoId: 5, esPrincipal: true },
+        { rol: 'ESTUDIANTE', decanatoId: 6, esPrincipal: false },
+      ],
       nombre: undefined,
       email: null,
     });

@@ -13,6 +13,7 @@
  * archivos internos del módulo siguen importándolos desde aquí para no
  * depender directamente del shared kernel.
  */
+import type { Role } from '../../../shared/security/rbac';
 import { TIPOS_NOTIFICACION, type TipoNotificacion } from '../../../shared/kernel/tiposNotificacion';
 
 export { TIPOS_NOTIFICACION };
@@ -26,6 +27,8 @@ export interface Notificacion {
   cuerpo: string;
   /** ID del recurso al que apunta (p. ej. el comunicado). Null si no aplica. */
   referenciaId: string | null;
+  /** Rol requerido para ver el recurso en perfiles mixtos; null si es universal. */
+  rolDestino: Role | null;
   leida: boolean;
   createdAt: Date;
 }

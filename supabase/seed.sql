@@ -38,7 +38,7 @@ ON CONFLICT (nombre) DO NOTHING;
 INSERT INTO usuarios (cedula, nombre, email, rol_id, decanato_id, carrera_id, trimestre, es_egresado) VALUES
   ('20123456', 'Ana Administradora', 'ana.admin@unimar.edu.ve',
      (SELECT id FROM roles WHERE nombre = 'ADMIN'), NULL, NULL, NULL, false),
-  ('17420667', 'Flavio Rosales (Comunicador)', 'flavio.rosales@unimar.edu.ve',
+  ('17420667', 'Flavio Rosales', 'flavio.rosales@unimar.edu.ve',
      (SELECT id FROM roles WHERE nombre = 'COMUNICADOR'), 5, NULL, NULL, false),
   ('30065516', 'César García', 'cgarcia.5516@unimar.edu.ve',
      (SELECT id FROM roles WHERE nombre = 'ESTUDIANTE'), 5, 10, 12, false),
@@ -77,6 +77,21 @@ SELECT
 FROM decanatos d
 CROSS JOIN generate_series(1, 12) AS n
 ON CONFLICT (cedula) DO NOTHING;
+
+-- Perfiles adicionales del usuario demo con roles mixtos (Flavio Rosales):
+-- su perfil principal (COMUNICADOR en Ingeniería, decanato 5) lo crea el
+-- trigger de `usuarios`; aquí se agregan PROFESOR (Ingeniería) y ESTUDIANTE
+-- (Postgrado, decanato 6, trimestre 2).
+INSERT INTO usuario_perfiles (usuario_id, rol_id, decanato_id, carrera_id, trimestre, es_egresado, es_principal)
+SELECT u.id, r.id, v.decanato_id, NULL, v.trimestre, false, false
+  FROM usuarios u
+  CROSS JOIN (VALUES
+    ('PROFESOR', 5, NULL::int),
+    ('ESTUDIANTE', 6, 2)
+  ) AS v(rol_nombre, decanato_id, trimestre)
+  JOIN roles r ON r.nombre = v.rol_nombre
+ WHERE u.cedula = '17420667'
+ON CONFLICT (usuario_id, rol_id) DO NOTHING;
 
 -- Comunicados sembrados ya PUBLICADOS (la aprobación ocurre fuera del seed:
 -- los INSERT directos no disparan el bus de eventos ni push). Audiencia:

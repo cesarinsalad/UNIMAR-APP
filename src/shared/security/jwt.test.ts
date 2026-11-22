@@ -13,9 +13,10 @@ describe('JwtService', () => {
     nombre: 'Ana Administradora',
   };
 
-  it('roundtrip: sign y verify preservan claims incluyendo segmentación', () => {
+  it('roundtrip: sign y verify preservan claims incluyendo segmentación y perfil_id', () => {
     const token = service.sign({
       ...claims,
+      perfil_id: '11111111-1111-4111-8111-111111111111',
       carrera_id: 10,
       trimestre: 12,
       es_egresado: false,
@@ -23,6 +24,7 @@ describe('JwtService', () => {
     const decoded = service.verify(token);
 
     expect(decoded.sub).toBe(claims.sub);
+    expect(decoded.perfil_id).toBe('11111111-1111-4111-8111-111111111111');
     expect(decoded.role).toBe(claims.role);
     expect(decoded.decanato_id).toBe(claims.decanato_id);
     expect(decoded.carrera_id).toBe(10);

@@ -38,10 +38,10 @@ const MOCK_USUARIOS: MockUsuario[] = [
     email: 'flavio.rosales@unimar.edu.ve',
     password: 'unimar123',
     cedula: '17420667',
-    nombre: 'Flavio Rosales (Comunicador)',
-    decanatoId: 5,
+    nombre: 'Flavio Rosales',
+    decanatoId: 6,
     carreraId: null,
-    trimestre: null,
+    trimestre: 2,
     esEgresado: false,
   },
   {

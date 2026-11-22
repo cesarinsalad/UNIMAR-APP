@@ -4,29 +4,39 @@ import type {
   EventoOficialCreado,
   TrabajoPostCommit,
 } from '../../../shared/kernel/eventos';
+import type { DestinatarioNotificacion } from '../../../shared/kernel/notificacion';
+import type { Role } from '../../../shared/security/rbac';
 import type {
   INotificacionRepository,
   IDispositivoRepository,
   IPushService,
 } from '../domain/ports';
 
+interface PerfilDestinatarioRow {
+  usuario_id: string;
+  rol: Role;
+  coincide: boolean;
+}
+
+const PRIORIDAD_ROL_EVENTO: readonly Role[] = ['ESTUDIANTE', 'COMUNICADOR', 'PROFESOR'];
+
+function elegirRolDestino(perfiles: readonly { rol: Role; coincide: boolean }[]): Role | null {
+  if (perfiles.length <= 1 || perfiles.every((p) => p.coincide)) {
+    return null;
+  }
+  const coincidentes = perfiles.filter((p) => p.coincide).map((p) => p.rol);
+  for (const candidato of PRIORIDAD_ROL_EVENTO) {
+    if (coincidentes.includes(candidato)) return candidato;
+  }
+  return coincidentes[0] ?? null;
+}
+
 /**
  * Handler del evento `EVENTO_OFICIAL_CREADO`.
  *
- * Misma mecánica en dos fases que `FanOutComunicadoPublicado`:
- *
- * Fase DENTRO del tx (con claims del publicador):
- *  1. Resolver destinatarios por audiencia (excluyendo al creador).
- *  2. Insertar UNA fila de notificación en `notificaciones` por destinatario.
- *     La política INSERT es `WITH CHECK(true)` para permitir crear filas
- *     para otros usuarios.
- *
- * Fase POST-COMMIT (job diferido):
- *  1. Resolver tokens de destinatarios en modo sistema (`uow.run`, sin
- *     claims) porque la política `dispositivos_select_sistema` solo aplica
- *     ahí.
- *  2. Enviar push best-effort. Errores del proveedor no se propagan al
- *     cliente que originó la creación: el evento ya está en BD.
+ * Resuelve destinatarios evaluando todos los perfiles en `usuario_perfiles`
+ * sin duplicar por usuario, y calcula `rolDestino` cuando la visibilidad del
+ * evento por decanato depende de uno de sus perfiles.
  */
 export class FanOutEventoOficialCreado {
   constructor(
@@ -49,48 +59,83 @@ export class FanOutEventoOficialCreado {
     const cuerpo = evento.titulo;
 
     await this.notificacionRepo.crearMasivo(evento.tx, {
-      usuarioIds: destinatarios,
+      usuarioIds: destinatarios.map((d) => d.usuarioId),
       tipo: 'EVENTO_OFICIAL_CREADO',
       titulo,
       cuerpo,
       referenciaId: evento.eventoId,
+      destinatariosConRol: destinatarios,
     });
 
-    const data = { tipo: 'EVENTO_OFICIAL_CREADO', referencia_id: evento.eventoId };
+    const grupos = new Map<Role | null, string[]>();
+    for (const dest of destinatarios) {
+      const lista = grupos.get(dest.rolDestino) ?? [];
+      lista.push(dest.usuarioId);
+      grupos.set(dest.rolDestino, lista);
+    }
 
     return async () => {
-      const tokens = await this.uow.run((tx) =>
-        this.dispositivoRepo.tokensDeUsuarios(tx, destinatarios),
-      );
-      if (tokens.length === 0) return;
-      await this.push.enviar(
-        tokens.map((to) => ({ to, title: titulo, body: cuerpo, data })),
-      );
+      for (const [rolDestino, ids] of grupos.entries()) {
+        const tokens = await this.uow.run((tx) =>
+          this.dispositivoRepo.tokensDeUsuarios(tx, ids),
+        );
+        if (tokens.length === 0) continue;
+        const data: Record<string, unknown> = {
+          tipo: 'EVENTO_OFICIAL_CREADO',
+          referencia_id: evento.eventoId,
+          ...(rolDestino ? { rol_destino: rolDestino } : {}),
+        };
+        await this.push.enviar(
+          tokens.map((to) => ({ to, title: titulo, body: cuerpo, data })),
+        );
+      }
     };
   }
 
-  /**
-   * GLOBAL (decanatoIds vacío) → todos los usuarios excepto el autor.
-   * Audiencia específica → usuarios cuyo `decanato_id` está en la lista,
-   * excepto el autor.
-   */
   private async resolveDestinatarios(
     tx: DbTx,
     autorId: string,
     decanatoIds: number[],
-  ): Promise<string[]> {
-    const esGlobal = decanatoIds.length === 0;
-    if (esGlobal) {
+  ): Promise<DestinatarioNotificacion[]> {
+    if (decanatoIds.length === 0) {
       const r = await tx.query<{ id: string }>(
         'SELECT id FROM usuarios WHERE id <> $1',
         [autorId],
       );
-      return r.rows.map((row) => row.id);
+      return r.rows.map((row) => ({ usuarioId: row.id, rolDestino: null }));
     }
-    const r = await tx.query<{ id: string }>(
-      'SELECT id FROM usuarios WHERE id <> $1 AND decanato_id = ANY($2::int[])',
+
+    const r = await tx.query<PerfilDestinatarioRow>(
+      `SELECT
+         up.usuario_id,
+         r.nombre AS rol,
+         (up.decanato_id = ANY($2::int[])) AS coincide
+       FROM usuario_perfiles up
+       JOIN roles r ON r.id = up.rol_id
+       WHERE up.usuario_id <> $1
+         AND EXISTS (
+           SELECT 1
+             FROM usuario_perfiles up2
+            WHERE up2.usuario_id = up.usuario_id
+              AND up2.decanato_id = ANY($2::int[])
+         )`,
       [autorId, decanatoIds],
     );
-    return r.rows.map((row) => row.id);
+
+    const porUsuario = new Map<string, { rol: Role; coincide: boolean }[]>();
+    for (const row of r.rows) {
+      const lista = porUsuario.get(row.usuario_id) ?? [];
+      lista.push({ rol: row.rol, coincide: row.coincide });
+      porUsuario.set(row.usuario_id, lista);
+    }
+
+    const resultado: DestinatarioNotificacion[] = [];
+    for (const [usuarioId, perfiles] of porUsuario.entries()) {
+      resultado.push({
+        usuarioId,
+        rolDestino: elegirRolDestino(perfiles),
+      });
+    }
+    return resultado;
   }
 }

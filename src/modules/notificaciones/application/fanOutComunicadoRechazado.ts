@@ -38,9 +38,14 @@ export class FanOutComunicadoRechazado {
       titulo,
       cuerpo,
       referenciaId: evento.comunicadoId,
+      rolDestino: 'COMUNICADOR',
     });
 
-    const data = { tipo: 'COMUNICADO_RECHAZADO', referencia_id: evento.comunicadoId };
+    const data = {
+      tipo: 'COMUNICADO_RECHAZADO',
+      referencia_id: evento.comunicadoId,
+      rol_destino: 'COMUNICADOR',
+    };
 
     return async () => {
       const tokens = await this.uow.run((tx) =>

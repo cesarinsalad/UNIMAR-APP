@@ -464,24 +464,24 @@ describe.skipIf(!RUN_DB_TESTS)('Segmentación 3 niveles en PostgresComunicadoRep
       });
 
       const espMixto = await c.query<{ count: number }>(
-        `SELECT count(*)::int AS count
-           FROM usuarios usr
-           JOIN roles r ON r.id = usr.rol_id
+        `SELECT count(DISTINCT up.usuario_id)::int AS count
+           FROM usuario_perfiles up
+           JOIN roles r ON r.id = up.rol_id
           WHERE r.nombre IN ('ESTUDIANTE', 'PROFESOR', 'PERSONAL')
             AND (
-              (usr.decanato_id = 5 AND usr.carrera_id = 10)
-              OR usr.decanato_id = 6
+              (up.decanato_id = 5 AND up.carrera_id = 10)
+              OR up.decanato_id = 6
             )`,
       );
 
       const espAviso = await c.query<{ count: number }>(
-        `SELECT count(*)::int AS count
-           FROM usuarios usr
-           JOIN roles r ON r.id = usr.rol_id
+        `SELECT count(DISTINCT up.usuario_id)::int AS count
+           FROM usuario_perfiles up
+           JOIN roles r ON r.id = up.rol_id
           WHERE r.nombre = 'ESTUDIANTE'
-            AND usr.decanato_id = 5
-            AND usr.carrera_id = 10
-            AND (usr.es_egresado = true OR usr.trimestre = 12)`,
+            AND up.decanato_id = 5
+            AND up.carrera_id = 10
+            AND (up.es_egresado = true OR up.trimestre = 12)`,
       );
 
       await setClaims(c, claimsFor(u.adminId, 'ADMIN', null, 'Admin'));

@@ -7,6 +7,7 @@ import { UnauthorizedError } from '../errors';
  */
 export interface Claims extends Record<string, unknown> {
   sub: string;
+  perfil_id?: string;
   role: string;
   decanato_id: number | null;
   carrera_id?: number | null;
@@ -36,6 +37,7 @@ export class JwtService implements IJwtService {
     return jwt.sign(
       {
         sub: claims.sub,
+        ...(claims.perfil_id ? { perfil_id: claims.perfil_id } : {}),
         role: claims.role,
         decanato_id: claims.decanato_id,
         carrera_id: claims.carrera_id ?? null,
@@ -62,6 +64,7 @@ export class JwtService implements IJwtService {
 
     return {
       sub: String(decoded.sub),
+      ...(typeof decoded.perfil_id === 'string' ? { perfil_id: decoded.perfil_id } : {}),
       role: decoded.role,
       decanato_id: typeof decoded.decanato_id === 'number' ? decoded.decanato_id : null,
       carrera_id: typeof decoded.carrera_id === 'number' ? decoded.carrera_id : null,

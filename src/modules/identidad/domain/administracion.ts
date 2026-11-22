@@ -15,8 +15,19 @@ export const ROLES_SIN_DECANATO: readonly Role[] = [
   'ADMIN_SISTEMA',
 ] as const;
 
+/** Roles con acceso a la plataforma web (/gestion o /admin). */
+export const ROLES_WEB: readonly Role[] = [
+  'COMUNICADOR',
+  'ADMIN',
+  'ADMIN_SISTEMA',
+] as const;
+
 export function requiereDecanato(rol: Role): boolean {
   return ROLES_CON_DECANATO.includes(rol);
+}
+
+export function esRolWeb(rol: Role): boolean {
+  return ROLES_WEB.includes(rol);
 }
 
 /**
@@ -33,6 +44,65 @@ export function validarAsignacionRolDecanato(rol: Role, decanatoId: number | nul
   }
 }
 
+export interface PerfilUsuario {
+  id: string;
+  rol: Role;
+  decanatoId: number | null;
+  decanatoNombre: string | null;
+  carreraId: number | null;
+  trimestre: number | null;
+  esEgresado: boolean;
+  esPrincipal: boolean;
+}
+
+export interface PerfilAsignacionInput {
+  rol: Role;
+  decanatoId: number | null;
+  esPrincipal: boolean;
+}
+
+/**
+ * Reglas de combinación multi-perfil:
+ * - Al menos 1 perfil.
+ * - Máximo 1 perfil por tipo de rol.
+ * - `ADMIN_SISTEMA` es exclusivo (no puede combinarse con ningún otro rol).
+ * - Exactamente 1 perfil principal (`esPrincipal: true`).
+ * - Cada perfil cumple la regla rol ↔ decanato.
+ */
+export function validarPerfilesAsignacion(perfiles: readonly PerfilAsignacionInput[]): void {
+  if (perfiles.length === 0) {
+    throw new BadRequestError('Debe asignarse al menos un rol');
+  }
+
+  const rolesVistos = new Set<Role>();
+  let principales = 0;
+  let tieneAdminSistema = false;
+
+  for (const perfil of perfiles) {
+    if (rolesVistos.has(perfil.rol)) {
+      throw new BadRequestError('No se puede asignar el mismo rol más de una vez');
+    }
+    rolesVistos.add(perfil.rol);
+    if (perfil.rol === 'ADMIN_SISTEMA') {
+      tieneAdminSistema = true;
+    }
+    if (perfil.esPrincipal) {
+      principales += 1;
+    }
+    validarAsignacionRolDecanato(perfil.rol, perfil.decanatoId);
+  }
+
+  if (tieneAdminSistema && perfiles.length > 1) {
+    throw new BadRequestError(
+      'El rol ADMIN_SISTEMA es exclusivo y no puede combinarse con otros roles',
+    );
+  }
+
+  if (principales !== 1) {
+    throw new BadRequestError('Debe indicarse exactamente un perfil principal');
+  }
+}
+
 export interface UsuarioAdmin {
   id: string;
   cedula: string;
@@ -41,6 +111,7 @@ export interface UsuarioAdmin {
   rol: Role;
   decanatoId: number | null;
   decanatoNombre: string | null;
+  perfiles: PerfilUsuario[];
   createdAt: string;
 }
 
@@ -71,13 +142,11 @@ export interface CrearUsuarioAdminInput {
   cedula: string;
   nombre: string;
   email: string | null;
-  rol: Role;
-  decanatoId: number | null;
+  perfiles: PerfilAsignacionInput[];
 }
 
 export interface ActualizarUsuarioAdminInput {
-  rol?: Role;
-  decanatoId?: number | null;
+  perfiles?: PerfilAsignacionInput[];
   nombre?: string;
   email?: string | null;
 }

@@ -293,7 +293,7 @@ function nombrePorCedula(cedula: string): string {
   // En producción este mapeo vendría de UNIMAR.
   const map: Record<string, string> = {
     '20123456': 'Ana Administradora',
-    '17420667': 'Flavio Rosales (Comunicador)',
+    '17420667': 'Flavio Rosales',
     '30065516': 'César García',
   };
   return map[cedula] ?? `Estudiante ${cedula}`;

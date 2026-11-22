@@ -9,7 +9,9 @@ import type {
   IPreferenciasRepository,
   IUsuarioRepository,
   ListaUsuariosAdmin,
+  PerfilAsignacionInput,
   PerfilUniversitario,
+  PerfilUsuario,
   PreferenciasUsuario,
   ResumenRol,
   Usuario,
@@ -39,6 +41,18 @@ interface UsuarioAdminRow {
   created_at: Date | string;
 }
 
+interface PerfilRow {
+  id: string;
+  usuario_id: string;
+  rol: Role;
+  decanato_id: number | null;
+  decanato_nombre: string | null;
+  carrera_id: number | null;
+  trimestre: number | null;
+  es_egresado: boolean;
+  es_principal: boolean;
+}
+
 const SELECT_USUARIO_ADMIN = `
   SELECT
     u.id,
@@ -54,28 +68,85 @@ const SELECT_USUARIO_ADMIN = `
   LEFT JOIN decanatos d ON d.id = u.decanato_id
 `;
 
-function mapUsuarioAdmin(row: UsuarioAdminRow): UsuarioAdmin {
+const SELECT_PERFILES_POR_USUARIOS = `
+  SELECT
+    up.id,
+    up.usuario_id,
+    r.nombre AS rol,
+    up.decanato_id,
+    d.nombre AS decanato_nombre,
+    up.carrera_id,
+    up.trimestre,
+    up.es_egresado,
+    up.es_principal
+  FROM usuario_perfiles up
+  JOIN roles r ON r.id = up.rol_id
+  LEFT JOIN decanatos d ON d.id = up.decanato_id
+  WHERE up.usuario_id = ANY($1::uuid[])
+  ORDER BY up.es_principal DESC,
+    CASE r.nombre
+      WHEN 'ADMIN_SISTEMA' THEN 0
+      WHEN 'ADMIN' THEN 1
+      WHEN 'COMUNICADOR' THEN 2
+      WHEN 'PROFESOR' THEN 3
+      WHEN 'PERSONAL' THEN 4
+      ELSE 5
+    END,
+    up.created_at ASC
+`;
+
+function mapPerfilRow(row: PerfilRow): PerfilUsuario {
+  return {
+    id: row.id,
+    rol: row.rol,
+    decanatoId: row.decanato_id,
+    decanatoNombre: row.decanato_nombre,
+    carreraId: row.carrera_id,
+    trimestre: row.trimestre,
+    esEgresado: row.es_egresado,
+    esPrincipal: row.es_principal,
+  };
+}
+
+function mapUsuarioAdmin(row: UsuarioAdminRow, perfiles: PerfilUsuario[]): UsuarioAdmin {
+  const principal = perfiles.find((p) => p.esPrincipal) ?? perfiles[0];
   return {
     id: row.id,
     cedula: row.cedula,
     nombre: row.nombre,
     email: row.email,
-    rol: row.rol,
-    decanatoId: row.decanato_id,
-    decanatoNombre: row.decanato_nombre,
+    rol: principal?.rol ?? row.rol,
+    decanatoId: principal ? principal.decanatoId : row.decanato_id,
+    decanatoNombre: principal ? principal.decanatoNombre : row.decanato_nombre,
+    perfiles,
     createdAt:
       row.created_at instanceof Date ? row.created_at.toISOString() : String(row.created_at),
   };
 }
 
+function perfilesIguales(
+  actuales: readonly PerfilUsuario[],
+  nuevos: readonly PerfilAsignacionInput[],
+): boolean {
+  if (actuales.length !== nuevos.length) return false;
+  const porRol = new Map(actuales.map((p) => [p.rol, p]));
+  for (const n of nuevos) {
+    const a = porRol.get(n.rol);
+    if (!a || a.decanatoId !== n.decanatoId || a.esPrincipal !== n.esPrincipal) {
+      return false;
+    }
+  }
+  return true;
+}
+
 /**
  * Implementación de IUsuarioRepository sobre PostgreSQL.
  *
- * Detalle clave del upsert: `ON CONFLICT (cedula) DO UPDATE` actualiza nombre,
- * decanato (solo si el usuario es ESTUDIANTE) y email, pero **nunca toca `rol_id`**.
- * Los roles distintos de ESTUDIANTE (PROFESOR, PERSONAL, COMUNICADOR, ADMIN,
- * ADMIN_SISTEMA) los pre-aprovisiona el sistema (seed o administración), y también
- * conservan su `decanato_id` asignado ante un login posterior.
+ * Detalle clave del upsert: `ON CONFLICT (cedula) DO UPDATE` actualiza nombre y
+ * email en `usuarios`, y sincroniza `decanato_id`, `carrera_id`, `trimestre` y
+ * `es_egresado` **únicamente** en el perfil `ESTUDIANTE` dentro de
+ * `usuario_perfiles` (si existe). Los perfiles no-estudiante conservan siempre
+ * su rol y adscripción decanal.
  */
 export class PostgresUsuarioRepository
   implements
@@ -84,51 +155,76 @@ export class PostgresUsuarioRepository
     ISuscriptoresRecordatorioCuotas,
     IAdminUsuariosRepository
 {
+  private async cargarPerfilesPorUsuarios(
+    tx: DbTx,
+    usuarioIds: string[],
+  ): Promise<Map<string, PerfilUsuario[]>> {
+    const mapa = new Map<string, PerfilUsuario[]>();
+    if (usuarioIds.length === 0) return mapa;
+    const result = await tx.query<PerfilRow>(SELECT_PERFILES_POR_USUARIOS, [usuarioIds]);
+    for (const row of result.rows) {
+      const lista = mapa.get(row.usuario_id) ?? [];
+      lista.push(mapPerfilRow(row));
+      mapa.set(row.usuario_id, lista);
+    }
+    return mapa;
+  }
+
+  async listarPerfilesUsuario(tx: DbTx, usuarioId: string): Promise<PerfilUsuario[]> {
+    const mapa = await this.cargarPerfilesPorUsuarios(tx, [usuarioId]);
+    return mapa.get(usuarioId) ?? [];
+  }
+
+  async obtenerUsuarioConPerfiles(tx: DbTx, usuarioId: string): Promise<Usuario | null> {
+    const result = await tx.query<UsuarioRow>(
+      `SELECT
+         u.id,
+         u.cedula,
+         u.nombre,
+         r.nombre AS rol_nombre,
+         u.decanato_id,
+         u.carrera_id,
+         u.trimestre,
+         u.es_egresado,
+         u.preferencias
+       FROM usuarios u
+       JOIN roles r ON r.id = u.rol_id
+      WHERE u.id = $1`,
+      [usuarioId],
+    );
+    const row = result.rows[0];
+    if (!row) return null;
+
+    const perfiles = await this.listarPerfilesUsuario(tx, row.id);
+    const principal = perfiles.find((p) => p.esPrincipal) ?? perfiles[0];
+
+    return {
+      id: row.id,
+      cedula: row.cedula,
+      nombre: row.nombre,
+      rolNombre: principal?.rol ?? row.rol_nombre,
+      decanatoId: principal ? principal.decanatoId : row.decanato_id,
+      carreraId: principal ? principal.carreraId : row.carrera_id,
+      trimestre: principal ? principal.trimestre : row.trimestre,
+      esEgresado: principal ? principal.esEgresado : row.es_egresado,
+      preferencias: row.preferencias,
+      perfiles,
+    };
+  }
+
   async upsertDesdePerfil(tx: DbTx, perfil: PerfilUniversitario): Promise<Usuario> {
     const esEgresado = perfil.esEgresado ?? null;
     const trimestre = esEgresado === true ? null : (perfil.trimestre ?? null);
     const carreraId = perfil.carreraId ?? null;
 
-    const result = await tx.query<UsuarioRow>(
+    const result = await tx.query<{ id: string; xmax: string }>(
       `
       INSERT INTO usuarios (cedula, nombre, decanato_id, email, rol_id, carrera_id, trimestre, es_egresado)
       VALUES ($1, $2, $3, $4, (SELECT id FROM roles WHERE nombre = 'ESTUDIANTE'), $5, $6, COALESCE($7::boolean, false))
       ON CONFLICT (cedula) DO UPDATE
         SET nombre = EXCLUDED.nombre,
-            decanato_id = CASE
-              WHEN (SELECT nombre FROM roles WHERE id = usuarios.rol_id) = 'ESTUDIANTE'
-                THEN COALESCE(EXCLUDED.decanato_id, usuarios.decanato_id)
-              ELSE usuarios.decanato_id
-            END,
-            carrera_id = CASE
-              WHEN (SELECT nombre FROM roles WHERE id = usuarios.rol_id) = 'ESTUDIANTE'
-                THEN COALESCE(EXCLUDED.carrera_id, usuarios.carrera_id)
-              ELSE usuarios.carrera_id
-            END,
-            trimestre = CASE
-              WHEN (SELECT nombre FROM roles WHERE id = usuarios.rol_id) = 'ESTUDIANTE'
-                THEN CASE
-                  WHEN COALESCE($7::boolean, usuarios.es_egresado) THEN NULL
-                  ELSE COALESCE(EXCLUDED.trimestre, usuarios.trimestre)
-                END
-              ELSE usuarios.trimestre
-            END,
-            es_egresado = CASE
-              WHEN (SELECT nombre FROM roles WHERE id = usuarios.rol_id) = 'ESTUDIANTE'
-                THEN COALESCE($7::boolean, usuarios.es_egresado)
-              ELSE usuarios.es_egresado
-            END,
             email = COALESCE(EXCLUDED.email, usuarios.email)
-      RETURNING
-        id,
-        cedula,
-        nombre,
-        (SELECT nombre FROM roles WHERE id = usuarios.rol_id) AS rol_nombre,
-        decanato_id,
-        carrera_id,
-        trimestre,
-        es_egresado,
-        preferencias
+      RETURNING id, xmax::text
       `,
       [
         perfil.cedula,
@@ -141,22 +237,52 @@ export class PostgresUsuarioRepository
       ],
     );
 
-    const row = result.rows[0];
-    if (!row) {
+    const inserted = result.rows[0];
+    if (!inserted) {
       throw new Error('upsertDesdePerfil no devolvió fila');
     }
 
-    return {
-      id: row.id,
-      cedula: row.cedula,
-      nombre: row.nombre,
-      rolNombre: row.rol_nombre,
-      decanatoId: row.decanato_id,
-      carreraId: row.carrera_id,
-      trimestre: row.trimestre,
-      esEgresado: row.es_egresado,
-      preferencias: row.preferencias,
-    };
+    // xmax <> '0' indica que fue UPDATE (usuario ya existente): sincronizamos
+    // únicamente su perfil ESTUDIANTE si lo posee, sin tocar otros perfiles.
+    if (inserted.xmax !== '0') {
+      const syncEst = await tx.query<{ es_principal: boolean }>(
+        `UPDATE usuario_perfiles up
+            SET decanato_id = COALESCE($2, up.decanato_id),
+                carrera_id = COALESCE($3, up.carrera_id),
+                trimestre = CASE
+                  WHEN COALESCE($5::boolean, up.es_egresado) THEN NULL
+                  ELSE COALESCE($4, up.trimestre)
+                END,
+                es_egresado = COALESCE($5::boolean, up.es_egresado)
+           FROM roles r
+          WHERE up.usuario_id = $1
+            AND r.id = up.rol_id
+            AND r.nombre = 'ESTUDIANTE'
+         RETURNING up.es_principal`,
+        [inserted.id, perfil.decanatoId, carreraId, trimestre, esEgresado],
+      );
+
+      if (syncEst.rows[0]?.es_principal) {
+        await tx.query(
+          `UPDATE usuarios u
+              SET decanato_id = up.decanato_id,
+                  carrera_id = up.carrera_id,
+                  trimestre = up.trimestre,
+                  es_egresado = up.es_egresado
+             FROM usuario_perfiles up
+            WHERE u.id = $1
+              AND up.usuario_id = u.id
+              AND up.es_principal = true`,
+          [inserted.id],
+        );
+      }
+    }
+
+    const usuario = await this.obtenerUsuarioConPerfiles(tx, inserted.id);
+    if (!usuario) {
+      throw new Error('upsertDesdePerfil no pudo recuperar el usuario');
+    }
+    return usuario;
   }
 
   /**
@@ -238,9 +364,14 @@ export class PostgresUsuarioRepository
     const result = await tx.query<{ id: string }>(
       `SELECT u.id
          FROM usuarios u
-         JOIN roles r ON r.id = u.rol_id
-        WHERE r.nombre = 'ESTUDIANTE'
-          AND (u.preferencias -> 'recordatorio_cuotas') = 'true'::jsonb`,
+        WHERE (u.preferencias -> 'recordatorio_cuotas') = 'true'::jsonb
+          AND EXISTS (
+            SELECT 1
+              FROM usuario_perfiles up
+              JOIN roles r ON r.id = up.rol_id
+             WHERE up.usuario_id = u.id
+               AND r.nombre = 'ESTUDIANTE'
+          )`,
     );
     return result.rows.map((row) => row.id);
   }
@@ -257,13 +388,41 @@ export class PostgresUsuarioRepository
         `(u.nombre ILIKE ${p} ESCAPE '\\' OR u.cedula ILIKE ${p} ESCAPE '\\' OR COALESCE(u.email, '') ILIKE ${p} ESCAPE '\\')`,
       );
     }
-    if (filtro.rol) {
+    if (filtro.rol && filtro.decanatoId !== undefined) {
+      params.push(filtro.rol, filtro.decanatoId);
+      const rolParam = `$${params.length - 1}`;
+      const decParam = `$${params.length}`;
+      where.push(
+        `EXISTS (
+           SELECT 1
+             FROM usuario_perfiles up
+             JOIN roles rp ON rp.id = up.rol_id
+            WHERE up.usuario_id = u.id
+              AND rp.nombre = ${rolParam}
+              AND up.decanato_id = ${decParam}
+         )`,
+      );
+    } else if (filtro.rol) {
       params.push(filtro.rol);
-      where.push(`r.nombre = $${params.length}`);
-    }
-    if (filtro.decanatoId !== undefined) {
+      where.push(
+        `EXISTS (
+           SELECT 1
+             FROM usuario_perfiles up
+             JOIN roles rp ON rp.id = up.rol_id
+            WHERE up.usuario_id = u.id
+              AND rp.nombre = $${params.length}
+         )`,
+      );
+    } else if (filtro.decanatoId !== undefined) {
       params.push(filtro.decanatoId);
-      where.push(`u.decanato_id = $${params.length}`);
+      where.push(
+        `EXISTS (
+           SELECT 1
+             FROM usuario_perfiles up
+            WHERE up.usuario_id = u.id
+              AND up.decanato_id = $${params.length}
+         )`,
+      );
     }
 
     const whereSql = where.length > 0 ? `WHERE ${where.join(' AND ')}` : '';
@@ -271,7 +430,6 @@ export class PostgresUsuarioRepository
     const countResult = await tx.query<{ total: number }>(
       `SELECT COUNT(*)::int AS total
          FROM usuarios u
-         JOIN roles r ON r.id = u.rol_id
         ${whereSql}`,
       params,
     );
@@ -296,21 +454,33 @@ export class PostgresUsuarioRepository
       [...params, filtro.limit, filtro.offset],
     );
 
+    const perfilesMap = await this.cargarPerfilesPorUsuarios(
+      tx,
+      rowsResult.rows.map((r) => r.id),
+    );
+
     return {
-      items: rowsResult.rows.map(mapUsuarioAdmin),
+      items: rowsResult.rows.map((row) => mapUsuarioAdmin(row, perfilesMap.get(row.id) ?? [])),
       total: countResult.rows[0]?.total ?? 0,
     };
   }
 
   async contarPorRol(tx: DbTx): Promise<ResumenRol[]> {
     const result = await tx.query<{ rol: Role; total: number }>(
-      `SELECT r.nombre AS rol, COUNT(u.id)::int AS total
+      `SELECT r.nombre AS rol, COUNT(DISTINCT up.usuario_id)::int AS total
          FROM roles r
-         LEFT JOIN usuarios u ON u.rol_id = r.id
+         LEFT JOIN usuario_perfiles up ON up.rol_id = r.id
         GROUP BY r.id, r.nombre
         ORDER BY r.id ASC`,
     );
     return result.rows;
+  }
+
+  async contarTotalUsuarios(tx: DbTx): Promise<number> {
+    const result = await tx.query<{ total: number }>(
+      'SELECT COUNT(*)::int AS total FROM usuarios',
+    );
+    return result.rows[0]?.total ?? 0;
   }
 
   async obtenerUsuarioPorId(tx: DbTx, id: string): Promise<UsuarioAdmin | null> {
@@ -320,17 +490,20 @@ export class PostgresUsuarioRepository
       [id],
     );
     const row = result.rows[0];
-    return row ? mapUsuarioAdmin(row) : null;
+    if (!row) return null;
+    const perfiles = await this.listarPerfilesUsuario(tx, id);
+    return mapUsuarioAdmin(row, perfiles);
   }
 
   async crearUsuario(tx: DbTx, input: CrearUsuarioAdminInput): Promise<UsuarioAdmin> {
+    const principal = input.perfiles.find((p) => p.esPrincipal) ?? input.perfiles[0]!;
     let insertedId: string;
     try {
       const result = await tx.query<{ id: string }>(
         `INSERT INTO usuarios (cedula, nombre, email, rol_id, decanato_id)
          VALUES ($1, $2, $3, (SELECT id FROM roles WHERE nombre = $4), $5)
          RETURNING id`,
-        [input.cedula, input.nombre, input.email, input.rol, input.decanatoId],
+        [input.cedula, input.nombre, input.email, principal.rol, principal.decanatoId],
       );
       insertedId = result.rows[0]!.id;
     } catch (err) {
@@ -338,6 +511,15 @@ export class PostgresUsuarioRepository
         throw new ConflictError('Ya existe un usuario registrado con esa cédula');
       }
       throw err;
+    }
+
+    for (const perfil of input.perfiles) {
+      if (perfil.rol === principal.rol) continue;
+      await tx.query(
+        `INSERT INTO usuario_perfiles (usuario_id, rol_id, decanato_id, es_principal)
+         VALUES ($1, (SELECT id FROM roles WHERE nombre = $2), $3, false)`,
+        [insertedId, perfil.rol, perfil.decanatoId],
+      );
     }
 
     const creado = await this.obtenerUsuarioPorId(tx, insertedId);
@@ -351,25 +533,73 @@ export class PostgresUsuarioRepository
     tx: DbTx,
     id: string,
     cambios: {
-      rol: Role;
-      decanatoId: number | null;
+      perfiles: PerfilAsignacionInput[];
       nombre: string;
       email: string | null;
     },
   ): Promise<UsuarioAdmin> {
-    const result = await tx.query<{ id: string }>(
-      `UPDATE usuarios
-          SET rol_id = (SELECT id FROM roles WHERE nombre = $2),
-              decanato_id = $3,
-              nombre = $4,
-              email = $5
-        WHERE id = $1
-       RETURNING id`,
-      [id, cambios.rol, cambios.decanatoId, cambios.nombre, cambios.email],
-    );
-    if (!result.rows[0]) {
+    const existe = await tx.query<{ id: string }>('SELECT id FROM usuarios WHERE id = $1', [id]);
+    if (!existe.rows[0]) {
       throw new NotFoundError('Usuario no encontrado');
     }
+
+    const perfilesActuales = await this.listarPerfilesUsuario(tx, id);
+
+    if (!perfilesIguales(perfilesActuales, cambios.perfiles)) {
+      const rolesNuevos = cambios.perfiles.map((p) => p.rol);
+
+      await tx.query(
+        `DELETE FROM usuario_perfiles up
+          USING roles r
+          WHERE up.usuario_id = $1
+            AND r.id = up.rol_id
+            AND NOT (r.nombre = ANY($2::text[]))`,
+        [id, rolesNuevos],
+      );
+
+      await tx.query('UPDATE usuario_perfiles SET es_principal = false WHERE usuario_id = $1', [id]);
+
+      for (const perfil of cambios.perfiles) {
+        await tx.query(
+          `INSERT INTO usuario_perfiles (usuario_id, rol_id, decanato_id, es_principal)
+           VALUES ($1, (SELECT id FROM roles WHERE nombre = $2), $3, $4)
+           ON CONFLICT (usuario_id, rol_id) DO UPDATE
+             SET decanato_id = EXCLUDED.decanato_id,
+                 es_principal = EXCLUDED.es_principal,
+                 carrera_id = CASE
+                   WHEN usuario_perfiles.decanato_id IS DISTINCT FROM EXCLUDED.decanato_id
+                     THEN NULL
+                   ELSE usuario_perfiles.carrera_id
+                 END`,
+          [id, perfil.rol, perfil.decanatoId, perfil.esPrincipal],
+        );
+      }
+
+      await tx.query(
+        `UPDATE usuarios u
+            SET rol_id = up.rol_id,
+                decanato_id = up.decanato_id,
+                carrera_id = up.carrera_id,
+                trimestre = up.trimestre,
+                es_egresado = up.es_egresado,
+                nombre = $2,
+                email = $3
+           FROM usuario_perfiles up
+          WHERE u.id = $1
+            AND up.usuario_id = u.id
+            AND up.es_principal = true`,
+        [id, cambios.nombre, cambios.email],
+      );
+    } else {
+      await tx.query(
+        `UPDATE usuarios
+            SET nombre = $2,
+                email = $3
+          WHERE id = $1`,
+        [id, cambios.nombre, cambios.email],
+      );
+    }
+
     const actualizado = await this.obtenerUsuarioPorId(tx, id);
     if (!actualizado) {
       throw new NotFoundError('Usuario no encontrado');
@@ -379,9 +609,9 @@ export class PostgresUsuarioRepository
 
   async contarUsuariosPorRol(tx: DbTx, rol: Role): Promise<number> {
     const result = await tx.query<{ total: number }>(
-      `SELECT COUNT(*)::int AS total
-         FROM usuarios u
-         JOIN roles r ON r.id = u.rol_id
+      `SELECT COUNT(DISTINCT up.usuario_id)::int AS total
+         FROM usuario_perfiles up
+         JOIN roles r ON r.id = up.rol_id
         WHERE r.nombre = $1`,
       [rol],
     );

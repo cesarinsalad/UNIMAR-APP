@@ -38,13 +38,16 @@ export class FanOutNotaPublicada {
       titulo,
       cuerpo,
       referenciaId: evento.materiaId,
+      rolDestino: 'ESTUDIANTE',
     });
 
     const data = {
       tipo: 'NOTA_PUBLICADA',
+      referencia_id: evento.materiaId,
       materia_id: evento.materiaId,
       nota: evento.nota,
       periodo: evento.periodo,
+      rol_destino: 'ESTUDIANTE',
     };
 
     return async () => {

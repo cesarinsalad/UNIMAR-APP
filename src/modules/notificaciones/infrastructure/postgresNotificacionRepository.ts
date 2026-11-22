@@ -1,4 +1,6 @@
 import type { DbTx } from '../../../shared/kernel/db';
+import type { DestinatarioNotificacion } from '../../../shared/kernel/notificacion';
+import type { Role } from '../../../shared/security/rbac';
 import type { Notificacion, TipoNotificacion } from '../domain/notificacion';
 import type { INotificacionRepository } from '../domain/ports';
 
@@ -9,6 +11,7 @@ interface NotificacionRow {
   titulo: string;
   cuerpo: string;
   referencia_id: string | null;
+  rol_destino: Role | null;
   leida: boolean;
   created_at: Date;
 }
@@ -21,6 +24,7 @@ function mapRow(row: NotificacionRow): Notificacion {
     titulo: row.titulo,
     cuerpo: row.cuerpo,
     referenciaId: row.referencia_id,
+    rolDestino: row.rol_destino ?? null,
     leida: row.leida,
     createdAt: row.created_at,
   };
@@ -41,7 +45,7 @@ export class PostgresNotificacionRepository implements INotificacionRepository {
   ): Promise<Notificacion[]> {
     const where = filtro.soloNoLeidas ? 'WHERE leida = false' : '';
     const result = await tx.query<NotificacionRow>(
-      `SELECT id, usuario_id, tipo, titulo, cuerpo, referencia_id, leida, created_at
+      `SELECT id, usuario_id, tipo, titulo, cuerpo, referencia_id, rol_destino, leida, created_at
          FROM notificaciones
          ${where}
          ORDER BY created_at DESC
@@ -63,7 +67,7 @@ export class PostgresNotificacionRepository implements INotificacionRepository {
       `UPDATE notificaciones
           SET leida = true
         WHERE id = $1
-        RETURNING id, usuario_id, tipo, titulo, cuerpo, referencia_id, leida, created_at`,
+        RETURNING id, usuario_id, tipo, titulo, cuerpo, referencia_id, rol_destino, leida, created_at`,
       [id],
     );
     return result.rows[0] ? mapRow(result.rows[0]) : null;
@@ -93,22 +97,37 @@ export class PostgresNotificacionRepository implements INotificacionRepository {
       titulo: string;
       cuerpo: string;
       referenciaId: string | null;
+      rolDestino?: Role | null;
+      destinatariosConRol?: DestinatarioNotificacion[];
     },
   ): Promise<void> {
+    if (input.destinatariosConRol && input.destinatariosConRol.length > 0) {
+      const ids = input.destinatariosConRol.map((d) => d.usuarioId);
+      const roles = input.destinatariosConRol.map((d) => d.rolDestino);
+      await tx.query(
+        `INSERT INTO notificaciones (usuario_id, tipo, titulo, cuerpo, referencia_id, rol_destino)
+         SELECT u_id, $2, $3, $4, $5, rol_dest
+           FROM unnest($1::uuid[], $6::text[]) AS t(u_id, rol_dest)`,
+        [ids, input.tipo, input.titulo, input.cuerpo, input.referenciaId, roles],
+      );
+      return;
+    }
+
     if (input.usuarioIds.length === 0) return;
     // Un solo INSERT con `unnest` por cada columna variable; es eficiente y se
     // ejecuta bajo la misma transacción con los claims del publicador.
     // La política de INSERT es `WITH CHECK(true)` a propósito, así el fan-out
     // puede crear filas para usuarios que no son el publicador.
     await tx.query(
-      `INSERT INTO notificaciones (usuario_id, tipo, titulo, cuerpo, referencia_id)
-       SELECT unnest($1::uuid[]), $2, $3, $4, $5`,
+      `INSERT INTO notificaciones (usuario_id, tipo, titulo, cuerpo, referencia_id, rol_destino)
+       SELECT unnest($1::uuid[]), $2, $3, $4, $5, $6`,
       [
         input.usuarioIds,
         input.tipo,
         input.titulo,
         input.cuerpo,
         input.referenciaId,
+        input.rolDestino ?? null,
       ],
     );
   }

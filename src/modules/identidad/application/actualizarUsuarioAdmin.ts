@@ -6,17 +6,33 @@ import {
 } from '../../../shared/errors';
 import type { UnitOfWork } from '../../../shared/kernel/unitOfWork';
 import type { Claims } from '../../../shared/security/jwt';
-import { requiereDecanato, validarAsignacionRolDecanato } from '../domain/administracion';
+import { validarPerfilesAsignacion } from '../domain/administracion';
 import type {
   ActualizarUsuarioAdminInput,
   IAdminUsuariosRepository,
+  PerfilAsignacionInput,
   UsuarioAdmin,
 } from '../domain/ports';
 
+function mismosPerfiles(
+  actuales: readonly PerfilAsignacionInput[],
+  nuevos: readonly PerfilAsignacionInput[],
+): boolean {
+  if (actuales.length !== nuevos.length) return false;
+  const mapa = new Map(actuales.map((p) => [p.rol, p]));
+  for (const n of nuevos) {
+    const a = mapa.get(n.rol);
+    if (!a || a.decanatoId !== n.decanatoId || a.esPrincipal !== n.esPrincipal) {
+      return false;
+    }
+  }
+  return true;
+}
+
 /**
- * Caso de uso: actualizar rol, decanato o datos de identidad de un usuario
- * existente (solo ADMIN_SISTEMA), con protección anti-autodegradación y
- * preservación de al menos un ADMIN_SISTEMA activo.
+ * Caso de uso: actualizar perfiles (roles/decanatos/principal) o datos de
+ * identidad de un usuario existente (solo ADMIN_SISTEMA), con protección
+ * anti-autodegradación y preservación de al menos un ADMIN_SISTEMA activo.
  */
 export class ActualizarUsuarioAdmin {
   constructor(
@@ -39,21 +55,29 @@ export class ActualizarUsuarioAdmin {
         throw new NotFoundError('Usuario no encontrado');
       }
 
-      const nuevoRol = input.rol ?? actual.rol;
-      const nuevoDecanatoId =
-        input.decanatoId !== undefined
-          ? input.decanatoId
-          : nuevoRol !== actual.rol && !requiereDecanato(nuevoRol)
-            ? null
-            : actual.decanatoId;
+      const perfilesActuales: PerfilAsignacionInput[] =
+        actual.perfiles.length > 0
+          ? actual.perfiles.map((p) => ({
+              rol: p.rol,
+              decanatoId: p.decanatoId,
+              esPrincipal: p.esPrincipal,
+            }))
+          : [{ rol: actual.rol, decanatoId: actual.decanatoId, esPrincipal: true }];
 
-      if (usuarioId === claims.sub && nuevoRol !== actual.rol) {
+      const nuevosPerfiles = input.perfiles ?? perfilesActuales;
+
+      if (usuarioId === claims.sub && !mismosPerfiles(perfilesActuales, nuevosPerfiles)) {
         throw new ForbiddenError(
           'No puedes cambiar tu propio rol de administrador del sistema',
         );
       }
 
-      if (actual.rol === 'ADMIN_SISTEMA' && nuevoRol !== 'ADMIN_SISTEMA') {
+      validarPerfilesAsignacion(nuevosPerfiles);
+
+      const teniaAdminSistema = perfilesActuales.some((p) => p.rol === 'ADMIN_SISTEMA');
+      const tendraAdminSistema = nuevosPerfiles.some((p) => p.rol === 'ADMIN_SISTEMA');
+
+      if (teniaAdminSistema && !tendraAdminSistema) {
         const totalAdmins = await this.repo.contarUsuariosPorRol(tx, 'ADMIN_SISTEMA');
         if (totalAdmins <= 1) {
           throw new ConflictError(
@@ -62,10 +86,14 @@ export class ActualizarUsuarioAdmin {
         }
       }
 
-      validarAsignacionRolDecanato(nuevoRol, nuevoDecanatoId);
-
-      if (nuevoDecanatoId !== null) {
-        const existe = await this.repo.existeDecanato(tx, nuevoDecanatoId);
+      const decanatoIds = new Set<number>();
+      for (const perfil of nuevosPerfiles) {
+        if (perfil.decanatoId !== null) {
+          decanatoIds.add(perfil.decanatoId);
+        }
+      }
+      for (const decanatoId of decanatoIds) {
+        const existe = await this.repo.existeDecanato(tx, decanatoId);
         if (!existe) {
           throw new BadRequestError('El decanato seleccionado no existe');
         }
@@ -81,8 +109,7 @@ export class ActualizarUsuarioAdmin {
           : actual.email;
 
       return this.repo.actualizarUsuario(tx, usuarioId, {
-        rol: nuevoRol,
-        decanatoId: nuevoDecanatoId,
+        perfiles: nuevosPerfiles,
         nombre: nuevoNombre,
         email: nuevoEmail,
       });

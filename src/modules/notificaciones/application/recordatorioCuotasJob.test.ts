@@ -145,6 +145,7 @@ describe('RecordatorioCuotasJob', () => {
       titulo: TITULO_RECORDATORIO_CUOTA,
       cuerpo: CUERPO_RECORDATORIO_CUOTA,
       referenciaId: null,
+      rolDestino: 'ESTUDIANTE',
     });
     expect(spies.tokensDeUsuarios).toHaveBeenCalledWith(fakeTx, ['u-1', 'u-2']);
     expect(spies.marcarEnviados).toHaveBeenCalledWith(fakeTx, '2026-11', ['u-1', 'u-2']);
@@ -153,13 +154,13 @@ describe('RecordatorioCuotasJob', () => {
         to: 'ExpoPushToken[u1]',
         title: TITULO_RECORDATORIO_CUOTA,
         body: CUERPO_RECORDATORIO_CUOTA,
-        data: { tipo: 'CUOTA_RECORDATORIO' },
+        data: { tipo: 'CUOTA_RECORDATORIO', rol_destino: 'ESTUDIANTE' },
       },
       {
         to: 'ExpoPushToken[u2]',
         title: TITULO_RECORDATORIO_CUOTA,
         body: CUERPO_RECORDATORIO_CUOTA,
-        data: { tipo: 'CUOTA_RECORDATORIO' },
+        data: { tipo: 'CUOTA_RECORDATORIO', rol_destino: 'ESTUDIANTE' },
       },
     ]);
     expect(orden).toEqual(['crearMasivo', 'marcarEnviados', 'push']);

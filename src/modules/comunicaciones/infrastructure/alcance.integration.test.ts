@@ -229,21 +229,61 @@ describe.skipIf(!RUN_DB_TESTS)('Repo Comunicados: alcance agregado', () => {
       const dec5 = rows.find((i) => i.titulo === `${marker} dec5`);
 
       const lectoresGlobal = await c.query<{ count: number }>(
-        `SELECT count(*)::int AS count
-           FROM usuarios u
-           JOIN roles r ON r.id = u.rol_id
+        `SELECT count(DISTINCT up.usuario_id)::int AS count
+           FROM usuario_perfiles up
+           JOIN roles r ON r.id = up.rol_id
           WHERE r.nombre IN ('ESTUDIANTE', 'PROFESOR', 'PERSONAL')`,
       );
       const lectoresDec5 = await c.query<{ count: number }>(
-        `SELECT count(*)::int AS count
-           FROM usuarios u
-           JOIN roles r ON r.id = u.rol_id
+        `SELECT count(DISTINCT up.usuario_id)::int AS count
+           FROM usuario_perfiles up
+           JOIN roles r ON r.id = up.rol_id
           WHERE r.nombre IN ('ESTUDIANTE', 'PROFESOR', 'PERSONAL')
-            AND u.decanato_id = 5`,
+            AND up.decanato_id = 5`,
       );
 
       expect(global?.audiencia).toBe(lectoresGlobal.rows[0]!.count);
       expect(dec5?.audiencia).toBe(lectoresDec5.rows[0]!.count);
+    });
+  });
+
+  it('audiencia_comunicado cuenta 1 sola vez a usuarios mixtos en global y en cada decanato aplicable', async () => {
+    await withTx(async (c) => {
+      const tx = c as unknown as DbTx;
+      const ts = Date.now();
+      const admin = await c.query<{ id: string }>(
+        "INSERT INTO usuarios (cedula, nombre, email, rol_id) VALUES ($1, 'Admin mix', $2, (SELECT id FROM roles WHERE nombre='ADMIN')) RETURNING id",
+        [`ALC-MIX-${ts}-A`, `alc-mix-${ts}-a@test.ve`],
+      );
+      const adminId = admin.rows[0]!.id;
+      await setClaims(c, adminId, 'ADMIN', null);
+
+      const marker = `ALC-MIX-${ts}`;
+      const globalId = await crearPublicado(c, `${marker} global`, adminId, null);
+      const dec5Id = await crearPublicado(c, `${marker} dec5`, adminId, 5);
+      const dec6Id = await crearPublicado(c, `${marker} dec6`, adminId, 6);
+
+      const antes = await repo.listarAlcanceComunicados(tx, 30);
+      const audAntesGlobal = antes.find((i) => i.id === globalId)!.audiencia;
+      const audAntesDec5 = antes.find((i) => i.id === dec5Id)!.audiencia;
+      const audAntesDec6 = antes.find((i) => i.id === dec6Id)!.audiencia;
+
+      await c.query("SELECT set_config('request.jwt.claims', '', true)");
+      const mix = await c.query<{ id: string }>(
+        "INSERT INTO usuarios (cedula, nombre, email, rol_id, decanato_id) VALUES ($1, 'Mixto', $2, (SELECT id FROM roles WHERE nombre='PROFESOR'), 5) RETURNING id",
+        [`ALC-MIX-${ts}-M`, `alc-mix-${ts}-m@test.ve`],
+      );
+      await c.query(
+        `INSERT INTO usuario_perfiles (usuario_id, rol_id, decanato_id, trimestre, es_principal)
+         VALUES ($1, (SELECT id FROM roles WHERE nombre='ESTUDIANTE'), 6, 2, false)`,
+        [mix.rows[0]!.id],
+      );
+
+      await setClaims(c, adminId, 'ADMIN', null);
+      const despues = await repo.listarAlcanceComunicados(tx, 30);
+      expect(despues.find((i) => i.id === globalId)!.audiencia).toBe(audAntesGlobal + 1);
+      expect(despues.find((i) => i.id === dec5Id)!.audiencia).toBe(audAntesDec5 + 1);
+      expect(despues.find((i) => i.id === dec6Id)!.audiencia).toBe(audAntesDec6 + 1);
     });
   });
 
@@ -270,13 +310,13 @@ describe.skipIf(!RUN_DB_TESTS)('Repo Comunicados: alcance agregado', () => {
       );
 
       const esperado = await c.query<{ count: number }>(
-        `SELECT count(*)::int AS count
-           FROM usuarios u
-           JOIN roles r ON r.id = u.rol_id
+        `SELECT count(DISTINCT up.usuario_id)::int AS count
+           FROM usuario_perfiles up
+           JOIN roles r ON r.id = up.rol_id
           WHERE r.nombre IN ('ESTUDIANTE', 'PROFESOR', 'PERSONAL')
-            AND u.decanato_id = 5
-            AND u.carrera_id = 10
-            AND u.es_egresado = true`,
+            AND up.decanato_id = 5
+            AND up.carrera_id = 10
+            AND up.es_egresado = true`,
       );
 
       const rows = await repo.listarAlcanceComunicados(tx, 30);

@@ -9,6 +9,8 @@ import type {
   CrearUsuarioAdminInput,
   FiltroUsuariosAdmin,
   ListaUsuariosAdmin,
+  PerfilAsignacionInput,
+  PerfilUsuario,
   ResumenRol,
   UsuarioAdmin,
 } from './administracion';
@@ -19,6 +21,8 @@ export type {
   CrearUsuarioAdminInput,
   FiltroUsuariosAdmin,
   ListaUsuariosAdmin,
+  PerfilAsignacionInput,
+  PerfilUsuario,
   ResumenRol,
   ResumenRolesAdmin,
   UsuarioAdmin,
@@ -64,6 +68,7 @@ export interface Usuario {
   trimestre: number | null;
   esEgresado: boolean;
   preferencias: Record<string, unknown>;
+  perfiles: PerfilUsuario[];
 }
 
 export interface PreferenciasUsuario {
@@ -92,11 +97,12 @@ export interface IPreferenciasRepository {
 export interface IUsuarioRepository extends ICedulaResolver, IUsuarioIdResolver {
   /**
    * Crea el usuario si no existe (rol por defecto ESTUDIANTE) o actualiza sus
-   * datos académicos. NUNCA sobrescribe el rol: la asignación de PROFESOR,
-   * PERSONAL, COMUNICADOR, ADMIN o ADMIN_SISTEMA la hace el sistema
-   * (seed/administración), no la API universitaria.
+   * datos académicos en su perfil ESTUDIANTE. NUNCA sobrescribe roles no
+   * estudiantiles ni sus adscripciones decanales.
    */
   upsertDesdePerfil(tx: DbTx, perfil: PerfilUniversitario): Promise<Usuario>;
+  listarPerfilesUsuario(tx: DbTx, usuarioId: string): Promise<PerfilUsuario[]>;
+  obtenerUsuarioConPerfiles(tx: DbTx, usuarioId: string): Promise<Usuario | null>;
 }
 
 /**
@@ -122,14 +128,14 @@ export interface ICarreraRepository {
 export interface IAdminUsuariosRepository {
   listarUsuarios(tx: DbTx, filtro: FiltroUsuariosAdmin): Promise<ListaUsuariosAdmin>;
   contarPorRol(tx: DbTx): Promise<ResumenRol[]>;
+  contarTotalUsuarios(tx: DbTx): Promise<number>;
   obtenerUsuarioPorId(tx: DbTx, id: string): Promise<UsuarioAdmin | null>;
   crearUsuario(tx: DbTx, input: CrearUsuarioAdminInput): Promise<UsuarioAdmin>;
   actualizarUsuario(
     tx: DbTx,
     id: string,
     cambios: {
-      rol: Role;
-      decanatoId: number | null;
+      perfiles: PerfilAsignacionInput[];
       nombre: string;
       email: string | null;
     },

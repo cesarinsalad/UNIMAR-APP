@@ -1552,5 +1552,30 @@ describe.skipIf(!RUN_DB_TESTS)('RLS Comunicaciones (ABAC)', () => {
         expect(delTrim.rowCount).toBe(0);
       });
     });
+
+    it('usuario mixto COMUNICADOR + ESTUDIANTE no ve sus borradores editoriales cuando cambia a ESTUDIANTE', async () => {
+      await withTx(async (c) => {
+        const u = await seedUsuarios(c);
+        await c.query(
+          `INSERT INTO usuario_perfiles (usuario_id, rol_id, decanato_id, trimestre, es_principal)
+           VALUES ($1, (SELECT id FROM roles WHERE nombre = 'ESTUDIANTE'), 6, 2, false)`,
+          [u.com5],
+        );
+
+        await setClaims(c, claimsFor(u.com5, 'COMUNICADOR', 5, 'COM5'));
+        const borrador = await c.query<{ id: string }>(
+          "INSERT INTO comunicados (titulo, cuerpo, autor_id, estado, categoria) VALUES ('Borrador privado', 'c', $1, 'BORRADOR', 'OTROS') RETURNING id",
+          [u.com5],
+        );
+        const borradorId = borrador.rows[0]!.id;
+
+        const comoCom = await c.query<{ id: string }>('SELECT id FROM comunicados WHERE id = $1', [borradorId]);
+        expect(comoCom.rows).toHaveLength(1);
+
+        await setClaims(c, claimsFor(u.com5, 'ESTUDIANTE', 6, 'COM5'));
+        const comoEst = await c.query<{ id: string }>('SELECT id FROM comunicados WHERE id = $1', [borradorId]);
+        expect(comoEst.rows).toHaveLength(0);
+      });
+    });
   });
 });

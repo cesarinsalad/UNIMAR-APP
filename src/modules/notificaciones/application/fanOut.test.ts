@@ -1,14 +1,17 @@
 // Tests unitarios de los handlers de fan-out (sin base de datos ni red).
 // Se usan mocks de repositorios, UnitOfWork e IPushService. El `evento.tx` es un
-// objeto con `query` que emula el resultado de `resolveDestinatarios` (usuarios
-// y sus decanatos), y `uow.run` emula la resolución de tokens post-COMMIT.
+// objeto con `query` que emula las consultas sobre `usuario_perfiles`/`usuarios`,
+// y `uow.run` emula la resolución de tokens post-COMMIT.
 
 import { describe, expect, it, vi } from 'vitest';
 import type { DbTx } from '../../../shared/kernel/db';
 import type { UnitOfWork } from '../../../shared/kernel/unitOfWork';
+import type { Role } from '../../../shared/security/rbac';
 import type { INotificacionRepository, IDispositivoRepository, IPushService, PushMensaje } from '../domain/ports';
 import { FanOutComunicadoPublicado } from './fanOutComunicadoPublicado';
 import { FanOutComunicadoRechazado } from './fanOutComunicadoRechazado';
+import { FanOutEventoOficialCreado } from './fanOutEventoOficialCreado';
+import { FanOutNotaPublicada } from './fanOutNotaPublicada';
 
 interface UsuarioFake {
   id: string;
@@ -16,7 +19,7 @@ interface UsuarioFake {
   carreraId?: number | null;
   trimestre?: number | null;
   esEgresado?: boolean;
-  rol?: 'ESTUDIANTE' | 'PROFESOR' | 'ADMIN';
+  rol?: 'ESTUDIANTE' | 'PROFESOR' | 'ADMIN' | 'COMUNICADOR' | 'PERSONAL';
 }
 
 const CARRERAS_DECANATOS: Record<number, number> = {
@@ -25,96 +28,98 @@ const CARRERAS_DECANATOS: Record<number, number> = {
   11: 5,
 };
 
-function makeTx(usuarios: UsuarioFake[]): DbTx {
+function makeTx(perfiles: UsuarioFake[]): DbTx {
   const query = async (sql: string, params: unknown[]) => {
     const autorId = params[0] as string;
-    if (sql.includes('FROM usuarios u') && !sql.includes('decanato_id = ANY')) {
-      // Consulta parametrizada de segmentación multinivel (o solo trimestres/carreras).
-      let idx = 1;
-      const soloEstudiantes = sql.includes("r.nombre = 'ESTUDIANTE'");
-      const carreraIds = sql.includes('u.carrera_id = ANY') ? (params[idx++] as number[]) : null;
-      const trimestres = sql.includes('EGRESADO') ? (params[idx] as string[]) : null;
-      const rows = usuarios
-        .filter((u) => {
-          if (u.id === autorId) return false;
-          if (soloEstudiantes && (u.rol ?? 'ESTUDIANTE') !== 'ESTUDIANTE') return false;
-          if (carreraIds) {
-            if (soloEstudiantes) {
-              if (u.carreraId == null || !carreraIds.includes(u.carreraId)) return false;
-            } else {
-              const restringe =
-                u.decanatoId !== null &&
-                carreraIds.some((cid) => CARRERAS_DECANATOS[cid] === u.decanatoId);
-              if (restringe && (u.carreraId == null || !carreraIds.includes(u.carreraId))) {
-                return false;
-              }
-            }
-          }
-          if (trimestres) {
-            const clave = u.esEgresado
-              ? 'EGRESADO'
-              : u.trimestre != null
-                ? String(u.trimestre)
-                : null;
-            if (!clave || !trimestres.includes(clave)) return false;
-          }
-          return true;
-        })
-        .map((u) => ({ id: u.id }));
+
+    // FanOutEventoOficialCreado: perfiles completos de usuarios con algún perfil coincidente.
+    if (sql.includes('AS coincide') && sql.includes('FROM usuario_perfiles up')) {
+      const decanatos = params[1] as number[];
+      const usuariosQueCoinciden = new Set(
+        perfiles
+          .filter((p) => p.id !== autorId && p.decanatoId !== null && decanatos.includes(p.decanatoId))
+          .map((p) => p.id),
+      );
+      const rows = perfiles
+        .filter((p) => usuariosQueCoinciden.has(p.id))
+        .map((p) => ({
+          usuario_id: p.id,
+          rol: (p.rol ?? 'ESTUDIANTE') as Role,
+          coincide: p.decanatoId !== null && decanatos.includes(p.decanatoId),
+        }));
       return { rows };
     }
-    if (sql.includes('FROM usuarios u') && sql.includes('decanato_id = ANY')) {
+
+    // FanOutComunicadoPublicado segmentado sobre `usuario_perfiles up`.
+    if (
+      sql.includes('FROM usuario_perfiles up') &&
+      (sql.includes('up.carrera_id') || sql.includes('EGRESADO'))
+    ) {
       let idx = 1;
-      const decanatos = params[idx++] as number[];
       const soloEstudiantes = sql.includes("r.nombre = 'ESTUDIANTE'");
-      const carreraIds = sql.includes('u.carrera_id = ANY') ? (params[idx++] as number[]) : null;
+      const decanatos = sql.includes('up.decanato_id = ANY') ? (params[idx++] as number[]) : null;
+      const carreraIds = sql.includes('up.carrera_id = ANY') ? (params[idx++] as number[]) : null;
       const trimestres = sql.includes('EGRESADO') ? (params[idx] as string[]) : null;
-      const rows = usuarios
-        .filter((u) => {
-          if (u.id === autorId) return false;
-          if (u.decanatoId === null || !decanatos.includes(u.decanatoId)) return false;
-          if (soloEstudiantes && (u.rol ?? 'ESTUDIANTE') !== 'ESTUDIANTE') return false;
-          if (carreraIds) {
-            if (soloEstudiantes) {
-              if (u.carreraId == null || !carreraIds.includes(u.carreraId)) return false;
-            } else {
-              const restringe = carreraIds.some(
-                (cid) => CARRERAS_DECANATOS[cid] === u.decanatoId,
-              );
-              if (restringe && (u.carreraId == null || !carreraIds.includes(u.carreraId))) {
-                return false;
-              }
+
+      const vistos = new Set<string>();
+      const rows: { id: string }[] = [];
+      for (const u of perfiles) {
+        if (u.id === autorId) continue;
+        if (soloEstudiantes && (u.rol ?? 'ESTUDIANTE') !== 'ESTUDIANTE') continue;
+        if (decanatos && (u.decanatoId === null || !decanatos.includes(u.decanatoId))) continue;
+        if (carreraIds) {
+          if (soloEstudiantes) {
+            if (u.carreraId == null || !carreraIds.includes(u.carreraId)) continue;
+          } else {
+            const restringe =
+              u.decanatoId !== null &&
+              carreraIds.some((cid) => CARRERAS_DECANATOS[cid] === u.decanatoId);
+            if (restringe && (u.carreraId == null || !carreraIds.includes(u.carreraId))) {
+              continue;
             }
           }
-          if (trimestres) {
-            const clave = u.esEgresado
-              ? 'EGRESADO'
-              : u.trimestre != null
-                ? String(u.trimestre)
-                : null;
-            if (!clave || !trimestres.includes(clave)) return false;
-          }
-          return true;
-        })
-        .map((u) => ({ id: u.id }));
+        }
+        if (trimestres) {
+          const clave = u.esEgresado
+            ? 'EGRESADO'
+            : u.trimestre != null
+              ? String(u.trimestre)
+              : null;
+          if (!clave || !trimestres.includes(clave)) continue;
+        }
+        if (!vistos.has(u.id)) {
+          vistos.add(u.id);
+          rows.push({ id: u.id });
+        }
+      }
       return { rows };
     }
-    if (sql.includes('decanato_id = ANY')) {
+
+    if (sql.includes('FROM usuario_perfiles up') && sql.includes('decanato_id = ANY')) {
       const decanatos = params[1] as number[];
       const soloEstudiantes = sql.includes("r.nombre = 'ESTUDIANTE'");
-      const rows = usuarios
-        .filter(
-          (u) =>
-            u.id !== autorId &&
-            u.decanatoId !== null &&
-            decanatos.includes(u.decanatoId) &&
-            (!soloEstudiantes || (u.rol ?? 'ESTUDIANTE') === 'ESTUDIANTE'),
-        )
-        .map((u) => ({ id: u.id }));
+      const vistos = new Set<string>();
+      const rows: { id: string }[] = [];
+      for (const u of perfiles) {
+        if (u.id === autorId) continue;
+        if (u.decanatoId === null || !decanatos.includes(u.decanatoId)) continue;
+        if (soloEstudiantes && (u.rol ?? 'ESTUDIANTE') !== 'ESTUDIANTE') continue;
+        if (!vistos.has(u.id)) {
+          vistos.add(u.id);
+          rows.push({ id: u.id });
+        }
+      }
       return { rows };
     }
+
     if (sql.includes('FROM usuarios')) {
-      const rows = usuarios.filter((u) => u.id !== autorId).map((u) => ({ id: u.id }));
+      const vistos = new Set<string>();
+      const rows: { id: string }[] = [];
+      for (const u of perfiles) {
+        if (u.id === autorId || vistos.has(u.id)) continue;
+        vistos.add(u.id);
+        rows.push({ id: u.id });
+      }
       return { rows };
     }
     return { rows: [] };
@@ -161,11 +166,12 @@ const autores = {
 };
 
 describe('FanOutComunicadoPublicado', () => {
-  it('GLOBAL: excluye al autor e inserta masivamente para todos los demás', async () => {
+  it('GLOBAL: excluye al autor e inserta masivamente sin duplicar perfiles mixtos', async () => {
     const usuarios: UsuarioFake[] = [
       { id: 'autor-1', decanatoId: 5 },
-      { id: 'u2', decanatoId: 5 },
-      { id: 'u3', decanatoId: null },
+      { id: 'u2', decanatoId: 5, rol: 'PROFESOR' },
+      { id: 'u2', decanatoId: 6, rol: 'ESTUDIANTE' },
+      { id: 'u3', decanatoId: null, rol: 'PERSONAL' },
     ];
     const { crearMasivo, repo } = makeNotifRepo();
     const { repo: dispRepo } = makeDispRepo({});
@@ -186,16 +192,19 @@ describe('FanOutComunicadoPublicado', () => {
       usuarioIds: string[];
       tipo: string;
       referenciaId: string;
+      rolDestino: Role | null;
     };
     expect(args.usuarioIds.sort()).toEqual(['u2', 'u3']);
     expect(args.tipo).toBe('COMUNICADO_PUBLICADO');
     expect(args.referenciaId).toBe('com-id');
+    expect(args.rolDestino).toBeNull();
   });
 
-  it('audiencia: filtra por decanato y excluye al autor', async () => {
+  it('audiencia: filtra por decanato, excluye al autor y deduplica usuarios mixtos', async () => {
     const usuarios: UsuarioFake[] = [
       { id: 'autor-1', decanatoId: 5 },
-      { id: 'u2', decanatoId: 5 },
+      { id: 'u2', decanatoId: 5, rol: 'PROFESOR' },
+      { id: 'u2', decanatoId: 5, rol: 'COMUNICADOR' },
       { id: 'u3', decanatoId: 3 },
       { id: 'u4', decanatoId: null },
     ];
@@ -217,7 +226,7 @@ describe('FanOutComunicadoPublicado', () => {
     expect(args.usuarioIds).toEqual(['u2']);
   });
 
-  it('aviso: solo estudiantes del decanato emisor y copia propia', async () => {
+  it('aviso: solo estudiantes del decanato emisor y marca rolDestino ESTUDIANTE', async () => {
     const usuarios: UsuarioFake[] = [
       { id: 'autor-1', decanatoId: 5, rol: 'ADMIN' },
       { id: 'u2', decanatoId: 5, rol: 'ESTUDIANTE' },
@@ -225,11 +234,11 @@ describe('FanOutComunicadoPublicado', () => {
       { id: 'u4', decanatoId: 3, rol: 'ESTUDIANTE' },
     ];
     const { crearMasivo, repo } = makeNotifRepo();
-    const { repo: dispRepo } = makeDispRepo({});
-    const { service: push } = makePush();
+    const { repo: dispRepo } = makeDispRepo({ u2: ['tok-u2'] });
+    const { enviar, service: push } = makePush();
 
     const handler = new FanOutComunicadoPublicado(repo, dispRepo, push, makeUow());
-    await handler.manejar({
+    const job = await handler.manejar({
       tipo: 'COMUNICADO_PUBLICADO',
       tx: makeTx(usuarios),
       comunicadoId: 'com-id',
@@ -242,9 +251,19 @@ describe('FanOutComunicadoPublicado', () => {
     const args = crearMasivo.mock.calls[0]![1] as unknown as {
       usuarioIds: string[];
       titulo: string;
+      rolDestino: Role | null;
     };
     expect(args.usuarioIds).toEqual(['u2']);
     expect(args.titulo).toBe('Nuevo aviso de decanato');
+    expect(args.rolDestino).toBe('ESTUDIANTE');
+
+    await job!();
+    const mensajes = enviar.mock.calls[0]![0] as PushMensaje[];
+    expect(mensajes[0]?.data).toMatchObject({
+      tipo: 'COMUNICADO_PUBLICADO',
+      referencia_id: 'com-id',
+      rol_destino: 'ESTUDIANTE',
+    });
   });
 
   it('sin destinatarios: no inserta y no devuelve job', async () => {
@@ -411,7 +430,7 @@ describe('FanOutComunicadoPublicado', () => {
 });
 
 describe('FanOutComunicadoRechazado', () => {
-  it('inserta una sola notificación al autor con el motivo', async () => {
+  it('inserta una sola notificación al autor con el motivo y rolDestino COMUNICADOR', async () => {
     const { crearMasivo, repo } = makeNotifRepo();
     const { repo: dispRepo } = makeDispRepo({});
     const { service: push } = makePush();
@@ -431,13 +450,15 @@ describe('FanOutComunicadoRechazado', () => {
       usuarioIds: string[];
       tipo: string;
       cuerpo: string;
+      rolDestino: Role | null;
     };
     expect(args.usuarioIds).toEqual(['autor-1']);
     expect(args.tipo).toBe('COMUNICADO_RECHAZADO');
     expect(args.cuerpo).toBe('ajusta el título');
+    expect(args.rolDestino).toBe('COMUNICADOR');
   });
 
-  it('envía push solo a los dispositivos del autor', async () => {
+  it('envía push solo a los dispositivos del autor con rol_destino COMUNICADOR', async () => {
     const tokens: Record<string, string[]> = { 'autor-1': ['tok-a'] };
     const { repo } = makeNotifRepo();
     const { repo: dispRepo } = makeDispRepo(tokens);
@@ -459,7 +480,104 @@ describe('FanOutComunicadoRechazado', () => {
     expect(mensajes[0]).toMatchObject({
       title: 'Comunicado rechazado',
       body: 'ajusta el título',
-      data: { tipo: 'COMUNICADO_RECHAZADO', referencia_id: 'com-id' },
+      data: {
+        tipo: 'COMUNICADO_RECHAZADO',
+        referencia_id: 'com-id',
+        rol_destino: 'COMUNICADOR',
+      },
+    });
+  });
+});
+
+describe('FanOutNotaPublicada', () => {
+  it('asigna rolDestino ESTUDIANTE y referencia_id en push', async () => {
+    const { crearMasivo, repo } = makeNotifRepo();
+    const { repo: dispRepo } = makeDispRepo({ 'est-1': ['tok-est'] });
+    const { enviar, service: push } = makePush();
+
+    const handler = new FanOutNotaPublicada(repo, dispRepo, push, makeUow());
+    const job = await handler.manejar({
+      tipo: 'NOTA_PUBLICADA',
+      tx: {} as DbTx,
+      usuarioId: 'est-1',
+      materiaId: 'mat-1',
+      materiaNombre: 'Sistemas Distribuidos',
+      nota: 19,
+      periodo: '2026-3',
+    });
+
+    expect(crearMasivo).toHaveBeenCalledWith(expect.anything(), {
+      usuarioIds: ['est-1'],
+      tipo: 'NOTA_PUBLICADA',
+      titulo: 'Nueva nota publicada: Sistemas Distribuidos',
+      cuerpo: 'Tu nota en Sistemas Distribuidos (2026-3) es 19',
+      referenciaId: 'mat-1',
+      rolDestino: 'ESTUDIANTE',
+    });
+
+    await job!();
+    const mensajes = enviar.mock.calls[0]![0] as PushMensaje[];
+    expect(mensajes[0]?.data).toMatchObject({
+      tipo: 'NOTA_PUBLICADA',
+      referencia_id: 'mat-1',
+      materia_id: 'mat-1',
+      rol_destino: 'ESTUDIANTE',
+    });
+  });
+});
+
+describe('FanOutEventoOficialCreado', () => {
+  it('deduplica usuarios mixtos y calcula rolDestino cuando solo uno de sus perfiles coincide', async () => {
+    const usuarios: UsuarioFake[] = [
+      { id: 'autor-1', decanatoId: 5, rol: 'COMUNICADOR' },
+      // u-solo: un único perfil en decanato 6 -> rolDestino null
+      { id: 'u-solo', decanatoId: 6, rol: 'ESTUDIANTE' },
+      // u-mixto: profesor dec 5 + estudiante dec 6 -> para evento en dec 6, rolDestino ESTUDIANTE
+      { id: 'u-mixto', decanatoId: 5, rol: 'PROFESOR' },
+      { id: 'u-mixto', decanatoId: 6, rol: 'ESTUDIANTE' },
+      // u-ajeno: solo dec 3 -> no recibe
+      { id: 'u-ajeno', decanatoId: 3, rol: 'ESTUDIANTE' },
+    ];
+    const { crearMasivo, repo } = makeNotifRepo();
+    const { repo: dispRepo } = makeDispRepo({
+      'u-solo': ['tok-solo'],
+      'u-mixto': ['tok-mixto'],
+    });
+    const { enviar, service: push } = makePush();
+
+    const handler = new FanOutEventoOficialCreado(repo, dispRepo, push, makeUow());
+    const job = await handler.manejar({
+      tipo: 'EVENTO_OFICIAL_CREADO',
+      tx: makeTx(usuarios),
+      eventoId: 'evt-1',
+      titulo: 'Jornada de Postgrado',
+      autorId: 'autor-1',
+      decanatoIds: [6],
+    });
+
+    const args = crearMasivo.mock.calls[0]![1] as unknown as {
+      usuarioIds: string[];
+      destinatariosConRol: { usuarioId: string; rolDestino: Role | null }[];
+    };
+    expect(args.usuarioIds.sort()).toEqual(['u-mixto', 'u-solo']);
+    expect(args.destinatariosConRol).toEqual(
+      expect.arrayContaining([
+        { usuarioId: 'u-solo', rolDestino: null },
+        { usuarioId: 'u-mixto', rolDestino: 'ESTUDIANTE' },
+      ]),
+    );
+
+    await job!();
+    const todosMensajes = enviar.mock.calls.flatMap((c) => c[0] as PushMensaje[]);
+    expect(todosMensajes).toHaveLength(2);
+    expect(todosMensajes.find((m) => m.to === 'tok-solo')?.data).toEqual({
+      tipo: 'EVENTO_OFICIAL_CREADO',
+      referencia_id: 'evt-1',
+    });
+    expect(todosMensajes.find((m) => m.to === 'tok-mixto')?.data).toEqual({
+      tipo: 'EVENTO_OFICIAL_CREADO',
+      referencia_id: 'evt-1',
+      rol_destino: 'ESTUDIANTE',
     });
   });
 });

@@ -424,7 +424,14 @@ export function ComunicadosSeccion({ estado, onEstado }: ComunicadosSeccionProps
           />
         </View>
         {permisos.esAdmin ? (
-          <View style={esDesktop ? estilos.selectDecanato : estilos.selectMovilCompleto}>
+          <View
+            style={
+              esDesktop
+                ? estilos.selectDecanato
+                : carrerasFiltroDisponibles.length > 0
+                  ? estilos.selectMovilCompleto
+                  : estilos.selectMovil
+            }>
             <Select<number | null>
               valor={decanatoFiltro}
               opciones={[
@@ -922,14 +929,14 @@ const estilos = StyleSheet.create({
   selectTrimestre: { minWidth: 160, maxWidth: 220, flexShrink: 1 },
   selectEstado: { minWidth: 170, maxWidth: 220, flexShrink: 1 },
   selectCategoria: { minWidth: 160, maxWidth: 220, flexShrink: 1 },
-  /** Pares en móvil (Estado+Categoría y Carrera+Trimestre) al 50 % real. */
+  /** Pares en móvil (Estado+Categoría, Decanato+Trimestre sin Carrera o Carrera+Trimestre) al 50 % real. */
   selectMovil: {
     flexBasis: '48%',
     flexGrow: 1,
     flexShrink: 1,
     minWidth: 0,
   },
-  /** Decanato (solo ADMIN) ocupa su propia fila en móvil para no desalinear Carrera+Trimestre. */
+  /** Decanato (solo ADMIN) ocupa su fila en móvil únicamente cuando aparece Carrera, manteniendo Carrera+Trimestre en par. */
   selectMovilCompleto: {
     flexBasis: '100%',
     flexGrow: 1,

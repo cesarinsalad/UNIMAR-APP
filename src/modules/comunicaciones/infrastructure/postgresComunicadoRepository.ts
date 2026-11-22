@@ -220,7 +220,11 @@ function construirWhere(filtro: FiltroComunicados): {
       where.push(
         `(c.autor_id = $${autorParam}
           OR c.autor_id IN (
-            SELECT u.id FROM usuarios u WHERE u.decanato_id = $${params.length}
+            SELECT up.usuario_id
+              FROM usuario_perfiles up
+              JOIN roles r ON r.id = up.rol_id
+             WHERE up.decanato_id = $${params.length}
+               AND r.nombre = 'COMUNICADOR'
           ))`,
       );
     } else {

@@ -121,6 +121,7 @@ export class RecordatorioCuotasJob {
         titulo: TITULO_RECORDATORIO_CUOTA,
         cuerpo: CUERPO_RECORDATORIO_CUOTA,
         referenciaId: null,
+        rolDestino: 'ESTUDIANTE',
       });
 
       const pushTokens = await this.dispRepo.tokensDeUsuarios(tx, pendientes);
@@ -129,7 +130,7 @@ export class RecordatorioCuotasJob {
     });
 
     if (tokens.length > 0) {
-      const data = { tipo: 'CUOTA_RECORDATORIO' };
+      const data = { tipo: 'CUOTA_RECORDATORIO', rol_destino: 'ESTUDIANTE' };
       await this.push.enviar(
         tokens.map((to) => ({
           to,
