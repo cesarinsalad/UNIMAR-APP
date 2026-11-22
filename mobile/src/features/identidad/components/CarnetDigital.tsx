@@ -5,7 +5,15 @@ import Svg, { Rect } from 'react-native-svg';
 
 import { colors, layout, radius, spacing } from '@/shared/ui';
 import { BotonCircular, ThemedText, ThemedView } from '@/shared/ui';
-import { aRomano, etiquetaEstatus, formatoCedula, matrizCarnet } from '../carnet-helpers';
+import {
+  aRomano,
+  etiquetaEstatus,
+  formatoCedula,
+  inicialesDe,
+  matrizCarnet,
+} from '../carnet-helpers';
+
+export { inicialesDe };
 
 export interface DatosCarnet {
   nombre: string;
@@ -13,16 +21,6 @@ export interface DatosCarnet {
   cedula: string | null;
   semestre: number | null;
   estatus: string | null;
-}
-
-/** Iniciales (hasta 2 letras) para el avatar — igual cálculo que Perfil. */
-export function inicialesDe(nombre: string): string {
-  const partes = nombre
-    .split(' ')
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((p) => p[0]?.toUpperCase() ?? '');
-  return partes.join('') || '?';
 }
 
 const LADO_MATRIZ = 12;

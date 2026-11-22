@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { ActivityIndicator, Platform, ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { useState } from 'react';
+import { Platform, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
@@ -8,15 +8,14 @@ import {
   BookBookmarkIcon,
   CaretRightIcon,
   FingerprintIcon,
-  QrCodeIcon,
   ReceiptIcon,
   SignOutIcon,
   SquaresFourIcon,
 } from 'phosphor-react-native';
 
 import { api } from '@/shared/api/axios';
-import { aRomano, etiquetaEstatus, formatoCedula } from '@/features/identidad/carnet-helpers';
 import { SelectorPerfilSheet } from '@/features/identidad/components/SelectorPerfilSheet';
+import { TarjetaIdentidad } from '@/features/identidad/components/TarjetaIdentidad';
 import { etiquetaRol } from '@/features/identidad/etiquetas-rol';
 import { usePermisos } from '@/features/identidad/hooks/usePermisos';
 import { usePreferencias } from '@/features/identidad/hooks/usePreferencias';
@@ -27,8 +26,7 @@ import {
   type MotivoErrorBiometria,
 } from '@/features/identidad/store/sesion.store';
 import { usePerfil } from '@/features/academico/hooks/usePerfil';
-import { CarnetDigital, inicialesDe } from '@/features/identidad/components/CarnetDigital';
-import { colors, elevation, layout, radius, spacing } from '@/shared/ui';
+import { colors, layout, radius, spacing } from '@/shared/ui';
 import {
   Card,
   HeaderTab,
@@ -40,13 +38,12 @@ import {
   ThemedView,
 } from '@/shared/ui';
 
-type PerfilAcademicoQuery = ReturnType<typeof usePerfil>;
-
-/** Tab Perfil: identidad + carnet digital (estético) + pensum + ajustes. */
+/** Tab Perfil: portada de identidad + accesos + preferencias + cierre de sesión. */
 export default function PerfilScreen() {
   const insets = useSafeAreaInsets();
+  const usuario = useSesionStore((s) => s.usuario);
+  const emailSesion = useSesionStore((s) => s.emailSesion);
   const perfil = usePerfil();
-  const [carnetAbierto, setCarnetAbierto] = useState(false);
 
   return (
     <ThemedView variant="base" style={estilos.pantalla}>
@@ -59,114 +56,24 @@ export default function PerfilScreen() {
           },
         ]}
         showsVerticalScrollIndicator={false}>
-        <HeaderTab
-          titulo="Perfil"
-        />
+        <HeaderTab titulo="Perfil" />
 
-        <TarjetaIdentidad abreCarnet={() => setCarnetAbierto(true)} perfil={perfil} />
+        <TarjetaIdentidad
+          nombre={perfil.data?.nombre ?? usuario?.nombre ?? 'Sin sesión'}
+          rol={usuario?.rol}
+          carrera={perfil.data?.carrera}
+          cedula={perfil.data?.cedula}
+          semestre={perfil.data?.semestre}
+          promedio={perfil.data?.promedio}
+          estatus={perfil.data?.estatus}
+          correo={emailSesion}
+          cargando={perfil.isPending}
+          error={perfil.isError}
+        />
         <TarjetaAccesos />
         <TarjetaAjustes />
         <TarjetaCerrarSesion />
       </ScrollView>
-
-      <CarnetDigital
-        visible={carnetAbierto}
-        onClose={() => setCarnetAbierto(false)}
-        datos={
-          perfil.data
-            ? {
-                nombre: perfil.data.nombre,
-                carrera: perfil.data.carrera,
-                cedula: perfil.data.cedula,
-                semestre: perfil.data.semestre,
-                estatus: perfil.data.estatus,
-              }
-            : null
-        }
-      />
-    </ThemedView>
-  );
-}
-
-/** Portada de identidad: la misma voz azul de la tarjeta estrella de Inicio. */
-function TarjetaIdentidad({
-  abreCarnet,
-  perfil,
-}: {
-  abreCarnet: () => void;
-  perfil: PerfilAcademicoQuery;
-}) {
-  const usuario = useSesionStore((s) => s.usuario);
-
-  const iniciales = useMemo(() => inicialesDe(usuario?.nombre ?? ''), [usuario?.nombre]);
-  const nombre = usuario?.nombre ?? 'Sin sesión';
-  const carrera = perfil.data?.carrera ?? null;
-  const cedulaFormateada = perfil.data ? formatoCedula(perfil.data.cedula) : null;
-  const estatus = perfil.data?.estatus;
-  const semestre = perfil.data?.semestre;
-
-  return (
-    <ThemedView style={estilos.tarjetaIdentidad}>
-      {estatus || semestre !== undefined ? (
-        <View style={estilos.resumenSuperior}>
-          {estatus ? (
-            <ThemedView style={estilos.pill}>
-              <ThemedText variant="caption" weight="semibold" style={estilos.pillTexto}>
-                {etiquetaEstatus(estatus)}
-              </ThemedText>
-            </ThemedView>
-          ) : null}
-          {semestre !== undefined ? (
-            <ThemedText variant="caption" weight="semibold" tone="onPrimary">
-              Trimestre {aRomano(semestre)}
-            </ThemedText>
-          ) : null}
-        </View>
-      ) : null}
-
-      <View style={estilos.filaIdentidad}>
-        <View style={estilos.avatar}>
-          <ThemedText variant="headline" weight="semibold" style={estilos.avatarTexto}>
-            {iniciales || '?'}
-          </ThemedText>
-        </View>
-        <View style={estilos.identidad}>
-          <ThemedText variant="title" weight="bold" tone="onPrimary" numberOfLines={2}>
-            {nombre}
-          </ThemedText>
-          {carrera ? (
-            <ThemedText
-              variant="bodySm"
-              tone="onPrimary"
-              numberOfLines={2}
-              style={estilos.textoHeroSecundario}>
-              {carrera}
-            </ThemedText>
-          ) : null}
-          {cedulaFormateada ? (
-            <ThemedText variant="caption" tone="onPrimary" style={estilos.textoHeroSecundario}>
-              {cedulaFormateada}
-            </ThemedText>
-          ) : perfil.isPending ? (
-            <ActivityIndicator color={colors.text.onPrimary} style={estilos.cargandoPerfil} />
-          ) : perfil.isError ? (
-            <ThemedText variant="caption" tone="onPrimary" style={estilos.textoHeroSecundario}>
-              No se pudo cargar el perfil académico
-            </ThemedText>
-          ) : null}
-        </View>
-      </View>
-
-      <PressableScale
-        accessibilityRole="button"
-        accessibilityLabel="Ver carnet digital"
-        style={estilos.botonCarnet}
-        onPress={abreCarnet}>
-        <QrCodeIcon size={20} color={colors.brand.primary} weight="bold" />
-        <ThemedText variant="bodySm" weight="semibold" style={estilos.botonCarnetTexto}>
-          Ver carnet digital
-        </ThemedText>
-      </PressableScale>
     </ThemedView>
   );
 }
@@ -450,64 +357,6 @@ const estilos = StyleSheet.create({
     gap: spacing.xl,
   },
   seccion: { gap: spacing.md },
-  tarjetaIdentidad: {
-    backgroundColor: colors.brand.primary,
-    borderRadius: radius.card,
-    ...elevation.md,
-    padding: spacing.lg,
-    gap: spacing.xl,
-  },
-  resumenSuperior: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.md,
-  },
-  filaIdentidad: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-  },
-  avatar: {
-    width: 72,
-    height: 72,
-    borderRadius: radius.pill,
-    backgroundColor: colors.bg.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarTexto: { color: colors.brand.primary },
-  identidad: {
-    flex: 1,
-    gap: 2,
-  },
-  textoHeroSecundario: { opacity: 0.84 },
-  cargandoPerfil: {
-    alignSelf: 'flex-start',
-    marginTop: spacing.xs,
-  },
-  pill: {
-    alignSelf: 'flex-start',
-    backgroundColor: colors.bg.surface,
-    borderRadius: radius.pill,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
-  },
-  pillTexto: { color: colors.brand.primary },
-  botonCarnet: {
-    minHeight: 48,
-    alignSelf: 'stretch',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.sm,
-    backgroundColor: colors.bg.surface,
-    borderRadius: radius.button,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-  },
-  botonCarnetTexto: { color: colors.brand.primary },
   fila: {
     minHeight: 64,
     flexDirection: 'row',

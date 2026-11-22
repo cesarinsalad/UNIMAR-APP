@@ -5,17 +5,40 @@
 
 /** "V-30.065.516" estilo es-VE; vacío/datos ausentes → '—'. */
 export function formatoCedula(cedula: string): string {
+  const prefijo = /^[VE]/i.exec(cedula.trim())?.[0]?.toUpperCase() ?? 'V';
   const digitos = cedula.replace(/\D/g, '');
   if (digitos.length === 0) return '—';
-  return `V-${digitos.replace(/\B(?=(\d{3})+(?!\d))/g, '.')}`;
+  return `${prefijo}-${digitos.replace(/\B(?=(\d{3})+(?!\d))/g, '.')}`;
 }
 
-const ROMANOS: string[] = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
+const SIMBOLOS_ROMANOS: ReadonlyArray<readonly [number, string]> = [
+  [1000, 'M'],
+  [900, 'CM'],
+  [500, 'D'],
+  [400, 'CD'],
+  [100, 'C'],
+  [90, 'XC'],
+  [50, 'L'],
+  [40, 'XL'],
+  [10, 'X'],
+  [9, 'IX'],
+  [5, 'V'],
+  [4, 'IV'],
+  [1, 'I'],
+];
 
-/** Número → numeral romano (1–10); fuera de rango → el número crudo. */
+/** Entero positivo (1–3999) → numeral romano; fuera de rango → el número crudo. */
 export function aRomano(n: number): string {
-  const romano = ROMANOS[n];
-  return romano && romano.length > 0 ? romano : String(n);
+  if (!Number.isInteger(n) || n < 1 || n > 3999) return String(n);
+  let resto = n;
+  let resultado = '';
+  for (const [valor, simbolo] of SIMBOLOS_ROMANOS) {
+    while (resto >= valor) {
+      resultado += simbolo;
+      resto -= valor;
+    }
+  }
+  return resultado;
 }
 
 const ETIQUETAS_ESTATUS: Record<string, string> = {
@@ -28,6 +51,16 @@ const ETIQUETAS_ESTATUS: Record<string, string> = {
 /** Etiqueta amable del estatus académico; statuses ajenos → crudo. */
 export function etiquetaEstatus(estatus: string): string {
   return ETIQUETAS_ESTATUS[estatus] ?? estatus;
+}
+
+/** Iniciales (hasta 2 letras en mayúsculas) para el avatar; fallback '?'. */
+export function inicialesDe(nombre: string): string {
+  const partes = nombre
+    .split(' ')
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase() ?? '');
+  return partes.join('') || '?';
 }
 
 /**

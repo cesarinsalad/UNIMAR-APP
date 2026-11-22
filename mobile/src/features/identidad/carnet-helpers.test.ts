@@ -1,4 +1,10 @@
-import { formatoCedula, aRomano, etiquetaEstatus, matrizCarnet } from './carnet-helpers';
+import {
+  aRomano,
+  etiquetaEstatus,
+  formatoCedula,
+  inicialesDe,
+  matrizCarnet,
+} from './carnet-helpers';
 
 describe('formatoCedula (es-VE)', () => {
   it.each([
@@ -15,18 +21,22 @@ describe('formatoCedula (es-VE)', () => {
   });
 });
 
-describe('aRomano (semestre → numeral 1–10)', () => {
+describe('aRomano (semestre → numeral romano)', () => {
   it.each([
     [1, 'I'],
+    [4, 'IV'],
     [9, 'IX'],
     [10, 'X'],
+    [11, 'XI'],
+    [12, 'XII'],
+    [15, 'XV'],
   ])('%v → %s', (n, esperado) => {
     expect(aRomano(n)).toBe(esperado);
   });
 
   it('fuera de rango → número crudo', () => {
-    expect(aRomano(11)).toBe('11');
     expect(aRomano(0)).toBe('0');
+    expect(aRomano(-1)).toBe('-1');
   });
 });
 
@@ -52,5 +62,14 @@ describe('matrizCarnet (estética, determinística)', () => {
 
   it('semillas distintas → matrices distintas', () => {
     expect(matrizCarnet('20123456')).not.toEqual(matrizCarnet('20123457'));
+  });
+});
+
+describe('inicialesDe', () => {
+  it('extrae hasta dos iniciales en mayúsculas o cae en ?', () => {
+    expect(inicialesDe('César García')).toBe('CG');
+    expect(inicialesDe('César')).toBe('C');
+    expect(inicialesDe('  ')).toBe('?');
+    expect(inicialesDe('')).toBe('?');
   });
 });
