@@ -10,6 +10,8 @@ import Animated, { useReducedMotion } from 'react-native-reanimated';
 
 export interface PressableScaleProps extends Omit<PressableProps, 'style'> {
   children?: ReactNode;
+  /** Estilo del Pressable externo (p. ej. flexGrow para igualar alturas en fila). */
+  containerStyle?: StyleProp<ViewStyle>;
   /** Estilo del contenido animado (la tarjeta/fila que respira al presionar). */
   style?: StyleProp<ViewStyle>;
 }
@@ -20,13 +22,14 @@ export interface PressableScaleProps extends Omit<PressableProps, 'style'> {
  * Con motion reducido degrada a cambio de opacidad (sin transforms).
  * `pressRetentionOffset` evita cancelar el press si el dedo deriva.
  */
-export function PressableScale({ children, style, ...rest }: PressableScaleProps) {
+export function PressableScale({ children, containerStyle, style, ...rest }: PressableScaleProps) {
   const [presionado, setPresionado] = useState(false);
   const reducido = useReducedMotion();
 
   return (
     <Pressable
       {...rest}
+      style={containerStyle}
       pressRetentionOffset={16}
       onPressIn={(e) => {
         setPresionado(true);

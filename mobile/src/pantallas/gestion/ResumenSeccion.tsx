@@ -351,11 +351,15 @@ function KpiCard({
         <PressableScale
           accessibilityRole="button"
           accessibilityLabel={etiquetaAccesible}
+          containerStyle={estilos.kpiEnvoltorio}
+          style={estilos.kpiEnvoltorio}
           onPress={onPress}>
           {contenido}
         </PressableScale>
       ) : (
-        <View accessible accessibilityLabel={etiquetaAccesible}>{contenido}</View>
+        <View accessible accessibilityLabel={etiquetaAccesible} style={estilos.kpiEnvoltorio}>
+          {contenido}
+        </View>
       )}
     </View>
   );
@@ -561,6 +565,9 @@ const estilos = StyleSheet.create({
   kpiCelda: {
     flex: 1,
     minWidth: 0,
+  },
+  kpiEnvoltorio: {
+    flexGrow: 1,
   },
   kpi: {
     flexGrow: 1,
