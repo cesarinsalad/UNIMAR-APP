@@ -111,3 +111,23 @@ export type MimePermitido = (typeof MIMES_PERMITIDOS)[number];
 export const MAX_TAMANO_ADJUNTO_BYTES = 5 * 1024 * 1024;
 /** Umbral para la UI: el backend responderá 400 por encima. */
 export const TAMANO_MAX_MB = 5;
+
+export type EstadoAlerta = 'ACTIVA' | 'RESUELTA' | 'EXPIRADA';
+
+/** Espejo del wire de /alertas (camelCase, fechas ISO-string). */
+export interface Alerta {
+  id: string;
+  titulo: string;
+  mensaje: string;
+  autorId: string;
+  autorNombre: string;
+  expiraAt: string;
+  resueltaAt: string | null;
+  resueltaPor: string | null;
+  estado: EstadoAlerta;
+  createdAt: string;
+  updatedAt: string;
+  confirmada?: boolean;
+  confirmacionesCount?: number;
+  audienciaTotal?: number;
+}

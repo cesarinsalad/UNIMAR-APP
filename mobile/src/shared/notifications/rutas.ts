@@ -15,6 +15,9 @@ export function rutaParaNotificacion(
   referenciaId: string | null | undefined,
 ): string | null {
   if (!tipo) return null;
+  if (tipo === 'ALERTA_URGENTE') {
+    return '/';
+  }
   if (tipo === 'CUOTA_RECORDATORIO') {
     return '/perfil/recordatorio-cuotas';
   }

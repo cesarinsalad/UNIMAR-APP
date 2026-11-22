@@ -10,7 +10,10 @@
     "newArchEnabled": true,
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "edu.unimar.unimarapp"
+      "bundleIdentifier": "edu.unimar.unimarapp",
+      "entitlements": {
+        "com.apple.developer.usernotifications.time-sensitive": true
+      }
     },
     "android": {
       "package": "edu.unimar.unimarapp",

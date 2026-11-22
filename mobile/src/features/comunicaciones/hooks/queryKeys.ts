@@ -9,3 +9,9 @@ export const CLAVES_COMUNICADOS = {
   conteos: ['comunicados', 'conteos'] as const,
   prefijo: ['comunicados'] as const,
 };
+
+export const CLAVES_ALERTAS = {
+  activas: ['alertas', 'activas'] as const,
+  historial: ['alertas', 'historial'] as const,
+  prefijo: ['alertas'] as const,
+};

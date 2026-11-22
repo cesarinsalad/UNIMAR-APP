@@ -1,18 +1,23 @@
 import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 
+import { queryClient } from '@/shared/api/queryClient';
 import { invalidarNotificaciones } from '@/features/notificaciones/api/notificaciones.api';
 import type { PushDataPayload } from '@/features/identidad/types';
 import { emitirTapNotificacion, guardarRutaPendiente } from './pendingLink';
 import { rutaParaNotificacion } from './rutas';
 
 Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowBanner: true,
-    shouldShowList: true,
-    shouldPlaySound: false,
-    shouldSetBadge: true,
-  }),
+  handleNotification: async (notification) => {
+    const data = notification.request.content.data as PushDataPayload | undefined;
+    const esAlertaUrgente = data?.tipo === 'ALERTA_URGENTE';
+    return {
+      shouldShowBanner: true,
+      shouldShowList: true,
+      shouldPlaySound: esAlertaUrgente,
+      shouldSetBadge: true,
+    };
+  },
 });
 
 export { rutaParaNotificacion } from './rutas';
@@ -28,9 +33,14 @@ export function registrarListenersPush(): () => void {
 
   // Push recibido con la app abierta: el banner lo muestra el handler de
   // módulo; aquí refrescamos bandeja y badge sin esperar a que el usuario
-  // navegue.
-  const recibida = Notifications.addNotificationReceivedListener(() => {
+  // navegue. Si es ALERTA_URGENTE invalidamos también las alertas activas
+  // para disparar modal/banner al instante.
+  const recibida = Notifications.addNotificationReceivedListener((notification) => {
     invalidarNotificaciones();
+    const data = notification.request.content.data as PushDataPayload | undefined;
+    if (data?.tipo === 'ALERTA_URGENTE') {
+      void queryClient.invalidateQueries({ queryKey: ['alertas', 'activas'] });
+    }
   });
 
   const respondida = Notifications.addNotificationResponseReceivedListener((response) => {
@@ -85,5 +95,14 @@ export async function ensureCanalAndroid(): Promise<void> {
   await Notifications.setNotificationChannelAsync('default', {
     name: 'UNIMARapp',
     importance: Notifications.AndroidImportance.HIGH,
+  });
+  await Notifications.setNotificationChannelAsync('alertas-urgentes', {
+    name: 'Alertas urgentes',
+    description: 'Avisos críticos de la universidad (suspensión de clases, emergencias).',
+    importance: Notifications.AndroidImportance.MAX,
+    lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
+    vibrationPattern: [0, 400, 200, 400],
+    lightColor: '#C62828',
+    bypassDnd: true,
   });
 }

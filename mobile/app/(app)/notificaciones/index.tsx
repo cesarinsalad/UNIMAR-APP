@@ -29,6 +29,7 @@ import { aplanarPaginas, useNotificaciones } from '@/features/notificaciones/hoo
 import { NotificacionesList } from '@/features/notificaciones/components/NotificacionesList';
 import { BarraEliminarNotificaciones } from '@/features/notificaciones/components/BarraEliminarNotificaciones';
 import type { Notificacion } from '@/features/notificaciones/types';
+import { ModalAlertaUrgente } from '@/features/comunicaciones/components/ModalAlertaUrgente';
 
 /**
  * Bandeja de notificaciones: convención de detalle de la casa (el título
@@ -66,6 +67,7 @@ export default function NotificacionesScreen() {
     ruta: string;
     perfilDestino: PerfilUsuario;
   } | null>(null);
+  const [alertaSeleccionada, setAlertaSeleccionada] = useState<Notificacion | null>(null);
 
   const notificaciones = useMemo(
     () => aplanarPaginas(bandeja.data?.pages),
@@ -113,6 +115,10 @@ export default function NotificacionesScreen() {
   async function abrir(notificacion: Notificacion) {
     if (!notificacion.leida) {
       marcarLeida.mutate(notificacion.id);
+    }
+    if (notificacion.tipo === 'ALERTA_URGENTE') {
+      setAlertaSeleccionada(notificacion);
+      return;
     }
     const ruta = rutaParaNotificacion(notificacion.tipo, notificacion.referenciaId);
     if (!ruta) return;
@@ -345,6 +351,21 @@ export default function NotificacionesScreen() {
         onCancelar={() => {
           if (!cambiandoPerfil) setCambioPendiente(null);
         }}
+      />
+
+      <ModalAlertaUrgente
+        alerta={
+          alertaSeleccionada
+            ? {
+                id: alertaSeleccionada.referenciaId ?? alertaSeleccionada.id,
+                titulo: alertaSeleccionada.titulo,
+                mensaje: alertaSeleccionada.cuerpo,
+                createdAt: alertaSeleccionada.createdAt,
+              }
+            : null
+        }
+        soloLectura
+        onCerrar={() => setAlertaSeleccionada(null)}
       />
     </ThemedView>
   );

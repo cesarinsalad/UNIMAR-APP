@@ -9,6 +9,12 @@ import { esRolWeb, type PerfilUsuario } from '@/features/identidad/types';
 import { RegistrarDispositivoBoot } from '@/features/notificaciones/components/RegistrarDispositivoBoot';
 import { CampanaConBadge } from '@/features/notificaciones/components/CampanaConBadge';
 import { useNoLeidas } from '@/features/notificaciones/hooks/useNoLeidas';
+import { ModalAlertaUrgente } from '@/features/comunicaciones/components/ModalAlertaUrgente';
+import {
+  useAlertasActivas,
+  useRevalidarAlertasEnAppState,
+} from '@/features/comunicaciones/hooks/useAlertasActivas';
+import { useConfirmarAlerta } from '@/features/comunicaciones/hooks/useConfirmarAlerta';
 import { BotonMapa } from '@/features/mapa/components/BotonMapa';
 import { EnDesarrollo } from '@/pantallas/EnDesarrollo';
 import { rutaInicioAutenticado } from '@/shared/lib/accesoWeb';
@@ -53,6 +59,27 @@ export default function AppLayout() {
     ruta: string;
     perfilDestino: PerfilUsuario;
   } | null>(null);
+  const [errorConfirmarAlerta, setErrorConfirmarAlerta] = useState<string | null>(null);
+
+  const alertasHabilitadas = Boolean(token) && !esAdminSistema;
+  const alertasActivas = useAlertasActivas(alertasHabilitadas);
+  useRevalidarAlertasEnAppState(alertasHabilitadas);
+  const confirmarAlerta = useConfirmarAlerta();
+
+  const alertasPendientes = (alertasActivas.data ?? []).filter(
+    (a) => !a.confirmada && a.autorId !== usuario?.id,
+  );
+  const mostrarModalAlerta =
+    !enGestion &&
+    !enAdmin &&
+    !esAdminSistema &&
+    cambioNotif === null &&
+    alertasPendientes.length > 0;
+  const alertaActual = mostrarModalAlerta ? (alertasPendientes[0] ?? null) : null;
+
+  useEffect(() => {
+    setErrorConfirmarAlerta(null);
+  }, [alertaActual?.id]);
 
   const estadoRef = useRef({
     usuario,
@@ -121,6 +148,30 @@ export default function AppLayout() {
     }
   }
 
+  async function manejarConfirmarAlerta() {
+    if (!alertaActual || confirmarAlerta.isPending) return;
+    setErrorConfirmarAlerta(null);
+    try {
+      await confirmarAlerta.mutateAsync(alertaActual.id);
+    } catch {
+      setErrorConfirmarAlerta(
+        'No se pudo confirmar la alerta. Verifica tu conexión e intenta de nuevo.',
+      );
+    }
+  }
+
+  const modalAlertaUrgente = (
+    <ModalAlertaUrgente
+      alerta={alertaActual}
+      totalPendientes={alertasPendientes.length}
+      cargando={confirmarAlerta.isPending}
+      error={errorConfirmarAlerta}
+      onConfirmar={() => {
+        void manejarConfirmarAlerta();
+      }}
+    />
+  );
+
   const modalCambioPerfil = (
     <ModalConfirmacion
       visible={cambioNotif !== null}
@@ -146,6 +197,7 @@ export default function AppLayout() {
       <>
         <EnDesarrollo rol={usuario.rol} nombre={usuario.nombre} />
         {modalCambioPerfil}
+        {modalAlertaUrgente}
       </>
     ) : (
       <Redirect href="/login" />
@@ -214,6 +266,7 @@ export default function AppLayout() {
         </Stack>
       </View>
       {modalCambioPerfil}
+      {modalAlertaUrgente}
     </>
   );
 }

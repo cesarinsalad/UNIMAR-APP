@@ -32,9 +32,13 @@ import { useMaterias } from '@/features/academico/hooks/useMaterias';
 import { claveDia, desdeClave, ventanaDias } from '@/features/calendario/calendario-calculo';
 import { TarjetaProximoEvento } from '@/features/calendario/components/TarjetaProximoEvento';
 import { useAgenda } from '@/features/calendario/hooks/useAgenda';
+import { BannerAlertaUrgente } from '@/features/comunicaciones/components/BannerAlertaUrgente';
+import { ModalAlertaUrgente } from '@/features/comunicaciones/components/ModalAlertaUrgente';
 import { NoticiaCard } from '@/features/comunicaciones/components/NoticiaCard';
 import { SkeletonNoticiasCarrusel } from '@/features/comunicaciones/components/SkeletonNoticiasCarrusel';
+import { useAlertasActivas } from '@/features/comunicaciones/hooks/useAlertasActivas';
 import { useComunicadosFeed } from '@/features/comunicaciones/hooks/useComunicadosFeed';
+import type { Alerta } from '@/features/comunicaciones/types';
 import { useSesionStore } from '@/features/identidad/store/sesion.store';
 
 export default function HomeScreen() {
@@ -44,8 +48,10 @@ export default function HomeScreen() {
   const usuario = useSesionStore((s) => s.usuario);
   const materias = useMaterias();
   const feed = useComunicadosFeed();
+  const alertasActivas = useAlertasActivas();
 
   const [ahora, setAhora] = useState(() => new Date());
+  const [alertaAbierta, setAlertaAbierta] = useState<Alerta | null>(null);
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -130,6 +136,7 @@ export default function HomeScreen() {
                 ['academico', 'materias'],
                 ['eventos', 'agenda'],
                 ['comunicados'],
+                ['alertas', 'activas'],
               ]);
             }}
             colors={[colors.brand.primary]}
@@ -140,6 +147,12 @@ export default function HomeScreen() {
         <HeaderTab
           titulo="Inicio"
           saludo={`Bienvenido, ${primerNombre}!`}
+        />
+
+        {/* ── Alertas urgentes vigentes (por encima de próxima clase) ── */}
+        <BannerAlertaUrgente
+          alertas={alertasActivas.data ?? []}
+          onPresionar={setAlertaAbierta}
         />
 
         {/* ── Próxima clase (tarjeta estrella) ── */}
@@ -257,6 +270,11 @@ export default function HomeScreen() {
           )}
         </View>
       </ScrollView>
+      <ModalAlertaUrgente
+        alerta={alertaAbierta}
+        soloLectura
+        onCerrar={() => setAlertaAbierta(null)}
+      />
     </ThemedView>
   );
 }

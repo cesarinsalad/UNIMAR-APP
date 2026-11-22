@@ -8,6 +8,7 @@ import {
   MegaphoneIcon,
   ProhibitIcon,
   ReceiptIcon,
+  WarningCircleIcon,
 } from 'phosphor-react-native';
 
 import {
@@ -45,6 +46,16 @@ const TIPOS: Record<TipoNotificacion, PresentacionTipo> = {
   EVENTO_RECORDATORIO: { etiqueta: 'Recordatorio', Icono: BellRingingIcon },
   NOTA_PUBLICADA: { etiqueta: 'Nota publicada', Icono: GraduationCapIcon },
   CUOTA_RECORDATORIO: { etiqueta: 'Recordatorio de cuota', Icono: ReceiptIcon },
+  ALERTA_URGENTE: {
+    etiqueta: 'Alerta urgente',
+    Icono: WarningCircleIcon,
+    alerta: true,
+  },
+};
+
+const PRESENTACION_DEFAULT: PresentacionTipo = {
+  etiqueta: 'Notificación',
+  Icono: BellRingingIcon,
 };
 
 interface Props {
@@ -72,7 +83,7 @@ export function NotificacionFila({
   onIniciarSeleccion,
 }: Props) {
   const noLeida = !notificacion.leida;
-  const { etiqueta, Icono, alerta } = TIPOS[notificacion.tipo];
+  const { etiqueta, Icono, alerta } = TIPOS[notificacion.tipo] ?? PRESENTACION_DEFAULT;
   const hora = horaNotificacion(notificacion.createdAt);
 
   function manejarPress() {

@@ -133,7 +133,8 @@ export interface PushDataPayload {
     | 'EVENTO_OFICIAL_CREADO'
     | 'EVENTO_RECORDATORIO'
     | 'NOTA_PUBLICADA'
-    | 'CUOTA_RECORDATORIO';
+    | 'CUOTA_RECORDATORIO'
+    | 'ALERTA_URGENTE';
   referencia_id?: string | null;
   rol_destino?: Rol | null;
 }

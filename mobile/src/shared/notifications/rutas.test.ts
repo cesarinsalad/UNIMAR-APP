@@ -16,6 +16,11 @@ describe('rutaParaNotificacion', () => {
     expect(rutaParaNotificacion('CUOTA_RECORDATORIO', undefined)).toBe('/perfil/recordatorio-cuotas');
   });
 
+  it('ALERTA_URGENTE navega a Inicio con o sin referencia_id', () => {
+    expect(rutaParaNotificacion('ALERTA_URGENTE', 'alerta-1')).toBe('/');
+    expect(rutaParaNotificacion('ALERTA_URGENTE', null)).toBe('/');
+  });
+
   it('tipo desconocido no navega', () => {
     expect(rutaParaNotificacion('TIPO_FANTASMA', 'abc-123')).toBeNull();
     expect(rutaParaNotificacion(undefined, 'abc-123')).toBeNull();

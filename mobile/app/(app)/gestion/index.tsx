@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import {
   ArrowLeftIcon,
@@ -8,6 +8,7 @@ import {
   ClipboardTextIcon,
   SignOutIcon,
   SquaresFourIcon,
+  WarningCircleIcon,
 } from 'phosphor-react-native';
 
 import { SelectorPerfilSheet } from '@/features/identidad/components/SelectorPerfilSheet';
@@ -18,12 +19,14 @@ import { colors, radius, spacing, touchTarget } from '@/shared/ui';
 import { BotonCircular, ThemedText, ThemedView, useBreakpoint } from '@/shared/ui';
 import { useDecanatos } from '@/features/identidad/hooks/useDecanatos';
 import { etiquetaRol } from '@/features/identidad/etiquetas-rol';
+import { useAlertasActivas } from '@/features/comunicaciones/hooks/useAlertasActivas';
 import type { EstadoComunicado } from '@/features/comunicaciones/types';
 import { ResumenSeccion } from '@/pantallas/gestion/ResumenSeccion';
 import { ComunicadosSeccion, type EstadoCola } from '@/pantallas/gestion/ComunicadosSeccion';
 import { EventosSeccion, type ModoEventos } from '@/pantallas/gestion/EventosSeccion';
+import { AlertasSeccion } from '@/pantallas/gestion/AlertasSeccion';
 
-type Seccion = 'resumen' | 'comunicados' | 'eventos';
+type Seccion = 'resumen' | 'comunicados' | 'eventos' | 'alertas';
 
 /** Nav de la consola; hrefs/fila únicos, sin navegadores anidados. */
 const NAV: { clave: Seccion; etiqueta: string; icono: typeof SquaresFourIcon }[] = [
@@ -40,10 +43,11 @@ const ESTADOS_VALIDOS: string[] = [
 ];
 
 /** Deep-links tolerantes: ?seccion=colas (alias histórico) sigue resolviendo. */
-function seccionDeParam(accion: string | undefined): Seccion {
+function seccionDeParam(accion: string | undefined, esAdmin: boolean): Seccion {
   if (accion === 'colas') return 'comunicados';
   if (accion === 'comunicados') return 'comunicados';
   if (accion === 'eventos') return 'eventos';
+  if (accion === 'alertas' && esAdmin) return 'alertas';
   return 'resumen';
 }
 
@@ -79,7 +83,7 @@ export default function ConsolaGestionScreen() {
 
   // Deep-link tolerante: ?seccion=colas&estado=PENDIENTE pre-selecciona.
   const [seccion, setSeccion] = useState<Seccion>(
-    seccionParam ? seccionDeParam(String(seccionParam)) : 'resumen',
+    seccionParam ? seccionDeParam(String(seccionParam), permisos.esAdmin) : 'resumen',
   );
   // Sin ?estado= válido se aterriza en "Todos" (''): la consola del staff
   // no debe abrir sesgada a Borradores. Los KPIs del Resumen siguen
@@ -92,6 +96,23 @@ export default function ConsolaGestionScreen() {
   // Modo de la sección de eventos: lista, creación o edición inline (el
   // formulario propio de la consola vive dentro del shell, sin navegar).
   const [modoEventos, setModoEventos] = useState<ModoEventos>({ vista: 'lista' });
+
+  const navVisible = useMemo(
+    () =>
+      permisos.esAdmin
+        ? [
+            ...NAV,
+            {
+              clave: 'alertas' as const,
+              etiqueta: 'Alertas',
+              icono: WarningCircleIcon,
+            },
+          ]
+        : NAV,
+    [permisos.esAdmin],
+  );
+  const alertasActivas = useAlertasActivas(permisos.esAdmin);
+  const hayAlertasActivas = (alertasActivas.data?.length ?? 0) > 0;
 
   if (!permisos.puedeCrearComunicado) {
     return <Redirect href="/" />;
@@ -118,6 +139,10 @@ export default function ConsolaGestionScreen() {
     setSeccion('eventos');
   }
 
+  function irAlertas() {
+    if (permisos.esAdmin) setSeccion('alertas');
+  }
+
   function volverALaApp() {
     router.navigate('/');
   }
@@ -129,9 +154,16 @@ export default function ConsolaGestionScreen() {
 
   const seccionActiva =
     seccion === 'resumen' ? (
-      <ResumenSeccion onIrCola={irCola} onIrEventos={irEventos} onNuevoEvento={nuevoEvento} />
+      <ResumenSeccion
+        onIrCola={irCola}
+        onIrEventos={irEventos}
+        onNuevoEvento={nuevoEvento}
+        onIrAlertas={permisos.esAdmin ? irAlertas : undefined}
+      />
     ) : seccion === 'comunicados' ? (
       <ComunicadosSeccion estado={estadoCola} onEstado={setEstadoCola} />
+    ) : seccion === 'alertas' && permisos.esAdmin ? (
+      <AlertasSeccion />
     ) : (
       <EventosSeccion modo={modoEventos} onModo={setModoEventos} />
     );
@@ -153,7 +185,7 @@ export default function ConsolaGestionScreen() {
           </View>
           <EncabezadoAlcance />
           <View style={estilos.nav}>
-            {NAV.map(({ clave, etiqueta, icono: Icono }) => {
+            {navVisible.map(({ clave, etiqueta, icono: Icono }) => {
               const activo = seccion === clave;
               return (
                 <Pressable
@@ -170,9 +202,15 @@ export default function ConsolaGestionScreen() {
                     <ThemedText
                       variant="bodySm"
                       weight={activo ? 'semibold' : 'medium'}
-                      style={activo ? { color: colors.brand.primary } : undefined}>
+                      style={[
+                        estilos.itemNavTexto,
+                        activo ? { color: colors.brand.primary } : undefined,
+                      ]}>
                       {etiqueta}
                     </ThemedText>
+                    {clave === 'alertas' && hayAlertasActivas ? (
+                      <View style={estilos.puntoAlerta} />
+                    ) : null}
                   </ThemedView>
                 </Pressable>
               );
@@ -270,7 +308,12 @@ export default function ConsolaGestionScreen() {
           ) : null}
         </View>
 
-        <SegmentoNavegacion seccion={seccion} onSelect={irSeccion} />
+        <SegmentoNavegacion
+          nav={navVisible}
+          hayAlertasActivas={hayAlertasActivas}
+          seccion={seccion}
+          onSelect={irSeccion}
+        />
       </View>
       <View style={estilos.contenido}>{seccionActiva}</View>
       {puedeAlternarWeb ? (
@@ -305,38 +348,64 @@ function EncabezadoAlcance() {
  *  texto: a 360dp el icono + etiqueta truncaba («Comunica…») — el estado
  *  activo ya vive en el tinte azul + semibold, el icono era ruido. */
 function SegmentoNavegacion({
+  nav,
+  hayAlertasActivas,
   seccion,
   onSelect,
 }: {
+  nav: typeof NAV;
+  hayAlertasActivas: boolean;
   seccion: Seccion;
   onSelect: (seccion: Seccion) => void;
 }) {
+  const conScroll = nav.length > 3;
+  const opciones = nav.map(({ clave, etiqueta }) => {
+    const activo = seccion === clave;
+    return (
+      <Pressable
+        key={clave}
+        accessibilityRole="tab"
+        accessibilityState={{ selected: activo }}
+        onPress={() => onSelect(clave)}
+        style={conScroll ? estilos.segmentoOpcionScroll : estilos.segmentoOpcion}>
+        <ThemedView
+          variant={activo ? 'elevated' : 'base'}
+          style={[
+            estilos.segmentoPieza,
+            conScroll && estilos.segmentoPiezaCompacta,
+          ]}>
+          <View style={estilos.segmentoTextoFila}>
+            <ThemedText
+              variant="caption"
+              weight={activo ? 'semibold' : 'medium'}
+              numberOfLines={1}
+              maxFontSizeMultiplier={1.2}
+              style={activo ? { color: colors.brand.primary } : undefined}>
+              {etiqueta}
+            </ThemedText>
+            {clave === 'alertas' && hayAlertasActivas ? (
+              <View style={estilos.puntoAlerta} />
+            ) : null}
+          </View>
+        </ThemedView>
+      </Pressable>
+    );
+  });
+
   return (
     <View style={estilos.segmentoWrap}>
-      <View style={estilos.segmento}>
-        {NAV.map(({ clave, etiqueta }) => {
-          const activo = seccion === clave;
-          return (
-            <Pressable
-              key={clave}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: activo }}
-              onPress={() => onSelect(clave)}
-              style={estilos.segmentoOpcion}>
-              <ThemedView variant={activo ? 'elevated' : 'base'} style={estilos.segmentoPieza}>
-                <ThemedText
-                  variant="caption"
-                  weight={activo ? 'semibold' : 'medium'}
-                  numberOfLines={1}
-                  maxFontSizeMultiplier={1.2}
-                  style={activo ? { color: colors.brand.primary } : undefined}>
-                  {etiqueta}
-                </ThemedText>
-              </ThemedView>
-            </Pressable>
-          );
-        })}
-      </View>
+      {conScroll ? (
+        <View style={estilos.segmento}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={estilos.segmentoScroll}>
+            {opciones}
+          </ScrollView>
+        </View>
+      ) : (
+        <View style={estilos.segmento}>{opciones}</View>
+      )}
     </View>
   );
 }
@@ -377,6 +446,13 @@ const estilos = StyleSheet.create({
     gap: spacing.sm,
     padding: spacing.sm,
     borderRadius: radius.md,
+  },
+  itemNavTexto: { flex: 1 },
+  puntoAlerta: {
+    width: 8,
+    height: 8,
+    borderRadius: radius.pill,
+    backgroundColor: colors.status.danger,
   },
   accionesSidebar: {
     gap: spacing.sm,
@@ -437,6 +513,15 @@ const estilos = StyleSheet.create({
     gap: spacing.xs,
   },
   segmentoOpcion: { flex: 1 },
+  segmentoScroll: {
+    flexGrow: 1,
+    flexDirection: 'row',
+    gap: spacing.xs,
+  },
+  segmentoOpcionScroll: {
+    flexGrow: 1,
+    minWidth: 82,
+  },
   segmentoPieza: {
     alignItems: 'center',
     justifyContent: 'center',
@@ -444,5 +529,13 @@ const estilos = StyleSheet.create({
     paddingHorizontal: spacing.xs,
     paddingVertical: spacing.xs,
     borderRadius: radius.pill,
+  },
+  segmentoPiezaCompacta: {
+    paddingHorizontal: spacing.sm,
+  },
+  segmentoTextoFila: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
   },
 });

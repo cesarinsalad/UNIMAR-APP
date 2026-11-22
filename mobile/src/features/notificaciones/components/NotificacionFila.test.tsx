@@ -113,4 +113,26 @@ describe('NotificacionFila', () => {
     );
     expect(estilo.backgroundColor).toBe(colors.brand.surfaceBlue);
   });
+
+  it('renderiza ALERTA_URGENTE con etiqueta "Alerta urgente"', () => {
+    const { arbol } = montar({
+      notificacion: makeNotificacion({
+        tipo: 'ALERTA_URGENTE',
+        titulo: 'Clases suspendidas',
+        cuerpo: 'Sin electricidad',
+      }),
+    });
+    expect(JSON.stringify(arbol.toJSON())).toContain('Alerta urgente');
+  });
+
+  it('usa presentación de fallback cuando llega un tipo desconocido del BFF', () => {
+    const { arbol } = montar({
+      notificacion: makeNotificacion({
+        tipo: 'TIPO_FUTURO' as Notificacion['tipo'],
+        titulo: 'Novedad',
+        cuerpo: 'Detalle',
+      }),
+    });
+    expect(JSON.stringify(arbol.toJSON())).toContain('Notificación');
+  });
 });

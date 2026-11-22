@@ -10,9 +10,11 @@ import {
   EyeIcon,
   MegaphoneIcon,
   PencilSimpleIcon,
+  WarningCircleIcon,
 } from 'phosphor-react-native';
 import { useConteosComunicados } from '@/features/comunicaciones/hooks/useConteosComunicados';
 import { useComunicadosFeed } from '@/features/comunicaciones/hooks/useComunicadosFeed';
+import { useAlertasActivas } from '@/features/comunicaciones/hooks/useAlertasActivas';
 import {
   puedeVerEstadisticas,
 } from '@/features/comunicaciones/hooks/estadisticas';
@@ -20,11 +22,12 @@ import { visibleEnColaGestion } from '@/features/comunicaciones/helpers';
 import { colorBarra, horaRango } from '@/features/calendario/components/TarjetaProximoEvento';
 import { useEventosListado } from '@/features/calendario/hooks/useEventosListado';
 import { useDecanatos } from '@/features/identidad/hooks/useDecanatos';
+import { usePermisos } from '@/features/identidad/hooks/usePermisos';
 import { useSesionStore } from '@/features/identidad/store/sesion.store';
 import { FORMATO_FECHA_CORTO_CON_DIA, FORMATO_FECHA_MEDIO } from '@/shared/lib/formatos';
 import { aplanarPaginas } from '@/shared/lib/paginar';
 import { useRefrescarQueries } from '@/shared/lib/useRefrescarQueries';
-import { colors, elevation, spacing, useBreakpoint } from '@/shared/ui';
+import { colors, elevation, radius, spacing, useBreakpoint } from '@/shared/ui';
 import {
   Card,
   EmptyState,
@@ -45,6 +48,8 @@ export interface ResumenSeccionProps {
   onIrEventos: () => void;
   /** Crear evento con el formulario propio de la consola (inline). */
   onNuevoEvento: () => void;
+  /** Saltar a la sección de Alertas Urgentes (solo ADMIN). */
+  onIrAlertas?: () => void;
 }
 
 /** Cantidad de previews por monitor (el mando vigila, no lee historial). */
@@ -78,14 +83,18 @@ export function ResumenSeccion({
   onIrCola,
   onIrEventos,
   onNuevoEvento,
+  onIrAlertas,
 }: ResumenSeccionProps) {
   const breakpoint = useBreakpoint();
   const esEscritorio = breakpoint === 'escritorio';
   const esMovil = breakpoint === 'movil';
   const insets = useSafeAreaInsets();
+  const permisos = usePermisos();
   const feed = useComunicadosFeed(null, null, true);
   const { eventos: eventosVentana } = useEventosListado();
   const { conteos, error: errorConteos } = useConteosComunicados();
+  const alertasActivas = useAlertasActivas(permisos.esAdmin);
+  const totalAlertasActivas = alertasActivas.data?.length ?? 0;
   const decanatos = useDecanatos();
   const usuario = useSesionStore((s) => s.usuario);
   const { refrescando, refrescar } = useRefrescarQueries();
@@ -176,11 +185,30 @@ export function ResumenSeccion({
         refreshControl={
           <RefreshControl
             refreshing={refrescando}
-            onRefresh={() => void refrescar([['comunicados'], ['eventos']])}
+            onRefresh={() => void refrescar([['comunicados'], ['eventos'], ['alertas']])}
             colors={[colors.brand.primary]}
             tintColor={colors.brand.primary}
           />
         }>
+
+        {/* ── Aviso rápido de alertas activas (solo ADMIN) ── */}
+        {permisos.esAdmin && onIrAlertas && totalAlertasActivas > 0 ? (
+          <PressableScale
+            accessibilityRole="button"
+            accessibilityLabel="Gestionar alertas urgentes activas"
+            onPress={onIrAlertas}
+            style={estilos.franjaAlerta}>
+            <View style={estilos.franjaAlertaIzq}>
+              <WarningCircleIcon size={18} color={colors.status.danger} weight="fill" />
+              <ThemedText variant="bodySm" weight="semibold" style={estilos.franjaAlertaTexto}>
+                {totalAlertasActivas === 1
+                  ? '1 alerta urgente activa · Gestionar'
+                  : `${totalAlertasActivas} alertas urgentes activas · Gestionar`}
+              </ThemedText>
+            </View>
+            <CaretRightIcon size={16} color={colors.status.danger} weight="bold" />
+          </PressableScale>
+        ) : null}
 
         {/* ── Acciones de la vista, sin título redundante con la navegación ── */}
         <View style={estilos.cabeceraResumen}>
@@ -201,6 +229,16 @@ export function ResumenSeccion({
               onPress={onNuevoEvento}
               style={[estilos.accionEvento, esMovil && estilos.accionAnchoCompleto]}
             />
+            {permisos.esAdmin && onIrAlertas && totalAlertasActivas === 0 ? (
+              <ThemedButton
+                title="Emitir alerta urgente"
+                variant="secondary"
+                size="sm"
+                icon={<WarningCircleIcon size={16} color={colors.status.danger} weight="bold" />}
+                onPress={onIrAlertas}
+                style={[estilos.accionAlerta, esMovil && estilos.accionAnchoCompleto]}
+              />
+            ) : null}
           </View>
         </View>
 
@@ -553,6 +591,32 @@ const estilos = StyleSheet.create({
   accionEvento: {
     backgroundColor: colors.bg.surface,
     ...elevation.sm,
+  },
+  accionAlerta: {
+    backgroundColor: '#FEF2F2',
+    borderColor: '#FECACA',
+    ...elevation.sm,
+  },
+  franjaAlerta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+    backgroundColor: '#FEF2F2',
+    borderWidth: 1,
+    borderColor: '#FECACA',
+    borderRadius: radius.card,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+  },
+  franjaAlertaIzq: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  franjaAlertaTexto: {
+    color: '#991B1B',
   },
 
   /* ── KPIs ── */
