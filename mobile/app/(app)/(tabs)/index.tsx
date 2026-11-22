@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   RefreshControl,
   ScrollView,
@@ -11,22 +11,27 @@ import { ArrowRightIcon } from 'phosphor-react-native';
 
 import { aplanarPaginas } from '@/shared/lib/paginar';
 import { useRefrescarQueries } from '@/shared/lib/useRefrescarQueries';
-import { colors, layout, spacing } from '@/shared/ui';
+import { colors, layout, radius, spacing } from '@/shared/ui';
 import {
-  CargandoSeccion,
   EmptyState,
   HeaderTab,
   PressableScale,
   SectionHeader,
+  Skeleton,
+  SkeletonGroup,
   ThemedText,
   ThemedView,
 } from '@/shared/ui';
 import { particionarMaterias } from '@/features/academico/helpers';
 import { proximaClase } from '@/features/academico/proxima-clase';
-import { clasesDeDia } from '@/features/academico/clases-de-dia';
+import { clasesDeDia, resumenSemanaClases } from '@/features/academico/clases-de-dia';
 import { ProximaClaseCard } from '@/features/academico/components/ProximaClaseCard';
 import { AgendaDia } from '@/features/academico/components/AgendaDia';
+import { AgendaLibreCard } from '@/features/academico/components/AgendaLibreCard';
 import { useMaterias } from '@/features/academico/hooks/useMaterias';
+import { claveDia, desdeClave, ventanaDias } from '@/features/calendario/calendario-calculo';
+import { TarjetaProximoEvento } from '@/features/calendario/components/TarjetaProximoEvento';
+import { useAgenda } from '@/features/calendario/hooks/useAgenda';
 import { NoticiaCard } from '@/features/comunicaciones/components/NoticiaCard';
 import { useComunicadosFeed } from '@/features/comunicaciones/hooks/useComunicadosFeed';
 import { useSesionStore } from '@/features/identidad/store/sesion.store';
@@ -39,27 +44,70 @@ export default function HomeScreen() {
   const materias = useMaterias();
   const feed = useComunicadosFeed();
 
-  const primerNombre = usuario?.nombre.split(' ')[0] ?? 'unimarista';
+  const [ahora, setAhora] = useState(() => new Date());
 
-  const clase = useMemo(() => {
-    const actuales = particionarMaterias(materias.data ?? []).actuales;
-    return proximaClase(actuales, new Date());
-  }, [materias.data]);
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setAhora(new Date());
+    }, 60_000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const primerNombre = usuario?.nombre.split(' ')[0] ?? 'unimarista';
+  const claveHoy = claveDia(ahora);
+  const hoyIso = ahora.getDay() === 0 ? 7 : ahora.getDay();
+
+  const ventanaSemana = useMemo(() => ventanaDias(desdeClave(claveHoy), 7), [claveHoy]);
+  const agenda = useAgenda(ventanaSemana, 'agregados');
+
+  const actuales = useMemo(
+    () => particionarMaterias(materias.data ?? []).actuales,
+    [materias.data],
+  );
+
+  const clase = useMemo(() => proximaClase(actuales, ahora), [actuales, ahora]);
+  const clases = useMemo(() => clasesDeDia(actuales, ahora), [actuales, ahora]);
+  const resumenSemana = useMemo(
+    () => resumenSemanaClases(actuales, ahora),
+    [actuales, ahora],
+  );
+
+  const { eventosHoy, proximosEventos } = useMemo(() => {
+    const todos = agenda.data ? aplanarPaginas(agenda.data.pages) : [];
+    const ordenados = [...todos].sort(
+      (a, b) => new Date(a.inicioAt).getTime() - new Date(b.inicioAt).getTime(),
+    );
+    const hoyLista: typeof ordenados = [];
+    const futurosLista: typeof ordenados = [];
+    for (const evento of ordenados) {
+      const claveEv = claveDia(new Date(evento.inicioAt));
+      if (claveEv === claveHoy) {
+        hoyLista.push(evento);
+      } else if (claveEv > claveHoy) {
+        futurosLista.push(evento);
+      }
+    }
+    return {
+      eventosHoy: hoyLista,
+      proximosEventos: futurosLista.slice(0, 2),
+    };
+  }, [agenda.data, claveHoy]);
 
   const noticias = useMemo(
     () => (feed.data ? aplanarPaginas(feed.data.pages).slice(0, 5) : []),
     [feed.data],
   );
 
-  const clases = useMemo(() => {
-    const actuales = particionarMaterias(materias.data ?? []).actuales;
-    return clasesDeDia(actuales, new Date());
-  }, [materias.data]);
-
-  // Mensaje de la card informativa según si hay error o simplemente nada.
   const mensajeClase = materias.isError
     ? 'No se pudo cargar tu horario'
     : 'Sin clases próximas';
+
+  function irAHorario() {
+    router.navigate({
+      pathname: '/academico',
+      params: { seccion: 'horario' },
+    });
+  }
 
   return (
     <ThemedView variant="base" style={estilos.pantalla}>
@@ -75,11 +123,19 @@ export default function HomeScreen() {
         refreshControl={
           <RefreshControl
             refreshing={refrescando}
-            onRefresh={() => void refrescar([['academico', 'materias'], ['comunicados']])}
+            onRefresh={() => {
+              setAhora(new Date());
+              void refrescar([
+                ['academico', 'materias'],
+                ['eventos', 'agenda'],
+                ['comunicados'],
+              ]);
+            }}
+            colors={[colors.brand.primary]}
             tintColor={colors.brand.primary}
           />
         }>
-        {/* ── Encabezado: título + campana + saludo ── */}
+        {/* ── Encabezado: título + saludo ── */}
         <HeaderTab
           titulo="Inicio"
           saludo={`Bienvenido, ${primerNombre}!`}
@@ -87,20 +143,29 @@ export default function HomeScreen() {
 
         {/* ── Próxima clase (tarjeta estrella) ── */}
         {materias.isPending ? (
-          <CargandoSeccion />
+          <SkeletonGroup label="Cargando próxima clase">
+            <Skeleton style={estilos.skeletonHero} />
+          </SkeletonGroup>
         ) : (
           <ProximaClaseCard
             clase={clase}
+            ahora={ahora}
             mensajeVacio={mensajeClase}
+            descripcionVacio={
+              materias.isError ? 'Revisa tu conexión e intenta de nuevo.' : undefined
+            }
+            esError={materias.isError}
             accionVacio={
-              clase === null && !materias.isError
-                ? { etiqueta: 'Ir a Agenda', onPress: () => router.navigate('/calendario') }
-                : undefined
+              materias.isError
+                ? { etiqueta: 'Reintentar', onPress: () => void materias.refetch() }
+                : clase === null
+                  ? { etiqueta: 'Ir a Agenda', onPress: () => router.navigate('/calendario') }
+                  : undefined
             }
           />
         )}
 
-        {/* ── Agenda de hoy: las clases del día, de agenda ── */}
+        {/* ── Agenda de hoy: clases + eventos del día + estado libre inteligente ── */}
         <View style={estilos.seccion}>
           <SectionHeader
             title="Tu agenda de hoy"
@@ -108,32 +173,61 @@ export default function HomeScreen() {
               <EnlaceSeccion
                 etiqueta="Ver horario"
                 descripcion="Ir a tus materias y horario"
-                onPress={() =>
-                  router.navigate({
-                    pathname: '/academico',
-                    params: { seccion: 'horario' },
-                  })
-                }
+                onPress={irAHorario}
               />
             }
           />
           {materias.isPending ? (
-            <CargandoSeccion />
-          ) : clases.length === 0 ? (
-            <EmptyState
-              title={
-                materias.isError ? 'No se pudo cargar tu horario' : 'No tienes clases hoy'
-              }
-              message={
-                materias.isError
-                  ? 'Revisa tu conexión e intenta de nuevo.'
-                  : 'Disfruta tu día; tu horario aparecerá aquí cuando tengas clases.'
-              }
-            />
+            <SkeletonGroup label="Cargando agenda de hoy">
+              <Skeleton style={estilos.skeletonAgenda} />
+            </SkeletonGroup>
           ) : (
-            <AgendaDia clases={clases} />
+            <>
+              {clases.length > 0 ? (
+                <AgendaDia clases={clases} />
+              ) : (
+                <AgendaLibreCard
+                  resumen={resumenSemana}
+                  hoyIso={hoyIso}
+                  esError={materias.isError}
+                  onVerHorario={irAHorario}
+                  onReintentar={() => void materias.refetch()}
+                />
+              )}
+              {eventosHoy.length > 0 ? (
+                <View style={estilos.listaEventos}>
+                  {eventosHoy.map((evento) => (
+                    <TarjetaProximoEvento
+                      key={evento.id}
+                      evento={{ ...evento, compacta: true }}
+                    />
+                  ))}
+                </View>
+              ) : null}
+            </>
           )}
         </View>
+
+        {/* ── Próximos eventos de la semana (solo cuando existen) ── */}
+        {!agenda.isError && proximosEventos.length > 0 ? (
+          <View style={estilos.seccion}>
+            <SectionHeader
+              title="Próximos eventos"
+              action={
+                <EnlaceSeccion
+                  etiqueta="Ver agenda"
+                  descripcion="Ir a tu agenda completa"
+                  onPress={() => router.navigate('/calendario')}
+                />
+              }
+            />
+            <View style={estilos.listaEventos}>
+              {proximosEventos.map((evento) => (
+                <TarjetaProximoEvento key={evento.id} evento={evento} />
+              ))}
+            </View>
+          </View>
+        ) : null}
 
         {/* ── Tus noticias ── */}
         <View style={estilos.seccion}>
@@ -148,7 +242,12 @@ export default function HomeScreen() {
             }
           />
           {feed.isPending ? (
-            <CargandoSeccion />
+            <View style={estilos.noticiasCargando}>
+              <SkeletonGroup label="Cargando noticias" style={estilos.noticias}>
+                <Skeleton style={estilos.skeletonNoticia} />
+                <Skeleton style={estilos.skeletonNoticia} />
+              </SkeletonGroup>
+            </View>
           ) : noticias.length === 0 ? (
             <EmptyState
               title="Sin noticias por ahora"
@@ -202,10 +301,25 @@ const estilos = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     gap: spacing.xl,
   },
-  seccion: { gap: spacing.lg },
+  seccion: { gap: spacing.md },
+  listaEventos: { gap: spacing.sm },
+  noticiasCargando: { overflow: 'hidden' },
   noticias: {
     flexDirection: 'row',
     gap: spacing.md,
+  },
+  skeletonHero: {
+    height: 172,
+    borderRadius: radius.card,
+  },
+  skeletonAgenda: {
+    height: 132,
+    borderRadius: radius.card,
+  },
+  skeletonNoticia: {
+    width: 240,
+    height: 204,
+    borderRadius: radius.card,
   },
   enlace: { color: colors.brand.primary },
   enlaceFila: {

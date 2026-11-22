@@ -1,6 +1,6 @@
 // Tests de clasesDeDia (cálculo puro, sin red/DB). Fechas construidas en
 // local para no depender de la tz del entorno de CI.
-import { clasesDeDia } from './clases-de-dia';
+import { clasesDeDia, resumenSemanaClases } from './clases-de-dia';
 import type { MateriaActualDTO } from './types';
 
 // Semana de referencia: 2026-10-07 es MIÉRCOLES (local).
@@ -106,5 +106,97 @@ describe('clasesDeDia', () => {
 
   it('lista vacía → vacío', () => {
     expect(clasesDeDia([], MIERCOLES_10_20)).toEqual([]);
+  });
+});
+
+describe('resumenSemanaClases', () => {
+  it('día libre con retoma mañana calcula cantidad de clases y hora mínima', () => {
+    const mats = [
+      materia('a', {
+        franjas: [
+          { dia_semana: 4, aula: 'A10', hora_inicio: '11:50', hora_fin: '13:35' },
+          { dia_semana: 1, aula: 'A10', hora_inicio: '07:10', hora_fin: '08:40' },
+        ],
+        dias_semana: undefined,
+        hora_inicio: undefined,
+      }),
+      materia('b', {
+        franjas: [
+          { dia_semana: 4, aula: 'L05', hora_inicio: '08:50', hora_fin: '10:20' },
+        ],
+        dias_semana: undefined,
+        hora_inicio: undefined,
+      }),
+    ];
+    const r = resumenSemanaClases(mats, MIERCOLES_10_20);
+    expect(r).toEqual({
+      diasConClases: [1, 4],
+      proximaJornada: {
+        diaIso: 4,
+        offsetDias: 1,
+        cantidadClases: 2,
+        primeraHora: '08:50',
+      },
+    });
+  });
+
+  it('día libre con retoma a +2 días (viernes)', () => {
+    const mats = [
+      materia('a', {
+        dias_semana: [5],
+        hora_inicio: '14:20',
+        hora_fin: '15:50',
+      }),
+    ];
+    const r = resumenSemanaClases(mats, MIERCOLES_10_20);
+    expect(r).toEqual({
+      diasConClases: [5],
+      proximaJornada: {
+        diaIso: 5,
+        offsetDias: 2,
+        cantidadClases: 1,
+        primeraHora: '14:20',
+      },
+    });
+  });
+
+  it('descarta ventanas incoherentes (fin < inicio)', () => {
+    const mats = [
+      materia('incoherente', {
+        dias_semana: [4],
+        hora_inicio: '14:00',
+        hora_fin: '12:00',
+      }),
+      materia('valida', {
+        dias_semana: [6],
+        hora_inicio: '09:35',
+        hora_fin: '11:05',
+      }),
+    ];
+    const r = resumenSemanaClases(mats, MIERCOLES_10_20);
+    expect(r).toEqual({
+      diasConClases: [6],
+      proximaJornada: {
+        diaIso: 6,
+        offsetDias: 3,
+        cantidadClases: 1,
+        primeraHora: '09:35',
+      },
+    });
+  });
+
+  it('sin horario estructurado devuelve diasConClases vacío y proximaJornada null', () => {
+    const mats = [
+      materia('sin-horario', {
+        dias_semana: undefined,
+        hora_inicio: undefined,
+        hora_fin: undefined,
+        franjas: undefined,
+      }),
+    ];
+    expect(resumenSemanaClases(mats, MIERCOLES_10_20)).toEqual({
+      diasConClases: [],
+      proximaJornada: null,
+    });
   });
 });

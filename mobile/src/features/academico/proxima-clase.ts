@@ -1,3 +1,4 @@
+import { nombreDia } from './helpers';
 import type { MateriaActualDTO } from './types';
 
 /**
@@ -5,13 +6,15 @@ import type { MateriaActualDTO } from './types';
  *
  * `enCurso` distingue la clase cuya ventana [inicio, fin) contiene a
  * `ahora`: la card de Home la muestra como "En curso" (minutosRestantes
- * en 0) en vez de "EN X MIN". La clase en curso tiene prioridad total:
+ * en 0) en vez de "En X min". La clase en curso tiene prioridad total:
  * si hay varias, gana la primera del array.
  */
 export interface ProximaClase {
   materia: MateriaActualDTO;
   /** Momento de la próxima ocurrencia (hoy o en un futuro). */
   inicio: Date;
+  /** Fin de la ocurrencia (mismo día que `inicio`). */
+  fin: Date;
   /** Math.round((inicio - ahora) / 60_000); 0 si enCurso. */
   minutosRestantes: number;
   /** `ahora` cae dentro de [inicioHoy, finHoy) de esta materia. */
@@ -71,6 +74,40 @@ export function etiquetaCuenta(minutos: number): string {
 }
 
 /**
+ * Progreso normalizado (0..1) y minutos restantes hasta el fin cuando la clase
+ * está en curso. Devuelve `null` si no está en curso o la duración es nula/inválida.
+ */
+export function progresoClase(
+  clase: Pick<ProximaClase, 'inicio' | 'fin' | 'enCurso'>,
+  ahora: Date,
+): { fraccion: number; minutosFaltantesFin: number } | null {
+  if (!clase.enCurso) return null;
+  const duracion = clase.fin.getTime() - clase.inicio.getTime();
+  if (duracion <= 0) return null;
+  const transcurrido = ahora.getTime() - clase.inicio.getTime();
+  const fraccion = Math.min(1, Math.max(0, transcurrido / duracion));
+  const minutosFaltantesFin = Math.max(
+    0,
+    Math.round((clase.fin.getTime() - ahora.getTime()) / 60_000),
+  );
+  return { fraccion, minutosFaltantesFin };
+}
+
+/**
+ * Etiqueta relativa del día de la próxima clase respecto a `ahora`:
+ * `'Hoy'`, `'Mañana'` o el nombre del día de la semana (`'Lunes'`, etc.).
+ */
+export function etiquetaDiaClase(inicio: Date, ahora: Date): string {
+  const msInicio = Date.UTC(inicio.getFullYear(), inicio.getMonth(), inicio.getDate());
+  const msAhora = Date.UTC(ahora.getFullYear(), ahora.getMonth(), ahora.getDate());
+  const diffDias = Math.round((msInicio - msAhora) / 86_400_000);
+  if (diffDias === 0) return 'Hoy';
+  if (diffDias === 1) return 'Mañana';
+  const diaIso = inicio.getDay() === 0 ? 7 : inicio.getDay();
+  return nombreDia(diaIso);
+}
+
+/**
  * Ocurrencia de una ventana más próxima a `ahora` para el día indicado
  * (recorre hacia adelante en semanas). Devuelve null si la ocurrencia
  * ya empezó o el dato es incoherente.
@@ -79,7 +116,7 @@ function ocurrenciaPosterior(
   ventana: Ventana,
   fechaBase: Date,
   ahora: Date,
-): Date | null {
+): { inicio: Date; fin: Date } | null {
   for (let offsetDias = 0; offsetDias <= 7; offsetDias += 1) {
     const candidato = new Date(
       fechaBase.getFullYear(),
@@ -95,24 +132,27 @@ function ocurrenciaPosterior(
 
     const fin = minutosDeHora(ventana.horaFin, candidato);
     if (fin.getTime() < inicio.getTime()) continue; // dato incoherente: descartado
-    return inicio;
+    return { inicio, fin };
   }
   return null;
 }
 
 /**
  * Clase en curso para una ventana: `ahora` dentro de la ventana
- * [inicio, fin) de una ocurrencia de hoy. Devuelve el inicio de esa
+ * [inicio, fin) de una ocurrencia de hoy. Devuelve inicio/fin de esa
  * ventana o null si hoy no le toca clase o la ventana ya terminó.
  */
-function ocurrenciaEnCurso(ventana: Ventana, ahora: Date): Date | null {
+function ocurrenciaEnCurso(
+  ventana: Ventana,
+  ahora: Date,
+): { inicio: Date; fin: Date } | null {
   const diaIso = ahora.getDay() === 0 ? 7 : ahora.getDay();
   if (diaIso !== ventana.dia) return null;
 
   const inicio = minutosDeHora(ventana.horaInicio, ahora);
   const fin = minutosDeHora(ventana.horaFin, ahora);
   const esVentana = ahora.getTime() >= inicio.getTime() && ahora.getTime() < fin.getTime();
-  return esVentana ? inicio : null;
+  return esVentana ? { inicio, fin } : null;
 }
 
 /**
@@ -138,11 +178,12 @@ export function proximaClase(
 
   // 1) En curso → la primera en orden plano.
   for (const { materia, ventana } of ventanas) {
-    const inicio = ocurrenciaEnCurso(ventana, ahora);
-    if (inicio) {
+    const ventanaHoy = ocurrenciaEnCurso(ventana, ahora);
+    if (ventanaHoy) {
       return {
         materia,
-        inicio,
+        inicio: ventanaHoy.inicio,
+        fin: ventanaHoy.fin,
         minutosRestantes: 0,
         enCurso: true,
         aula: ventana.aula,
@@ -151,15 +192,25 @@ export function proximaClase(
   }
 
   // 2) Futuras: gana la más próxima (tie → posición previa en el orden plano).
-  let ganadora: { materia: MateriaActualDTO; ventana: Ventana; inicio: Date } | null = null;
+  let ganadora: {
+    materia: MateriaActualDTO;
+    ventana: Ventana;
+    inicio: Date;
+    fin: Date;
+  } | null = null;
   for (const { materia, ventana } of ventanas) {
-    const inicio = ocurrenciaPosterior(ventana, ahora, ahora);
-    if (!inicio) continue;
+    const ocurrencia = ocurrenciaPosterior(ventana, ahora, ahora);
+    if (!ocurrencia) continue;
     if (
       !ganadora ||
-      inicio.getTime() < ganadora.inicio.getTime()
+      ocurrencia.inicio.getTime() < ganadora.inicio.getTime()
     ) {
-      ganadora = { materia, ventana, inicio };
+      ganadora = {
+        materia,
+        ventana,
+        inicio: ocurrencia.inicio,
+        fin: ocurrencia.fin,
+      };
     }
   }
   if (!ganadora) return null;
@@ -167,6 +218,7 @@ export function proximaClase(
   return {
     materia: ganadora.materia,
     inicio: ganadora.inicio,
+    fin: ganadora.fin,
     minutosRestantes: Math.round((ganadora.inicio.getTime() - ahora.getTime()) / 60_000),
     enCurso: false,
     aula: ganadora.ventana.aula,

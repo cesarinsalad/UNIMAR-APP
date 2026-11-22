@@ -1,7 +1,12 @@
 // Tests de proximaClase (cálculo puro, sin red/DB). Los casos usan fechas
 // construidas en local (new Date(y, m, d, h, min)) para no depender de la
 // tz del entorno de CI.
-import { etiquetaCuenta, proximaClase } from './proxima-clase';
+import {
+  etiquetaCuenta,
+  etiquetaDiaClase,
+  progresoClase,
+  proximaClase,
+} from './proxima-clase';
 import type { MateriaActualDTO } from './types';
 
 // Semana de referencia: 2026-10-07 es MIÉRCOLES (local).
@@ -172,6 +177,51 @@ describe('proximaClase', () => {
       MIERCOLES,
     );
     expect(r?.inicio.getDay()).toBe(0); // getDay() 0 = domingo
+    expect(r?.fin.getHours()).toBe(12);
     expect(r?.minutosRestantes).toBe(5800); // mié 10:20 → dom 11:00 (4 días + 40 min)
+  });
+
+  it('popula fin en clase en curso y futura', () => {
+    const enCurso = proximaClase(
+      [materia({ dias_semana: [3], hora_inicio: '10:00', hora_fin: '11:30' })],
+      MIERCOLES,
+    );
+    expect(enCurso?.enCurso).toBe(true);
+    expect(enCurso?.fin.getHours()).toBe(11);
+    expect(enCurso?.fin.getMinutes()).toBe(30);
+
+    const futura = proximaClase(
+      [materia({ dias_semana: [4], hora_inicio: '08:50', hora_fin: '10:20' })],
+      MIERCOLES,
+    );
+    expect(futura?.enCurso).toBe(false);
+    expect(futura?.fin.getHours()).toBe(10);
+    expect(futura?.fin.getMinutes()).toBe(20);
+  });
+});
+
+describe('progresoClase', () => {
+  it('devuelve null cuando no está en curso o duración es cero', () => {
+    const inicio = new Date(2026, 9, 7, 10, 0, 0, 0);
+    const fin = new Date(2026, 9, 7, 11, 0, 0, 0);
+    expect(progresoClase({ inicio, fin, enCurso: false }, MIERCOLES)).toBeNull();
+    expect(progresoClase({ inicio, fin: inicio, enCurso: true }, MIERCOLES)).toBeNull();
+  });
+
+  it('calcula fracción y minutos faltantes hasta el fin', () => {
+    const inicio = new Date(2026, 9, 7, 10, 0, 0, 0);
+    const fin = new Date(2026, 9, 7, 12, 0, 0, 0);
+    const ahora = new Date(2026, 9, 7, 10, 30, 0, 0);
+    const r = progresoClase({ inicio, fin, enCurso: true }, ahora);
+    expect(r).toEqual({ fraccion: 0.25, minutosFaltantesFin: 90 });
+  });
+});
+
+describe('etiquetaDiaClase', () => {
+  it('etiqueta Hoy, Mañana o el nombre del día según diferencia de calendario', () => {
+    expect(etiquetaDiaClase(new Date(2026, 9, 7, 14, 0), MIERCOLES)).toBe('Hoy');
+    expect(etiquetaDiaClase(new Date(2026, 9, 8, 8, 50), MIERCOLES)).toBe('Mañana');
+    expect(etiquetaDiaClase(new Date(2026, 9, 9, 8, 50), MIERCOLES)).toBe('Viernes');
+    expect(etiquetaDiaClase(new Date(2026, 9, 11, 11, 0), MIERCOLES)).toBe('Domingo');
   });
 });

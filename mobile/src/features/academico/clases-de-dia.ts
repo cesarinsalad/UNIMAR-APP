@@ -1,5 +1,5 @@
 import type { MateriaActualDTO } from './types';
-import { minutosDeHora, ventanasDeMateria } from './proxima-clase';
+import { minutosDeHora, ventanasDeMateria, type Ventana } from './proxima-clase';
 
 /**
  * Estado de una clase respecto a `ahora` del día:
@@ -63,4 +63,77 @@ export function clasesDeDia(
   }
 
   return clases.sort((a, b) => a.inicio.getTime() - b.inicio.getTime());
+}
+
+export interface ProximaJornada {
+  diaIso: number;
+  offsetDias: number;
+  cantidadClases: number;
+  /** "HH:MM" de la primera sesión del día. */
+  primeraHora: string;
+}
+
+export interface ResumenSemanaClases {
+  /** Días ISO-8601 (1..7) ordenados ascendente que tienen al menos una ventana válida. */
+  diasConClases: number[];
+  /** Próximo día (offsetDias 1..7 desde `ahora`) que tiene clases, o null si no hay horario estructurado. */
+  proximaJornada: ProximaJornada | null;
+}
+
+/**
+ * Resume qué días de la semana tienen clases válidas y cuándo retoma el
+ * estudiante a partir de mañana (`offsetDias` 1..7). Útil para el estado
+ * "sin clases hoy" en Inicio.
+ */
+export function resumenSemanaClases(
+  materias: MateriaActualDTO[],
+  ahora: Date,
+): ResumenSemanaClases {
+  const porDia = new Map<number, Ventana[]>();
+
+  for (const materia of materias) {
+    for (const ventana of ventanasDeMateria(materia)) {
+      if (ventana.dia < 1 || ventana.dia > 7) continue;
+      const inicio = minutosDeHora(ventana.horaInicio, ahora);
+      const fin = minutosDeHora(ventana.horaFin, ahora);
+      if (fin.getTime() < inicio.getTime()) continue;
+      const lista = porDia.get(ventana.dia) ?? [];
+      lista.push(ventana);
+      porDia.set(ventana.dia, lista);
+    }
+  }
+
+  const diasConClases = [...porDia.keys()].sort((a, b) => a - b);
+
+  let proximaJornada: ProximaJornada | null = null;
+  for (let offsetDias = 1; offsetDias <= 7; offsetDias += 1) {
+    const candidato = new Date(
+      ahora.getFullYear(),
+      ahora.getMonth(),
+      ahora.getDate() + offsetDias,
+    );
+    const diaIso = candidato.getDay() === 0 ? 7 : candidato.getDay();
+    const lista = porDia.get(diaIso);
+    if (!lista || lista.length === 0) continue;
+
+    let primeraHora = '';
+    let minMs = Number.POSITIVE_INFINITY;
+    for (const ventana of lista) {
+      const ms = minutosDeHora(ventana.horaInicio, ahora).getTime();
+      if (ms < minMs) {
+        minMs = ms;
+        primeraHora = ventana.horaInicio;
+      }
+    }
+
+    proximaJornada = {
+      diaIso,
+      offsetDias,
+      cantidadClases: lista.length,
+      primeraHora,
+    };
+    break;
+  }
+
+  return { diasConClases, proximaJornada };
 }
