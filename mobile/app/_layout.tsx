@@ -201,9 +201,12 @@ export default function RootLayout() {
     return () => sub.remove();
   }, []);
 
-  // El editor de comunicados oculta la chapa azul y usa una cabecera clara.
+  // El editor de comunicados y la consola /admin ocultan la chapa azul y
+  // usan una cabecera clara: la barra de estado pasa a iconos oscuros.
   const editorEnfocado =
-    Platform.OS !== 'web' && !bloqueadoPorBiometria && rutaActual === '/comunicados/nuevo';
+    Platform.OS !== 'web' &&
+    !bloqueadoPorBiometria &&
+    (rutaActual === '/comunicados/nuevo' || rutaActual.startsWith('/admin'));
 
   // No mostrar "Solo móvil" en web mientras aún cargamos o activamos un perfil web.
   const verificandoWeb =

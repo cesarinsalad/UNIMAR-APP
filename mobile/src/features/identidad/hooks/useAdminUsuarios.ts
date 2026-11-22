@@ -17,21 +17,22 @@ import type {
 export const PAGE_SIZE_ADMIN_USUARIOS = 20;
 
 export function useAdminUsuarios(
-  filtro: { q?: string; rol?: Rol; decanatoId?: number } = {},
+  filtro: { q?: string; rol?: Rol; decanatoId?: number; limite?: number } = {},
 ) {
+  const limite = filtro.limite ?? PAGE_SIZE_ADMIN_USUARIOS;
   return useInfiniteQuery({
-    queryKey: CLAVES_IDENTIDAD.adminUsuarios(filtro),
+    queryKey: CLAVES_IDENTIDAD.adminUsuarios({ ...filtro, limite }),
     initialPageParam: 0,
     queryFn: ({ pageParam }) =>
       listarUsuariosAdmin({
         q: filtro.q || undefined,
         rol: filtro.rol,
         decanatoId: filtro.decanatoId,
-        limit: PAGE_SIZE_ADMIN_USUARIOS,
+        limit: limite,
         offset: pageParam as number,
       }),
     getNextPageParam: (ultima, _todas, ultimoOffset) =>
-      siguienteOffsetConTotal(ultima, ultimoOffset, PAGE_SIZE_ADMIN_USUARIOS),
+      siguienteOffsetConTotal(ultima, ultimoOffset, limite),
   });
 }
 

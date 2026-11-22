@@ -2,6 +2,7 @@ import { useState } from 'react';
 import {
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   View,
   type StyleProp,
@@ -29,21 +30,30 @@ export interface TablaDatosProps<T> {
   /**
    * Contenido de LAS CELDAS de la fila (los bordes/acciones los pone el
    * caller). Envolver cada celda en <Celda columna={...}> mantiene el
-   * layout alineado con la cabecera sin duplicar estilos. Si se pasa
-   * `onFila`, evitar botones anidados dentro de las celdas (inválido en web).
+   * layout alineado con la cabecera sin duplicar estilos.
    */
   renderFila: (item: T) => React.ReactNode;
-  /** Tap en la fila (envuelve la fila en Pressable con rol button). */
+  /**
+   * Tap en la fila. Se aplica SOLO en nativo: en web la fila es una `row`
+   * semántica (lectores de pantalla anuncian cada celda) y la acción vive
+   * en un control real dentro de la celda.
+   */
   onFila?: (item: T) => void;
-  /** Etiqueta accesible para la fila cuando `onFila` está presente. */
-  labelFila?: (item: T) => string;
+  /**
+   * Alto máximo: habilita scroll propio con cabecera fija. En escritorio
+   * evita que la cabecera se pierda al recorrer páginas largas.
+   */
+  maxAlto?: number;
 }
 
 /**
  * Tabla de datos de escritorio/tablet: cabecera de columnas, filas con
  * hover de tinte institucional (web) y la retícula compartida con la
- * llamada (Celda/estiloColumna). Los separadores finos entre filas los
- * aporta el caller (SeparadorFino) para mantener el control del ritmo.
+ * llamada (Celda/estiloColumna).
+ *
+ * Semántica web: `table` → `row` → `columnheader`/`cell`. La fila NO es un
+ * botón (un `aria-label` de fila ocultaba cédula, roles y decanato a los
+ * lectores de pantalla); la acción explícita va en la última celda.
  */
 export function TablaDatos<T>({
   columnas,
@@ -51,62 +61,88 @@ export function TablaDatos<T>({
   keyExtractor,
   renderFila,
   onFila,
-  labelFila,
+  maxAlto,
 }: TablaDatosProps<T>) {
-  return (
-    <View style={styles.raiz}>
-      <View style={styles.cabecera}>
-        {columnas.map((c) => (
-          <View key={c.titulo} style={estiloColumna(c)}>
-            <ThemedText variant="caption" tone="tertiary">
-              {c.titulo}
-            </ThemedText>
-          </View>
-        ))}
-      </View>
-      {items.map((item, indice) => (
-        <View key={keyExtractor(item)}>
-          {(indice > 0) ? <SeparadorFino /> : null}
-          <Fila
-            onFila={onFila ? () => onFila(item) : undefined}
-            label={labelFila?.(item)}>
-            {renderFila(item)}
-          </Fila>
+  const cabecera = (
+    <View key="__cabecera" style={styles.cabecera} role="row">
+      {columnas.map((c, indice) => (
+        <View key={`${c.titulo}-${indice}`} style={estiloColumna(c)} role="columnheader">
+          <ThemedText variant="caption" tone="tertiary">
+            {c.titulo}
+          </ThemedText>
         </View>
       ))}
     </View>
   );
+
+  const filas = items.map((item, indice) => (
+    <View key={keyExtractor(item)}>
+      {indice > 0 ? <SeparadorFino /> : null}
+      <Fila onFila={onFila ? () => onFila(item) : undefined}>
+        {renderFila(item)}
+      </Fila>
+    </View>
+  ));
+
+  if (maxAlto !== undefined) {
+    return (
+      <View role="table">
+        <ScrollView
+          style={{ maxHeight: maxAlto }}
+          stickyHeaderIndices={[0]}
+          showsVerticalScrollIndicator
+          nestedScrollEnabled>
+          {[cabecera, ...filas]}
+        </ScrollView>
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.raiz} role="table">
+      {cabecera}
+      {filas}
+    </View>
+  );
 }
 
-/** Una fila: opcionalmente presionable, con hover de superficie azul. */
+/** Una fila: botón en nativo, fila semántica con hover en web. */
 function Fila({
   onFila,
-  label,
   children,
 }: {
   onFila?: () => void;
-  label?: string;
   children: React.ReactNode;
 }) {
   const [enHover, setEnHover] = useState(false);
   const conHover = Platform.OS === 'web' && enHover;
 
-  const contenido = (
-    <View style={[estilosFila.fila, conHover && estilosFila.filaHover]}>{children}</View>
-  );
+  if (Platform.OS === 'web') {
+    return (
+      <Pressable
+        role="row"
+        focusable={false}
+        onHoverIn={() => setEnHover(true)}
+        onHoverOut={() => setEnHover(false)}
+        style={[estilosFila.fila, conHover && estilosFila.filaHover]}>
+        {children}
+      </Pressable>
+    );
+  }
 
   if (!onFila) {
-    return contenido;
+    return (
+      <View role="row" style={estilosFila.fila}>
+        {children}
+      </View>
+    );
   }
+
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      onPress={onFila}
-      // Hover solo existe en web; RN nativo los ignora sin costo.
-      onHoverIn={() => setEnHover(true)}
-      onHoverOut={() => setEnHover(false)}>
-      {contenido}
+    <Pressable accessibilityRole="button" onPress={onFila}>
+      <View role="row" style={estilosFila.fila}>
+        {children}
+      </View>
     </Pressable>
   );
 }
@@ -125,7 +161,7 @@ export function Celda({
   style?: StyleProp<ViewStyle>;
 }) {
   return (
-    <View style={[estiloColumna({ flex: 1, ...columna }), style]}>
+    <View role="cell" style={[estiloColumna({ flex: 1, ...columna }), style]}>
       {children}
     </View>
   );

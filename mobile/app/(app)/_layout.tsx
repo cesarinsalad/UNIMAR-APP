@@ -160,7 +160,7 @@ export default function AppLayout() {
     <>
       {esAdminSistema ? null : <RegistrarDispositivoBoot />}
       <View style={estilos.col}>
-        {enEditorComunicado ? null : (
+        {enEditorComunicado || enAdmin ? null : (
           <BarraInstitucional
             action={
               esAdminSistema ? undefined : (

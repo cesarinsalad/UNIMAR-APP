@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
+  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -22,6 +23,7 @@ import {
   totalUsuariosAdmin,
   useAdminUsuarios,
   useResumenRoles,
+  PAGE_SIZE_ADMIN_USUARIOS,
 } from '@/features/identidad/hooks/useAdminUsuarios';
 import { useDecanatos } from '@/features/identidad/hooks/useDecanatos';
 import { useSesionStore } from '@/features/identidad/store/sesion.store';
@@ -31,7 +33,6 @@ import { aplanarPaginas } from '@/shared/lib/paginar';
 import { useDebouncedValue } from '@/shared/lib/useDebouncedValue';
 import {
   Celda,
-  Chip,
   EmptyState,
   EstadoCentrado,
   PALETA_ESTADO_PUBLICACION,
@@ -53,23 +54,29 @@ import {
   type OpcionSelect,
 } from '@/shared/ui';
 import { BadgeRol } from './BadgeRol';
-import { FormularioUsuarioAdmin } from './FormularioUsuarioAdmin';
+import { useAtajosAdmin } from './useAtajosAdmin';
 
-export type ModoUsuarios =
-  | { vista: 'lista' }
-  | { vista: 'crear' }
-  | { vista: 'editar'; usuario: UsuarioAdmin };
+export interface AvisoUsuarios {
+  tipo: 'creado' | 'actualizado';
+  cedula: string;
+}
 
 export interface UsuariosSeccionProps {
   rolFiltro: Rol | '';
   onRolFiltro: (rol: Rol | '') => void;
-  modo: ModoUsuarios;
-  onModo: (modo: ModoUsuarios) => void;
+  decanatoFiltro: number | null;
+  onDecanatoFiltro: (decanatoId: number | null) => void;
+  /** Resultado de la última creación/edición, transportado por la URL. */
+  aviso: AvisoUsuarios | null;
+  onDescartarAviso: () => void;
+  onLimpiarFiltros: () => void;
+  onNuevo: () => void;
+  onEditar: (usuario: UsuarioAdmin) => void;
 }
 
 const COL_USUARIO: ColumnaTabla = { titulo: 'Usuario', flex: 2.0 };
 const COL_CEDULA: ColumnaTabla = { titulo: 'Cédula', width: 115 };
-const COL_ROL: ColumnaTabla = { titulo: 'Perfiles', flex: 1.5 };
+const COL_ROL: ColumnaTabla = { titulo: 'Roles', flex: 1.5 };
 const COL_DECANATO: ColumnaTabla = { titulo: 'Decanato', flex: 1.3 };
 const COL_REGISTRO: ColumnaTabla = { titulo: 'Registro', width: 115 };
 const COL_ACCION: ColumnaTabla = { titulo: '', width: 92, align: 'right' };
@@ -110,8 +117,13 @@ function formatearFecha(iso: string): string {
 export function UsuariosSeccion({
   rolFiltro,
   onRolFiltro,
-  modo,
-  onModo,
+  decanatoFiltro,
+  onDecanatoFiltro,
+  aviso,
+  onDescartarAviso,
+  onLimpiarFiltros,
+  onNuevo,
+  onEditar,
 }: UsuariosSeccionProps) {
   const insets = useSafeAreaInsets();
   const esDesktop = useEsDesktop();
@@ -119,15 +131,25 @@ export function UsuariosSeccion({
   const decanatos = useDecanatos();
   const resumen = useResumenRoles();
 
-  const [textoBusqueda, setTextoBusqueda] = useState('');
+  // Tras editar, la lista se abre filtrada por la cédula del usuario para
+  // que el banner no hable de alguien que quedó en la página 12.
+  const [textoBusqueda, setTextoBusqueda] = useState(
+    aviso?.tipo === 'actualizado' ? aviso.cedula : '',
+  );
   const busqueda = useDebouncedValue(textoBusqueda.trim(), 300);
-  const [decanatoFiltro, setDecanatoFiltro] = useState<number | null>(null);
-  const [bannerExito, setBannerExito] = useState<string | null>(null);
+  const [limite, setLimite] = useState<number>(PAGE_SIZE_ADMIN_USUARIOS);
+  const busquedaRef = useRef<TextInput>(null);
 
   const query = useAdminUsuarios({
     q: busqueda || undefined,
     rol: rolFiltro || undefined,
     decanatoId: decanatoFiltro ?? undefined,
+    limite,
+  });
+
+  useAtajosAdmin({
+    onBuscar: () => busquedaRef.current?.focus(),
+    onNuevo,
   });
 
   const usuarios = useMemo(
@@ -138,13 +160,34 @@ export function UsuariosSeccion({
   const hayFiltros =
     textoBusqueda.trim().length > 0 || rolFiltro !== '' || decanatoFiltro !== null;
 
-  const opcionesRol: OpcionSelect<Rol | ''>[] = useMemo(
-    () => [
-      { valor: '', etiqueta: 'Todos los roles' },
-      ...ROLES.map((r) => ({ valor: r, etiqueta: etiquetaRol(r) })),
-    ],
-    [],
-  );
+  const usuarioAviso = useMemo(() => {
+    if (!aviso) return undefined;
+    const buscada = aviso.cedula.toUpperCase();
+    return usuarios.find((u) => u.cedula.toUpperCase() === buscada);
+  }, [aviso, usuarios]);
+
+  const bannerExito = aviso
+    ? aviso.tipo === 'creado'
+      ? `Usuario "${usuarioAviso?.nombre ?? aviso.cedula}" pre-aprovisionado.`
+      : `Cambios guardados para "${usuarioAviso?.nombre ?? aviso.cedula}". Los cambios de perfiles aplican en su próximo inicio de sesión.`
+    : null;
+
+  const opcionesRol: OpcionSelect<Rol | ''>[] = useMemo(() => {
+    const conteos = new Map((resumen.data?.porRol ?? []).map((i) => [i.rol, i.total]));
+    return [
+      {
+        valor: '',
+        etiqueta: 'Todos los roles',
+        detalle:
+          resumen.data === undefined ? undefined : String(resumen.data.totalUsuarios),
+      },
+      ...ROLES.map((r) => ({
+        valor: r,
+        etiqueta: etiquetaRol(r),
+        detalle: conteos.has(r) ? String(conteos.get(r)) : undefined,
+      })),
+    ];
+  }, [resumen.data]);
 
   const opcionesDecanato: OpcionSelect<number | null>[] = useMemo(
     () => [
@@ -154,36 +197,19 @@ export function UsuariosSeccion({
     [decanatos.data],
   );
 
-  if (modo.vista !== 'lista') {
-    return (
-      <FormularioUsuarioAdmin
-        modo={modo}
-        onCancelar={() => onModo({ vista: 'lista' })}
-        onGuardado={({ usuario, accion, cambioPermisos }) => {
-          const rolesTxt = perfilesOrdenados(usuario)
-            .map((p) => etiquetaRol(p.rol))
-            .join(' + ');
-          const base =
-            accion === 'creado'
-              ? `Usuario "${usuario.nombre}" pre-aprovisionado (${rolesTxt}).`
-              : `Cambios guardados para "${usuario.nombre}".`;
-          const nota = cambioPermisos
-            ? ' Los nuevos perfiles o decanatos aplicarán en su próximo inicio de sesión.'
-            : '';
-          setBannerExito(`${base}${nota}`);
-          onModo({ vista: 'lista' });
-        }}
-      />
-    );
-  }
+  const opcionesLimite: OpcionSelect<number>[] = useMemo(
+    () => [
+      { valor: 20, etiqueta: '20 por página' },
+      { valor: 50, etiqueta: '50 por página' },
+      { valor: 100, etiqueta: '100 por página' },
+    ],
+    [],
+  );
 
   function limpiarFiltros() {
     setTextoBusqueda('');
-    onRolFiltro('');
-    setDecanatoFiltro(null);
+    onLimpiarFiltros();
   }
-
-  const conteosPorRol = resumen.data?.porRol ?? [];
 
   return (
     <ThemedView variant="base" style={estilos.raiz}>
@@ -205,22 +231,19 @@ export function UsuariosSeccion({
           />
         }>
         <View style={estilos.cabecera}>
-          <View style={estilos.cabeceraTexto}>
-            <ThemedText variant="title" weight="semibold">
-              Usuarios
-            </ThemedText>
-            <ThemedText variant="bodySm" tone="secondary">
-              {resumen.data
-                ? `${resumen.data.totalUsuarios} cuentas registradas en la plataforma`
-                : 'Directorio institucional, roles y adscripción decanal'}
-            </ThemedText>
-          </View>
-          <ThemedButton
-            title="Nuevo usuario"
-            size="sm"
-            icon={<UserPlusIcon size={16} color={colors.text.onPrimary} weight="bold" />}
-            onPress={() => onModo({ vista: 'crear' })}
-          />
+          <ThemedText variant="caption" tone="secondary" style={estilos.resumenTexto}>
+            {resumen.data
+              ? `${resumen.data.totalUsuarios} cuentas registradas`
+              : 'Directorio institucional'}
+          </ThemedText>
+          {esDesktop ? (
+            <ThemedButton
+              title="Nuevo usuario"
+              size="sm"
+              icon={<UserPlusIcon size={16} color={colors.text.onPrimary} weight="bold" />}
+              onPress={onNuevo}
+            />
+          ) : null}
         </View>
 
         {bannerExito ? (
@@ -237,29 +260,12 @@ export function UsuariosSeccion({
               accessibilityRole="button"
               accessibilityLabel="Descartar aviso"
               hitSlop={spacing.sm}
-              onPress={() => setBannerExito(null)}>
+              onPress={() => {
+                if (aviso?.tipo === 'actualizado') setTextoBusqueda('');
+                onDescartarAviso();
+              }}>
               <XIcon size={16} color={PALETA_ESTADO_PUBLICACION.PUBLICADO.color} />
             </Pressable>
-          </View>
-        ) : null}
-
-        {conteosPorRol.length > 0 ? (
-          <View style={estilos.resumenRoles}>
-            <Chip
-              size="sm"
-              etiqueta={`Todos (${resumen.data?.totalUsuarios ?? 0})`}
-              activa={rolFiltro === ''}
-              onPress={() => onRolFiltro('')}
-            />
-            {conteosPorRol.map((item) => (
-              <Chip
-                key={item.rol}
-                size="sm"
-                etiqueta={`${etiquetaRol(item.rol)} (${item.total})`}
-                activa={rolFiltro === item.rol}
-                onPress={() => onRolFiltro(rolFiltro === item.rol ? '' : item.rol)}
-              />
-            ))}
           </View>
         ) : null}
 
@@ -267,6 +273,7 @@ export function UsuariosSeccion({
           <View style={[estilos.campoBusqueda, esDesktop && estilos.campoBusquedaDesktop]}>
             <MagnifyingGlassIcon size={18} color={colors.text.secondary} />
             <TextInput
+              ref={busquedaRef}
               value={textoBusqueda}
               onChangeText={setTextoBusqueda}
               placeholder="Buscar por nombre, cédula o correo..."
@@ -295,8 +302,7 @@ export function UsuariosSeccion({
                 valor={rolFiltro}
                 opciones={opcionesRol}
                 onChange={onRolFiltro}
-                placeholder="Rol"
-                valorPlaceholder=""
+                placeholder="Todos los roles"
                 titulo="Filtrar por rol"
               />
             </View>
@@ -304,9 +310,8 @@ export function UsuariosSeccion({
               <Select<number | null>
                 valor={decanatoFiltro}
                 opciones={opcionesDecanato}
-                onChange={setDecanatoFiltro}
-                placeholder="Decanato"
-                valorPlaceholder={null}
+                onChange={onDecanatoFiltro}
+                placeholder="Todos los decanatos"
                 titulo="Filtrar por decanato"
               />
             </View>
@@ -359,7 +364,7 @@ export function UsuariosSeccion({
                   <ThemedButton
                     title="Nuevo usuario"
                     size="sm"
-                    onPress={() => onModo({ vista: 'crear' })}
+                    onPress={onNuevo}
                   />
                 )
               }
@@ -371,8 +376,8 @@ export function UsuariosSeccion({
               columnas={COLUMNAS}
               items={usuarios}
               keyExtractor={(item) => item.id}
-              onFila={(item) => onModo({ vista: 'editar', usuario: item })}
-              labelFila={(item) => `Editar a ${item.nombre}`}
+              onFila={onEditar}
+              maxAlto={esDesktop && Platform.OS === 'web' ? 560 : undefined}
               renderFila={(item) => {
                 const esPropio = item.id === actorId;
                 return (
@@ -422,13 +427,41 @@ export function UsuariosSeccion({
                       </ThemedText>
                     </Celda>
                     <Celda columna={COL_ACCION}>
-                      {/* La fila completa ya es Pressable; usar View evita <button> dentro de <button> en web. */}
-                      <View style={estilos.botonEditar}>
-                        <PencilSimpleIcon size={15} color={colors.brand.primary} weight="bold" />
-                        <ThemedText variant="caption" weight="semibold" style={estilos.editarTexto}>
-                          Editar
-                        </ThemedText>
-                      </View>
+                      {Platform.OS === 'web' ? (
+                        <Pressable
+                          accessibilityRole="button"
+                          accessibilityLabel={`Editar a ${item.nombre}`}
+                          onPress={() => onEditar(item)}
+                          style={estilos.botonEditar}>
+                          <PencilSimpleIcon
+                            size={15}
+                            color={colors.brand.primary}
+                            weight="bold"
+                          />
+                          <ThemedText
+                            variant="caption"
+                            weight="semibold"
+                            style={estilos.editarTexto}>
+                            Editar
+                          </ThemedText>
+                        </Pressable>
+                      ) : (
+                        // En nativo toda la fila es tocable; repetir el
+                        // control anidaría Pressables.
+                        <View style={estilos.botonEditar}>
+                          <PencilSimpleIcon
+                            size={15}
+                            color={colors.brand.primary}
+                            weight="bold"
+                          />
+                          <ThemedText
+                            variant="caption"
+                            weight="semibold"
+                            style={estilos.editarTexto}>
+                            Editar
+                          </ThemedText>
+                        </View>
+                      )}
                     </Celda>
                   </>
                 );
@@ -476,7 +509,7 @@ export function UsuariosSeccion({
                     <ThemedText variant="caption" tone="secondary">
                       {resumenDecanatos(item) !== '—'
                         ? `Decanatos: ${resumenDecanatos(item)}`
-                        : 'Alcance institucional'}
+                        : 'Sin decanato'}
                     </ThemedText>
                     <ThemedText variant="caption" tone="tertiary">
                       {`Registro: ${formatearFecha(item.createdAt)}`}
@@ -489,7 +522,7 @@ export function UsuariosSeccion({
                       variant="tonal"
                       size="sm"
                       icon={<PencilSimpleIcon size={15} color={colors.brand.primary} weight="bold" />}
-                      onPress={() => onModo({ vista: 'editar', usuario: item })}
+                      onPress={() => onEditar(item)}
                     />
                   </View>
                 </ThemedView>
@@ -503,15 +536,26 @@ export function UsuariosSeccion({
             <ThemedText variant="caption" tone="secondary" style={estilos.tabular}>
               {`Mostrando ${usuarios.length} de ${total} ${total === 1 ? 'usuario' : 'usuarios'}`}
             </ThemedText>
-            {query.hasNextPage ? (
-              <ThemedButton
-                title="Cargar más"
-                variant="tonal"
-                size="sm"
-                loading={query.isFetchingNextPage}
-                onPress={() => void query.fetchNextPage()}
-              />
-            ) : null}
+            <View style={estilos.paginacionAcciones}>
+              <View style={estilos.limiteSelect}>
+                <Select<number>
+                  valor={limite}
+                  opciones={opcionesLimite}
+                  onChange={setLimite}
+                  placeholder="Por página"
+                  titulo="Filas por página"
+                />
+              </View>
+              {query.hasNextPage ? (
+                <ThemedButton
+                  title="Cargar más"
+                  variant="tonal"
+                  size="sm"
+                  loading={query.isFetchingNextPage}
+                  onPress={() => void query.fetchNextPage()}
+                />
+              ) : null}
+            </View>
           </View>
         ) : null}
       </ScrollView>
@@ -527,6 +571,9 @@ const estilos = StyleSheet.create({
   scroll: {
     padding: spacing.lg,
     gap: spacing.lg,
+    width: '100%',
+    maxWidth: 1240,
+    alignSelf: 'center',
   },
   cabecera: {
     flexDirection: 'row',
@@ -535,10 +582,9 @@ const estilos = StyleSheet.create({
     flexWrap: 'wrap',
     gap: spacing.md,
   },
-  cabeceraTexto: {
+  resumenTexto: {
     flex: 1,
-    minWidth: 220,
-    gap: 2,
+    minWidth: 160,
   },
   bannerExito: {
     flexDirection: 'row',
@@ -554,11 +600,6 @@ const estilos = StyleSheet.create({
   bannerTexto: {
     flex: 1,
     color: PALETA_ESTADO_PUBLICACION.PUBLICADO.color,
-  },
-  resumenRoles: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.xs,
   },
   barraFiltros: {
     gap: spacing.sm,
@@ -687,5 +728,15 @@ const estilos = StyleSheet.create({
     flexWrap: 'wrap',
     gap: spacing.sm,
     paddingTop: spacing.xs,
+  },
+  paginacionAcciones: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+  },
+  limiteSelect: {
+    minWidth: 150,
+    maxWidth: 190,
   },
 });
