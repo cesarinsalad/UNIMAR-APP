@@ -8,11 +8,9 @@ import Svg, {
 } from 'react-native-svg';
 
 import { formatearPorcentajeEstadistica } from '../../hooks/estadisticas';
-import { useNumeroAnimado } from './useNumeroAnimado';
+import { useProgresoAnimado } from './useProgresoAnimado';
 import { ThemedText } from '@/shared/ui/ThemedText';
 import { colors, radius, spacing } from '@/shared/ui/theme';
-
-const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
 const RADIO = 50;
 const GROSOR = 9;
@@ -30,8 +28,9 @@ interface Props {
 }
 
 /**
- * Anillo de progreso con gradiente, aura y porcentaje animado. SVG + Animated
- * core: no requiere motores nativos extra y funciona igual en web.
+ * Anillo de progreso con gradiente, aura y porcentaje animado. El arco se
+ * actualiza con un progreso RAF sobre `Circle` normales: evita el wrapper
+ * animado de SVG, que en web filtra `collapsable` al DOM.
  */
 export function AnilloPorcentaje({
   titulo,
@@ -44,9 +43,9 @@ export function AnilloPorcentaje({
   retraso = 0,
 }: Props) {
   const idGradiente = useRef(`anillo-${Math.random().toString(36).slice(2)}`).current;
-  const progreso = useRef(new Animated.Value(animar ? 0 : 1)).current;
   const pulso = useRef(new Animated.Value(0.08)).current;
-  const valorAnimado = useNumeroAnimado(porcentaje ?? 0, { animar, retraso });
+  const avance = useProgresoAnimado({ animar, retraso });
+  const valorAnimado = (porcentaje ?? 0) * avance;
 
   useEffect(() => {
     if (!animar) {
@@ -73,28 +72,8 @@ export function AnilloPorcentaje({
     return () => animacion.stop();
   }, [animar, pulso, retraso]);
 
-  useEffect(() => {
-    if (!animar) {
-      progreso.setValue(1);
-      return;
-    }
-    progreso.setValue(0);
-    const animacion = Animated.timing(progreso, {
-      toValue: 1,
-      duration: 900,
-      delay: retraso,
-      easing: Easing.out(Easing.cubic),
-      useNativeDriver: false,
-    });
-    animacion.start();
-    return () => animacion.stop();
-  }, [animar, progreso, retraso]);
-
   const pct = porcentaje === null ? 0 : Math.min(100, Math.max(0, porcentaje));
-  const dashoffset = progreso.interpolate({
-    inputRange: [0, 1],
-    outputRange: [CIRCUNFERENCIA, CIRCUNFERENCIA * (1 - pct / 100)],
-  });
+  const dashoffset = CIRCUNFERENCIA * (1 - (pct / 100) * avance);
   const texto =
     porcentaje === null
       ? '—'
@@ -137,7 +116,7 @@ export function AnilloPorcentaje({
             fill="none"
           />
           {/* Halo ancho y translúcido del mismo arco: profundidad sin blur. */}
-          <AnimatedCircle
+          <Circle
             cx="60"
             cy="60"
             r={RADIO}
@@ -147,10 +126,10 @@ export function AnilloPorcentaje({
             fill="none"
             strokeLinecap="round"
             strokeDasharray={[CIRCUNFERENCIA, CIRCUNFERENCIA]}
-            strokeDashoffset={dashoffset as unknown as number}
+            strokeDashoffset={dashoffset}
             transform="rotate(-90 60 60)"
           />
-          <AnimatedCircle
+          <Circle
             cx="60"
             cy="60"
             r={RADIO}
@@ -159,7 +138,7 @@ export function AnilloPorcentaje({
             fill="none"
             strokeLinecap="round"
             strokeDasharray={[CIRCUNFERENCIA, CIRCUNFERENCIA]}
-            strokeDashoffset={dashoffset as unknown as number}
+            strokeDashoffset={dashoffset}
             transform="rotate(-90 60 60)"
           />
         </Svg>

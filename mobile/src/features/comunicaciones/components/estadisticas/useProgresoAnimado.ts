@@ -5,23 +5,23 @@ function easeOutCubic(progreso: number): number {
 }
 
 /**
- * Valor numérico que hace count-up hasta `valor`. Se usa para el porcentaje
- * central de los anillos. Con `animar=false` devuelve el valor final desde el
- * primer render (reduce-motion y tests).
+ * Progreso animado 0 → 1 con easing, calculado con requestAnimationFrame.
+ *
+ * Se usa para anillos/contadores sin envolver elementos de `react-native-svg`
+ * con `Animated.createAnimatedComponent`: en web esa combinación inyecta
+ * `collapsable` en el DOM y React lo rechaza. Con `animar=false` devuelve 1
+ * desde el primer render (reduce-motion y tests).
  */
-export function useNumeroAnimado(
-  valor: number,
-  {
-    animar = true,
-    duracion = 900,
-    retraso = 0,
-  }: { animar?: boolean; duracion?: number; retraso?: number } = {},
-): number {
-  const [actual, setActual] = useState(animar ? 0 : valor);
+export function useProgresoAnimado({
+  animar = true,
+  duracion = 900,
+  retraso = 0,
+}: { animar?: boolean; duracion?: number; retraso?: number } = {}): number {
+  const [progreso, setProgreso] = useState(animar ? 0 : 1);
 
   useEffect(() => {
     if (!animar) {
-      setActual(valor);
+      setProgreso(1);
       return;
     }
 
@@ -34,7 +34,7 @@ export function useNumeroAnimado(
         if (cancelado) return;
         if (inicio === null) inicio = marca;
         const avance = Math.min(1, (marca - inicio) / duracion);
-        setActual(valor * easeOutCubic(avance));
+        setProgreso(easeOutCubic(avance));
         if (avance < 1) frame = requestAnimationFrame(paso);
       };
       frame = requestAnimationFrame(paso);
@@ -45,7 +45,7 @@ export function useNumeroAnimado(
       clearTimeout(temporizador);
       if (frame !== 0) cancelAnimationFrame(frame);
     };
-  }, [valor, animar, duracion, retraso]);
+  }, [animar, duracion, retraso]);
 
-  return actual;
+  return progreso;
 }
