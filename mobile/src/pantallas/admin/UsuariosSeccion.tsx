@@ -475,7 +475,7 @@ export function UsuariosSeccion({
             {query.hasNextPage ? (
               <ThemedButton
                 title="Cargar más"
-                variant="secondary"
+                variant="tonal"
                 size="sm"
                 loading={query.isFetchingNextPage}
                 onPress={() => void query.fetchNextPage()}
