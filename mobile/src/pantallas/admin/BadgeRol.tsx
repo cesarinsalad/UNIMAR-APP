@@ -13,6 +13,8 @@ import {
 
 export interface BadgeRolProps {
   rol: Rol;
+  /** Sustituye la etiqueta larga (columnas estrechas de la matriz). */
+  etiqueta?: string;
   style?: StyleProp<ViewStyle>;
 }
 
@@ -49,7 +51,7 @@ const ESTILOS_ROL: Record<Rol, { bg: string; border: string; texto: string }> = 
   },
 };
 
-export function BadgeRol({ rol, style }: BadgeRolProps) {
+export function BadgeRol({ rol, etiqueta, style }: BadgeRolProps) {
   const paleta = ESTILOS_ROL[rol];
   return (
     <View
@@ -58,8 +60,12 @@ export function BadgeRol({ rol, style }: BadgeRolProps) {
         { backgroundColor: paleta.bg, borderColor: paleta.border },
         style,
       ]}>
-      <ThemedText variant="caption" weight="semibold" style={{ color: paleta.texto }}>
-        {etiquetaRol(rol)}
+      <ThemedText
+        variant="caption"
+        weight="semibold"
+        numberOfLines={1}
+        style={{ color: paleta.texto }}>
+        {etiqueta ?? etiquetaRol(rol)}
       </ThemedText>
     </View>
   );
