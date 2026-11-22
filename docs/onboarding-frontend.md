@@ -119,7 +119,7 @@ Base URL: `http://localhost:3000/api/v1`.
     "token": "<JWT>",
     "usuario": {
       "id": "<uuid>",
-      "cedula": "20123456",
+      "cedula": "V-20123456",
       "nombre": "Ana Administradora",
       "rol": "ADMIN",
       "decanato_id": null,
@@ -168,8 +168,13 @@ enviarlo en el header `Authorization` de los demás requests.
 |--------|------|-----|-------------|
 | GET | `/admin/usuarios?q=&rol=&decanato_id=&limit=&offset=` | `ADMIN_SISTEMA` | Lista y filtra usuarios por nombre/cédula/correo (`q`), `rol` y `decanato_id`. Devuelve `{ items, total }` en camelCase (`id`, `cedula`, `nombre`, `email`, `rol`, `decanatoId`, `decanatoNombre`, `createdAt`). |
 | GET | `/admin/roles/resumen` | `ADMIN_SISTEMA` | Devuelve `{ totalUsuarios, porRol: [{ rol, total }] }`. |
-| POST | `/admin/usuarios` | `ADMIN_SISTEMA` | Pre-aprovisiona un usuario. Body (`snake_case`): `{ cedula, nombre, email?, rol, decanato_id }`. `409` si la cédula ya existe. |
-| PATCH | `/admin/usuarios/:id` | `ADMIN_SISTEMA` | Actualiza `rol`, `decanato_id`, `nombre` o `email`. Devuelve `403` si intenta cambiar su propio rol y `409` si intenta degradar al último `ADMIN_SISTEMA` activo. |
+| POST | `/admin/usuarios` | `ADMIN_SISTEMA` | Pre-aprovisiona un usuario. Body (`snake_case`): `{ cedula, nombre, email, rol, decanato_id }`. `409` si la cédula o el correo ya existen. |
+| PATCH | `/admin/usuarios/:id` | `ADMIN_SISTEMA` | Actualiza `rol`, `decanato_id`, `nombre` o `email`. `email` puede omitirse, pero si se envía debe ser institucional y no puede quedar vacío. Devuelve `403` si intenta cambiar su propio rol y `409` si intenta degradar al último `ADMIN_SISTEMA` activo. |
+
+> Reglas de identidad (validadas en el BFF y en PostgreSQL):
+> - `cedula`: formato canónico `V-12345678` o `E-12345678` (prefijo V/E + 7 a 9 dígitos). Se acepta `20123456`, `v 20.123.456`, etc. y se normaliza antes de guardar.
+> - `email`: obligatorio, en minúsculas, formato válido y dominio `@unimar.edu.ve`. Es único (case-insensitive).
+> - `nombre`: 2 a 120 caracteres, sin espacios al inicio/final.
 
 > Regla de adscripción decanal: `ESTUDIANTE`, `PROFESOR` y `COMUNICADOR` requieren `decanato_id` válido; `PERSONAL`, `ADMIN` y `ADMIN_SISTEMA` requieren `decanato_id: null`. El nuevo rol o decanato se refleja en el JWT al próximo inicio de sesión.
 
@@ -378,7 +383,7 @@ envío real; `mock` lo loguea.
 
 | Método | Ruta | Auth | Descripción |
 |--------|------|------|-------------|
-| POST | `/sistema/notas` | `X-API-Key` | Simula publicación de nota. Body: `materia_id`, `materia_nombre`, `cedula_estudiante`, `nota` (0-20), `periodo`. Dispara `NOTA_PUBLICADA` al estudiante. |
+| POST | `/sistema/notas` | `X-API-Key` | Simula publicación de nota. Body: `materia_id`, `materia_nombre`, `cedula_estudiante` (formato `V-20123456` o solo dígitos; se normaliza), `nota` (0-20), `periodo`. Dispara `NOTA_PUBLICADA` al estudiante. |
 
 ---
 

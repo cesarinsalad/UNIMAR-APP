@@ -213,7 +213,7 @@ export function FormularioUsuarioAdmin({
       if (esEdicion && objetivo) {
         const body: ActualizarUsuarioAdminBody = {
           nombre: nombre.trim(),
-          email: emailLimpio.length > 0 ? emailLimpio : null,
+          email: emailLimpio,
         };
         if (puedeEditarRol) {
           body.perfiles = perfilesPayload;
@@ -228,7 +228,7 @@ export function FormularioUsuarioAdmin({
         const guardado = await crear.mutateAsync({
           cedula: cedula.trim(),
           nombre: nombre.trim(),
-          email: emailLimpio.length > 0 ? emailLimpio : null,
+          email: emailLimpio,
           perfiles: perfilesPayload,
         });
         onGuardado({
@@ -298,7 +298,7 @@ export function FormularioUsuarioAdmin({
                 label="Cédula"
                 value={cedula}
                 onChangeText={setCedula}
-                placeholder="Ej. 30065516"
+                placeholder="Ej. V-30065516"
                 autoCapitalize="characters"
                 autoCorrect={false}
                 editable={!pendiente}
@@ -316,7 +316,7 @@ export function FormularioUsuarioAdmin({
             />
 
             <TextField
-              label="Correo institucional (opcional)"
+              label="Correo institucional"
               value={email}
               onChangeText={setEmail}
               placeholder="usuario@unimar.edu.ve"

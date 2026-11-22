@@ -5,6 +5,22 @@ import type { DbTx } from '../../../shared/kernel/db';
 import { PostgresComunicadoRepository } from './postgresComunicadoRepository';
 
 /**
+ * Cédula canónica determinística para fixtures de integración. El esquema de
+ * usuarios exige V-/E- + 7-9 dígitos; la sal por módulo evita colisiones entre
+ * archivos de test que corren en paralelo con el mismo timestamp.
+ */
+const SAL_CEDULA_PRUEBA = Math.random().toString(36).slice(2);
+function cedulaDePrueba(etiqueta: string): string {
+  const base = `${SAL_CEDULA_PRUEBA}:${etiqueta}`;
+  let hash = 0;
+  for (let i = 0; i < base.length; i += 1) {
+    hash = (hash * 31 + base.charCodeAt(i)) >>> 0;
+  }
+  return `V-${String(hash % 1_000_000_000).padStart(9, '0')}`;
+}
+
+
+/**
  * Integración de la búsqueda textual (`q`) del repositorio de comunicados:
  * ILIKE sobre título y cuerpo, case-insensitive, combinable con `categoria`
  * y con la paginación offset. Corre el repo real, RLS activa bajo claims.
@@ -56,7 +72,7 @@ describe.skipIf(!RUN_DB_TESTS)('Repo Comunicados: búsqueda q', () => {
       const ts = Date.now();
       const autor = await c.query<{ id: string }>(
         "INSERT INTO usuarios (cedula, nombre, email, rol_id) VALUES ($1, 'Autor Q', $2, (SELECT id FROM roles WHERE nombre='ADMIN')) RETURNING id",
-        [`Q-${ts}-A`, `q-autor-${ts}@test.ve`],
+        [cedulaDePrueba(`Q-${ts}-A`), `q-autor-${ts}@unimar.edu.ve`],
       );
       const autorId = autor.rows[0]!.id;
       await setClaims(c, claimsFor(autorId, 'ADMIN', null));
@@ -94,7 +110,7 @@ describe.skipIf(!RUN_DB_TESTS)('Repo Comunicados: búsqueda q', () => {
       const ts = Date.now();
       const autor = await c.query<{ id: string }>(
         "INSERT INTO usuarios (cedula, nombre, email, rol_id) VALUES ($1, 'Autor Q2', $2, (SELECT id FROM roles WHERE nombre='ADMIN')) RETURNING id",
-        [`Q2-${ts}-A`, `q2-autor-${ts}@test.ve`],
+        [cedulaDePrueba(`Q2-${ts}-A`), `q2-autor-${ts}@unimar.edu.ve`],
       );
       const autorId = autor.rows[0]!.id;
       await setClaims(c, claimsFor(autorId, 'ADMIN', null));
@@ -118,7 +134,7 @@ describe.skipIf(!RUN_DB_TESTS)('Repo Comunicados: búsqueda q', () => {
       const ts = Date.now();
       const autor = await c.query<{ id: string }>(
         "INSERT INTO usuarios (cedula, nombre, email, rol_id) VALUES ($1, 'Autor Q3', $2, (SELECT id FROM roles WHERE nombre='ADMIN')) RETURNING id",
-        [`Q3-${ts}-A`, `q3-autor-${ts}@test.ve`],
+        [cedulaDePrueba(`Q3-${ts}-A`), `q3-autor-${ts}@unimar.edu.ve`],
       );
       const autorId = autor.rows[0]!.id;
       await setClaims(c, claimsFor(autorId, 'ADMIN', null));
@@ -148,7 +164,7 @@ describe.skipIf(!RUN_DB_TESTS)('Repo Comunicados: búsqueda q', () => {
       const ts = Date.now();
       const autor = await c.query<{ id: string }>(
         "INSERT INTO usuarios (cedula, nombre, email, rol_id) VALUES ($1, 'Autor Q4', $2, (SELECT id FROM roles WHERE nombre='ADMIN')) RETURNING id",
-        [`Q4-${ts}-A`, `q4-autor-${ts}@test.ve`],
+        [cedulaDePrueba(`Q4-${ts}-A`), `q4-autor-${ts}@unimar.edu.ve`],
       );
       const autorId = autor.rows[0]!.id;
       await setClaims(c, claimsFor(autorId, 'ADMIN', null));

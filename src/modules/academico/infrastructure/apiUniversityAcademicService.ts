@@ -1,4 +1,5 @@
 import { ServiceUnavailableError } from '../../../shared/errors';
+import { digitosCedula } from '../../../shared/validation/identidad';
 import type {
   HistorialMedicoDTO,
   MateriaDTO,
@@ -39,30 +40,36 @@ export class ApiUniversityAcademicService implements IUniversityAcademicService 
   }
 
   async perfil(cedula: string): Promise<PerfilAcademico> {
-    return this.fetchJson<PerfilAcademico>(`/academico/perfil/${encodeURIComponent(cedula)}`);
+    const data = await this.fetchJson<PerfilAcademico>(
+      `/academico/perfil/${encodeURIComponent(digitosCedula(cedula))}`,
+    );
+    return { ...data, cedula };
   }
 
   async materias(cedula: string, periodo?: string): Promise<MateriaDTO[]> {
     const qs = periodo ? `?periodo=${encodeURIComponent(periodo)}` : '';
-    return this.fetchJson<MateriaDTO[]>(`/academico/materias/${encodeURIComponent(cedula)}${qs}`);
+    return this.fetchJson<MateriaDTO[]>(
+      `/academico/materias/${encodeURIComponent(digitosCedula(cedula))}${qs}`,
+    );
   }
 
   async materiaDetalle(cedula: string, materiaId: string): Promise<MateriaDTO> {
     return this.fetchJson<MateriaDTO>(
-      `/academico/materias/${encodeURIComponent(cedula)}/${encodeURIComponent(materiaId)}`,
+      `/academico/materias/${encodeURIComponent(digitosCedula(cedula))}/${encodeURIComponent(materiaId)}`,
     );
   }
 
   async pensum(cedula: string, carreraId: string): Promise<PensumDTO> {
     return this.fetchJson<PensumDTO>(
-      `/academico/pensum/${encodeURIComponent(cedula)}/${encodeURIComponent(carreraId)}`,
+      `/academico/pensum/${encodeURIComponent(digitosCedula(cedula))}/${encodeURIComponent(carreraId)}`,
     );
   }
 
   async historialMedico(cedula: string): Promise<HistorialMedicoDTO> {
-    return this.fetchJson<HistorialMedicoDTO>(
-      `/academico/historial-medico/${encodeURIComponent(cedula)}`,
+    const data = await this.fetchJson<HistorialMedicoDTO>(
+      `/academico/historial-medico/${encodeURIComponent(digitosCedula(cedula))}`,
     );
+    return { ...data, cedula };
   }
 
   private async fetchJson<T>(path: string): Promise<T> {

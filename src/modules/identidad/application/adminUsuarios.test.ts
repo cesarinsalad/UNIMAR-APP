@@ -266,23 +266,25 @@ describe('CrearUsuarioAdmin', () => {
     });
   });
 
-  it('convierte email vacío o espacios en null al crear', async () => {
+  it('normaliza el email a minúsculas y sin espacios al crear', async () => {
     const uow = makeUnitOfWork();
-    const crearUsuario = vi.fn(async () => makeUsuarioAdmin({ rol: 'ADMIN', decanatoId: null, email: null }));
+    const crearUsuario = vi.fn(async () =>
+      makeUsuarioAdmin({ rol: 'ADMIN', decanatoId: null, email: 'carlos@unimar.edu.ve' }),
+    );
     const repo = makeRepo({ crearUsuario });
 
     const uc = new CrearUsuarioAdmin(repo, uow);
     await uc.ejecutar(makeClaims('ADMIN_SISTEMA'), {
       cedula: '22334455',
       nombre: 'Carlos Global',
-      email: '   ',
+      email: '  CARLOS@UNIMAR.EDU.VE  ',
       perfiles: [{ rol: 'ADMIN', decanatoId: null, esPrincipal: true }],
     });
 
     expect(crearUsuario).toHaveBeenCalledWith(fakeTx, {
-      cedula: '22334455',
+      cedula: 'V-22334455',
       nombre: 'Carlos Global',
-      email: null,
+      email: 'carlos@unimar.edu.ve',
       perfiles: [{ rol: 'ADMIN', decanatoId: null, esPrincipal: true }],
     });
     expect(repo.existeDecanato).not.toHaveBeenCalled();
@@ -297,7 +299,7 @@ describe('CrearUsuarioAdmin', () => {
       uc.ejecutar(makeClaims('ADMIN_SISTEMA'), {
         cedula: '22334455',
         nombre: 'Sin Decanato',
-        email: null,
+        email: 'usuario.edu.ve',
         perfiles: [{ rol: 'COMUNICADOR', decanatoId: null, esPrincipal: true }],
       }),
     ).rejects.toThrow(BadRequestError);
@@ -306,7 +308,7 @@ describe('CrearUsuarioAdmin', () => {
       uc.ejecutar(makeClaims('ADMIN_SISTEMA'), {
         cedula: '22334455',
         nombre: 'Con Decanato',
-        email: null,
+        email: 'usuario.edu.ve',
         perfiles: [{ rol: 'ADMIN', decanatoId: 5, esPrincipal: true }],
       }),
     ).rejects.toThrow(BadRequestError);
@@ -315,7 +317,7 @@ describe('CrearUsuarioAdmin', () => {
       uc.ejecutar(makeClaims('ADMIN_SISTEMA'), {
         cedula: '22334455',
         nombre: 'Admin Mixto',
-        email: null,
+        email: 'usuario.edu.ve',
         perfiles: [
           { rol: 'ADMIN_SISTEMA', decanatoId: null, esPrincipal: true },
           { rol: 'PERSONAL', decanatoId: null, esPrincipal: false },
@@ -335,7 +337,7 @@ describe('CrearUsuarioAdmin', () => {
       uc.ejecutar(makeClaims('ADMIN_SISTEMA'), {
         cedula: '22334455',
         nombre: 'Profesor X',
-        email: null,
+        email: 'usuario.edu.ve',
         perfiles: [{ rol: 'PROFESOR', decanatoId: 99, esPrincipal: true }],
       }),
     ).rejects.toThrow(BadRequestError);
@@ -355,7 +357,7 @@ describe('CrearUsuarioAdmin', () => {
       uc.ejecutar(makeClaims('ADMIN_SISTEMA'), {
         cedula: '20123456',
         nombre: 'Duplicado',
-        email: null,
+        email: 'usuario.edu.ve',
         perfiles: [{ rol: 'PERSONAL', decanatoId: null, esPrincipal: true }],
       }),
     ).rejects.toThrow(ConflictError);
@@ -370,7 +372,7 @@ describe('CrearUsuarioAdmin', () => {
       uc.ejecutar(makeClaims(rol), {
         cedula: '22334455',
         nombre: 'Nuevo',
-        email: null,
+        email: 'usuario.edu.ve',
         perfiles: [{ rol: 'PERSONAL', decanatoId: null, esPrincipal: true }],
       }),
     ).rejects.toThrow(ForbiddenError);
@@ -532,22 +534,27 @@ describe('ActualizarUsuarioAdmin', () => {
     expect(repo.actualizarUsuario).not.toHaveBeenCalled();
   });
 
-  it('permite limpiar email a null conservando sus perfiles actuales', async () => {
+  it('actualiza el email normalizado conservando sus perfiles actuales', async () => {
     const uow = makeUnitOfWork();
     const estudiante = makeUsuarioAdmin({ id: 'uuid-est', rol: 'ESTUDIANTE', decanatoId: 5 });
-    const actualizarUsuario = vi.fn(async () => ({ ...estudiante, email: null }));
+    const actualizarUsuario = vi.fn(async () => ({
+      ...estudiante,
+      email: 'nuevo@unimar.edu.ve',
+    }));
     const repo = makeRepo({
       obtenerUsuarioPorId: vi.fn(async () => estudiante),
       actualizarUsuario,
     });
     const uc = new ActualizarUsuarioAdmin(repo, uow);
 
-    await uc.ejecutar(makeClaims('ADMIN_SISTEMA'), 'uuid-est', { email: '' });
+    await uc.ejecutar(makeClaims('ADMIN_SISTEMA'), 'uuid-est', {
+      email: '  NUEVO@UNIMAR.EDU.VE ',
+    });
 
     expect(actualizarUsuario).toHaveBeenCalledWith(fakeTx, 'uuid-est', {
       perfiles: [{ rol: 'ESTUDIANTE', decanatoId: 5, esPrincipal: true }],
       nombre: estudiante.nombre,
-      email: null,
+      email: 'nuevo@unimar.edu.ve',
     });
   });
 });

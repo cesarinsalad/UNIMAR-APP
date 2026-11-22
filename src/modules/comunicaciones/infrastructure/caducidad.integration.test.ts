@@ -3,6 +3,22 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Pool, type PoolClient } from 'pg';
 import { PostgresComunicadoRepository } from './postgresComunicadoRepository';
 
+/**
+ * Cédula canónica determinística para fixtures de integración. El esquema de
+ * usuarios exige V-/E- + 7-9 dígitos; la sal por módulo evita colisiones entre
+ * archivos de test que corren en paralelo con el mismo timestamp.
+ */
+const SAL_CEDULA_PRUEBA = Math.random().toString(36).slice(2);
+function cedulaDePrueba(etiqueta: string): string {
+  const base = `${SAL_CEDULA_PRUEBA}:${etiqueta}`;
+  let hash = 0;
+  for (let i = 0; i < base.length; i += 1) {
+    hash = (hash * 31 + base.charCodeAt(i)) >>> 0;
+  }
+  return `V-${String(hash % 1_000_000_000).padStart(9, '0')}`;
+}
+
+
 const RUN_DB_TESTS = process.env.RUN_DB_TESTS === '1';
 const DATABASE_URL =
   process.env.DATABASE_URL ?? 'postgresql://app_bff:app_bff_dev_password@localhost:54322/postgres';
@@ -67,15 +83,15 @@ describe.skipIf(!RUN_DB_TESTS)('caducidad de comunicados', () => {
 
     const admin = await client.query<{ id: string }>(
       "INSERT INTO usuarios (cedula, nombre, email, rol_id) VALUES ($1, 'Admin Caducidad', $2, (SELECT id FROM roles WHERE nombre='ADMIN')) RETURNING id",
-      [`CAD-${ts}-A`, `cad-admin-${ts}@test.ve`],
+      [cedulaDePrueba(`CAD-${ts}-A`), `cad-admin-${ts}@unimar.edu.ve`],
     );
     const com = await client.query<{ id: string }>(
       "INSERT INTO usuarios (cedula, nombre, email, rol_id, decanato_id) VALUES ($1, 'COM Caducidad', $2, (SELECT id FROM roles WHERE nombre='COMUNICADOR'), 5) RETURNING id",
-      [`CAD-${ts}-C`, `cad-com-${ts}@test.ve`],
+      [cedulaDePrueba(`CAD-${ts}-C`), `cad-com-${ts}@unimar.edu.ve`],
     );
     const est = await client.query<{ id: string }>(
       "INSERT INTO usuarios (cedula, nombre, email, rol_id, decanato_id) VALUES ($1, 'EST Caducidad', $2, (SELECT id FROM roles WHERE nombre='ESTUDIANTE'), 5) RETURNING id",
-      [`CAD-${ts}-E`, `cad-est-${ts}@test.ve`],
+      [cedulaDePrueba(`CAD-${ts}-E`), `cad-est-${ts}@unimar.edu.ve`],
     );
 
     return {

@@ -100,13 +100,8 @@ export class ActualizarUsuarioAdmin {
       }
 
       const nuevoNombre = input.nombre !== undefined ? input.nombre.trim() : actual.nombre;
-      const emailLimpio = input.email?.trim();
       const nuevoEmail =
-        input.email !== undefined
-          ? emailLimpio
-            ? emailLimpio.toLowerCase()
-            : null
-          : actual.email;
+        input.email !== undefined ? input.email.trim().toLowerCase() : actual.email;
 
       return this.repo.actualizarUsuario(tx, usuarioId, {
         perfiles: nuevosPerfiles,

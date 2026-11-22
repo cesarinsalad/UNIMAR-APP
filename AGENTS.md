@@ -57,6 +57,7 @@ npm run test:db             # integration RLS; se salta si Supabase no está arr
 - DTOs del mobile espejan el wire exacto (ver `mobile/src/features/*/types.ts`), sin normalizar ni transformers de runtime.
 - **Zod v4** (no v3): `z.coerce.boolean()` trae `Boolean('false') === true` — para query params booleanos usar `z.enum(['true','false']).default('false').transform(v => v === 'true')` (patrón en `notificaciones/http/schemas.ts`).
 - Fechas circulan como string ISO en DTOs; `Date` solo al formatear en UI.
+- **Validación de identidad** (fuente única: `src/shared/validation/identidad.ts`): cédula canónica `V-12345678`/`E-12345678` (7–9 dígitos), email obligatorio en minúsculas y dominio `@unimar.edu.ve`, nombre 2–120. PostgreSQL replica las reglas con CHECKs; no relajar ninguna capa sin migración + tests.
 
 ## Arquitectura
 

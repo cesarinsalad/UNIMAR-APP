@@ -2,6 +2,22 @@ import 'dotenv/config';
 import { describe, expect, it, beforeAll, afterAll } from 'vitest';
 import { Pool, type PoolClient } from 'pg';
 
+/**
+ * Cédula canónica determinística para fixtures de integración. El esquema de
+ * usuarios exige V-/E- + 7-9 dígitos; la sal por módulo evita colisiones entre
+ * archivos de test que corren en paralelo con el mismo timestamp.
+ */
+const SAL_CEDULA_PRUEBA = Math.random().toString(36).slice(2);
+function cedulaDePrueba(etiqueta: string): string {
+  const base = `${SAL_CEDULA_PRUEBA}:${etiqueta}`;
+  let hash = 0;
+  for (let i = 0; i < base.length; i += 1) {
+    hash = (hash * 31 + base.charCodeAt(i)) >>> 0;
+  }
+  return `V-${String(hash % 1_000_000_000).padStart(9, '0')}`;
+}
+
+
 const RUN_DB_TESTS = process.env.RUN_DB_TESTS === '1';
 const DATABASE_URL =
   process.env.DATABASE_URL ?? 'postgresql://app_bff:app_bff_dev_password@localhost:54322/postgres';
@@ -72,19 +88,19 @@ describe.skipIf(!RUN_DB_TESTS)('RLS Notificaciones (ABAC)', () => {
     const ts = Date.now();
     const admin = await client.query<{ id: string }>(
       "INSERT INTO usuarios (cedula, nombre, email, rol_id) VALUES ($1, 'Admin Test', $2, (SELECT id FROM roles WHERE nombre='ADMIN')) RETURNING id",
-      [`TEST-${ts}-A`, `admin-${ts}@test.ve`],
+      [cedulaDePrueba(`TEST-${ts}-A`), `admin-${ts}@unimar.edu.ve`],
     );
     const com5 = await client.query<{ id: string }>(
       "INSERT INTO usuarios (cedula, nombre, email, rol_id, decanato_id) VALUES ($1, 'COM 5', $2, (SELECT id FROM roles WHERE nombre='COMUNICADOR'), 5) RETURNING id",
-      [`TEST-${ts}-C5`, `com5-${ts}@test.ve`],
+      [cedulaDePrueba(`TEST-${ts}-C5`), `com5-${ts}@unimar.edu.ve`],
     );
     const est5 = await client.query<{ id: string }>(
       "INSERT INTO usuarios (cedula, nombre, email, rol_id, decanato_id) VALUES ($1, 'EST 5', $2, (SELECT id FROM roles WHERE nombre='ESTUDIANTE'), 5) RETURNING id",
-      [`TEST-${ts}-E5`, `est5-${ts}@test.ve`],
+      [cedulaDePrueba(`TEST-${ts}-E5`), `est5-${ts}@unimar.edu.ve`],
     );
     const est3 = await client.query<{ id: string }>(
       "INSERT INTO usuarios (cedula, nombre, email, rol_id, decanato_id) VALUES ($1, 'EST 3', $2, (SELECT id FROM roles WHERE nombre='ESTUDIANTE'), 3) RETURNING id",
-      [`TEST-${ts}-E3`, `est3-${ts}@test.ve`],
+      [cedulaDePrueba(`TEST-${ts}-E3`), `est3-${ts}@unimar.edu.ve`],
     );
 
     return {
@@ -298,7 +314,7 @@ describe.skipIf(!RUN_DB_TESTS)('RLS Notificaciones (ABAC)', () => {
         // est5 registra primero el token
         await setClaims(c, claimsFor(u.est5, 'ESTUDIANTE', 5, 'EST5'));
         await c.query(
-          "INSERT INTO dispositivos (usuario_id, push_token, plataforma) VALUES ($1, 'tok-ajeno', 'android')",
+          "INSERT INTO dispositivos (usuario_id, push_token, plataforma) VALUES ($1, 'ExpoPushToken[tok-ajeno]', 'android')",
           [u.est5],
         );
 
@@ -307,7 +323,7 @@ describe.skipIf(!RUN_DB_TESTS)('RLS Notificaciones (ABAC)', () => {
         const result = await c.query<{ usuario_id: string; plataforma: string }>(
           `SELECT usuario_id, plataforma
              FROM public.reasignar_dispositivo($1, $2, $3)`,
-          ['tok-ajeno', u.est3, 'android'],
+          ['ExpoPushToken[tok-ajeno]', u.est3, 'android'],
         );
         expect(result.rows).toHaveLength(1);
         expect(result.rows[0]!.usuario_id).toBe(u.est3);
@@ -316,7 +332,7 @@ describe.skipIf(!RUN_DB_TESTS)('RLS Notificaciones (ABAC)', () => {
         const visibles = await c.query<{ push_token: string }>(
           'SELECT push_token FROM dispositivos',
         );
-        expect(visibles.rows.map((r) => r.push_token)).toContain('tok-ajeno');
+        expect(visibles.rows.map((r) => r.push_token)).toContain('ExpoPushToken[tok-ajeno]');
       });
     });
 
@@ -326,13 +342,13 @@ describe.skipIf(!RUN_DB_TESTS)('RLS Notificaciones (ABAC)', () => {
         await setClaims(c, claimsFor(u.est5, 'ESTUDIANTE', 5, 'EST5'));
 
         await c.query(
-          "INSERT INTO dispositivos (usuario_id, push_token, plataforma) VALUES ($1, 'tok-refresh', 'android')",
+          "INSERT INTO dispositivos (usuario_id, push_token, plataforma) VALUES ($1, 'ExpoPushToken[tok-refresh]', 'android')",
           [u.est5],
         );
         const result = await c.query<{ plataforma: string; ultimo_uso_at: Date | null }>(
           `SELECT plataforma, ultimo_uso_at
              FROM public.reasignar_dispositivo($1, $2, $3)`,
-          ['tok-refresh', u.est5, 'ios'],
+          ['ExpoPushToken[tok-refresh]', u.est5, 'ios'],
         );
         expect(result.rows).toHaveLength(1);
         expect(result.rows[0]!.plataforma).toBe('ios');
@@ -348,7 +364,7 @@ describe.skipIf(!RUN_DB_TESTS)('RLS Notificaciones (ABAC)', () => {
         await expect(
           c.query(
             `SELECT * FROM public.reasignar_dispositivo($1, $2, $3)`,
-            ['tok-x', u.est3, 'android'],
+            ['ExpoPushToken[tok-x]', u.est3, 'android'],
           ),
         ).rejects.toThrow(/usuario_id no coincide con la identidad autenticada/);
       });
@@ -368,7 +384,7 @@ describe.skipIf(!RUN_DB_TESTS)('RLS Notificaciones (ABAC)', () => {
         await expect(
           c.query(
             `SELECT * FROM public.reasignar_dispositivo($1, $2, $3)`,
-            ['tok-no-claims', u.est5, 'android'],
+            ['ExpoPushToken[tok-no-claims]', u.est5, 'android'],
           ),
         ).rejects.toThrow(/requiere claims de usuario activos/);
       });
@@ -379,12 +395,12 @@ describe.skipIf(!RUN_DB_TESTS)('RLS Notificaciones (ABAC)', () => {
         const u = await seedUsuarios(c);
         await setClaims(c, claimsFor(u.est5, 'ESTUDIANTE', 5, 'EST5'));
         await c.query(
-          "INSERT INTO dispositivos (usuario_id, push_token, plataforma) VALUES ($1, 'tok-est5', 'android')",
+          "INSERT INTO dispositivos (usuario_id, push_token, plataforma) VALUES ($1, 'ExpoPushToken[tok-est5]', 'android')",
           [u.est5],
         );
         await setClaims(c, claimsFor(u.est3, 'ESTUDIANTE', 3, 'EST3'));
         await c.query(
-          "INSERT INTO dispositivos (usuario_id, push_token, plataforma) VALUES ($1, 'tok-est3', 'android')",
+          "INSERT INTO dispositivos (usuario_id, push_token, plataforma) VALUES ($1, 'ExpoPushToken[tok-est3]', 'android')",
           [u.est3],
         );
 
@@ -410,7 +426,7 @@ describe.skipIf(!RUN_DB_TESTS)('RLS Notificaciones (ABAC)', () => {
         await c.query('BEGIN');
         const u = await c.query<{ id: string }>(
           "INSERT INTO usuarios (cedula, nombre, email, rol_id, decanato_id) VALUES ($1, 'SYS', $2, (SELECT id FROM roles WHERE nombre='ESTUDIANTE'), 5) RETURNING id",
-          [`TEST-${ts}-SYS`, `sys-${ts}@test.ve`],
+          [cedulaDePrueba(`TEST-${ts}-SYS`), `sys-${ts}@unimar.edu.ve`],
         );
         userId = u.rows[0]!.id;
         await c.query('SELECT set_config($1, $2, false)', [
@@ -418,7 +434,7 @@ describe.skipIf(!RUN_DB_TESTS)('RLS Notificaciones (ABAC)', () => {
           claimsFor(userId, 'ESTUDIANTE', 5, 'SYS'),
         ]);
         const d = await c.query<{ id: string }>(
-          "INSERT INTO dispositivos (usuario_id, push_token, plataforma) VALUES ($1, 'tok-sistema', 'android') RETURNING id",
+          "INSERT INTO dispositivos (usuario_id, push_token, plataforma) VALUES ($1, 'ExpoPushToken[tok-sistema]', 'android') RETURNING id",
           [userId],
         );
         devId = d.rows[0]!.id;
@@ -484,7 +500,7 @@ describe.skipIf(!RUN_DB_TESTS)('RLS Notificaciones (ABAC)', () => {
         await c.query('BEGIN');
         const u = await c.query<{ id: string }>(
           "INSERT INTO usuarios (cedula, nombre, email, rol_id, decanato_id) VALUES ($1, 'CUOTA', $2, (SELECT id FROM roles WHERE nombre='ESTUDIANTE'), 5) RETURNING id",
-          [`TEST-${ts}-CUOTA`, `cuota-${ts}@test.ve`],
+          [cedulaDePrueba(`TEST-${ts}-CUOTA`), `cuota-${ts}@unimar.edu.ve`],
         );
         userId = u.rows[0]!.id;
         await c.query('COMMIT');

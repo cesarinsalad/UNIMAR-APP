@@ -4,6 +4,22 @@ import { Pool, type PoolClient } from 'pg';
 import type { DbTx } from '../../../shared/kernel/db';
 import { PostgresComunicadoRepository } from './postgresComunicadoRepository';
 
+/**
+ * Cédula canónica determinística para fixtures de integración. El esquema de
+ * usuarios exige V-/E- + 7-9 dígitos; la sal por módulo evita colisiones entre
+ * archivos de test que corren en paralelo con el mismo timestamp.
+ */
+const SAL_CEDULA_PRUEBA = Math.random().toString(36).slice(2);
+function cedulaDePrueba(etiqueta: string): string {
+  const base = `${SAL_CEDULA_PRUEBA}:${etiqueta}`;
+  let hash = 0;
+  for (let i = 0; i < base.length; i += 1) {
+    hash = (hash * 31 + base.charCodeAt(i)) >>> 0;
+  }
+  return `V-${String(hash % 1_000_000_000).padStart(9, '0')}`;
+}
+
+
 const RUN_DB_TESTS = process.env.RUN_DB_TESTS === '1';
 const DATABASE_URL =
   process.env.DATABASE_URL ??
@@ -77,23 +93,23 @@ describe.skipIf(!RUN_DB_TESTS)('Estadísticas por comunicado (funciones SQL)', (
 
     const admin = await c.query<{ id: string }>(
       "INSERT INTO usuarios (cedula, nombre, email, rol_id) VALUES ($1, 'Admin stats', $2, (SELECT id FROM roles WHERE nombre='ADMIN')) RETURNING id",
-      [`EST-${ts}-A`, `est-stats-${ts}-a@test.ve`],
+      [cedulaDePrueba(`EST-${ts}-A`), `est-stats-${ts}-a@unimar.edu.ve`],
     );
     const com5 = await c.query<{ id: string }>(
       "INSERT INTO usuarios (cedula, nombre, email, rol_id, decanato_id) VALUES ($1, 'Com 5 stats', $2, (SELECT id FROM roles WHERE nombre='COMUNICADOR'), 5) RETURNING id",
-      [`EST-${ts}-C5`, `est-stats-${ts}-c5@test.ve`],
+      [cedulaDePrueba(`EST-${ts}-C5`), `est-stats-${ts}-c5@unimar.edu.ve`],
     );
     const com3 = await c.query<{ id: string }>(
       "INSERT INTO usuarios (cedula, nombre, email, rol_id, decanato_id) VALUES ($1, 'Com 3 stats', $2, (SELECT id FROM roles WHERE nombre='COMUNICADOR'), 3) RETURNING id",
-      [`EST-${ts}-C3`, `est-stats-${ts}-c3@test.ve`],
+      [cedulaDePrueba(`EST-${ts}-C3`), `est-stats-${ts}-c3@unimar.edu.ve`],
     );
     const est5 = await c.query<{ id: string }>(
       "INSERT INTO usuarios (cedula, nombre, email, rol_id, decanato_id) VALUES ($1, 'Est 5 stats', $2, (SELECT id FROM roles WHERE nombre='ESTUDIANTE'), 5) RETURNING id",
-      [`EST-${ts}-E5`, `est-stats-${ts}-e5@test.ve`],
+      [cedulaDePrueba(`EST-${ts}-E5`), `est-stats-${ts}-e5@unimar.edu.ve`],
     );
     const prof5 = await c.query<{ id: string }>(
       "INSERT INTO usuarios (cedula, nombre, email, rol_id, decanato_id) VALUES ($1, 'Prof 5 stats', $2, (SELECT id FROM roles WHERE nombre='PROFESOR'), 5) RETURNING id",
-      [`EST-${ts}-P5`, `est-stats-${ts}-p5@test.ve`],
+      [cedulaDePrueba(`EST-${ts}-P5`), `est-stats-${ts}-p5@unimar.edu.ve`],
     );
 
     const adminId = admin.rows[0]!.id;

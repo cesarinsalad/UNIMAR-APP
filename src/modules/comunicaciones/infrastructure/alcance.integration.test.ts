@@ -5,6 +5,22 @@ import type { DbTx } from '../../../shared/kernel/db';
 import { PostgresComunicadoRepository } from './postgresComunicadoRepository';
 
 /**
+ * Cédula canónica determinística para fixtures de integración. El esquema de
+ * usuarios exige V-/E- + 7-9 dígitos; la sal por módulo evita colisiones entre
+ * archivos de test que corren en paralelo con el mismo timestamp.
+ */
+const SAL_CEDULA_PRUEBA = Math.random().toString(36).slice(2);
+function cedulaDePrueba(etiqueta: string): string {
+  const base = `${SAL_CEDULA_PRUEBA}:${etiqueta}`;
+  let hash = 0;
+  for (let i = 0; i < base.length; i += 1) {
+    hash = (hash * 31 + base.charCodeAt(i)) >>> 0;
+  }
+  return `V-${String(hash % 1_000_000_000).padStart(9, '0')}`;
+}
+
+
+/**
  * Integración de la función `alcance_comunicados`: verifica que el
  * COMUNICADOR reciba los publicados globales y los de su decanato, pero no
  * los de otro decanato, y que el ADMIN reciba todos.
@@ -75,24 +91,24 @@ describe.skipIf(!RUN_DB_TESTS)('Repo Comunicados: alcance agregado', () => {
       const ts = Date.now();
       const admin = await c.query<{ id: string }>(
         "INSERT INTO usuarios (cedula, nombre, email, rol_id) VALUES ($1, 'Admin alcance', $2, (SELECT id FROM roles WHERE nombre='ADMIN')) RETURNING id",
-        [`ALC-${ts}-A`, `alcance-${ts}-a@test.ve`],
+        [cedulaDePrueba(`ALC-${ts}-A`), `alcance-${ts}-a@unimar.edu.ve`],
       );
       const comunicador = await c.query<{ id: string }>(
         "INSERT INTO usuarios (cedula, nombre, email, rol_id, decanato_id) VALUES ($1, 'Com alcance', $2, (SELECT id FROM roles WHERE nombre='COMUNICADOR'), 5) RETURNING id",
-        [`ALC-${ts}-C`, `alcance-${ts}-c@test.ve`],
+        [cedulaDePrueba(`ALC-${ts}-C`), `alcance-${ts}-c@unimar.edu.ve`],
       );
       const estudiante5 = await c.query<{ id: string }>(
         "INSERT INTO usuarios (cedula, nombre, email, rol_id, decanato_id) VALUES ($1, 'Est 5', $2, (SELECT id FROM roles WHERE nombre='ESTUDIANTE'), 5) RETURNING id",
-        [`ALC-${ts}-E5`, `alcance-${ts}-e5@test.ve`],
+        [cedulaDePrueba(`ALC-${ts}-E5`), `alcance-${ts}-e5@unimar.edu.ve`],
       );
       await c.query(
         "INSERT INTO usuarios (cedula, nombre, email, rol_id, decanato_id) VALUES ($1, 'Est 2', $2, (SELECT id FROM roles WHERE nombre='ESTUDIANTE'), 2)",
-        [`ALC-${ts}-E2`, `alcance-${ts}-e2@test.ve`],
+        [cedulaDePrueba(`ALC-${ts}-E2`), `alcance-${ts}-e2@unimar.edu.ve`],
       );
       const adminId = admin.rows[0]!.id;
       await setClaims(c, adminId, 'ADMIN', null);
 
-      const marker = `ALC-${ts}`;
+      const marker = cedulaDePrueba(`ALC-${ts}`);
       const globalId = await crearPublicado(c, `${marker} global`, adminId, null);
       const dec5Id = await crearPublicado(c, `${marker} dec5`, adminId, 5);
       const dec2Id = await crearPublicado(c, `${marker} dec2`, adminId, 2);
@@ -136,24 +152,24 @@ describe.skipIf(!RUN_DB_TESTS)('Repo Comunicados: alcance agregado', () => {
       const ts = Date.now();
       const admin = await c.query<{ id: string }>(
         "INSERT INTO usuarios (cedula, nombre, email, rol_id) VALUES ($1, 'Admin aviso', $2, (SELECT id FROM roles WHERE nombre='ADMIN')) RETURNING id",
-        [`ALC-AV-${ts}-A`, `alcance-av-${ts}-a@test.ve`],
+        [cedulaDePrueba(`ALC-AV-${ts}-A`), `alcance-av-${ts}-a@unimar.edu.ve`],
       );
       const com5 = await c.query<{ id: string }>(
         "INSERT INTO usuarios (cedula, nombre, email, rol_id, decanato_id) VALUES ($1, 'Com 5 aviso', $2, (SELECT id FROM roles WHERE nombre='COMUNICADOR'), 5) RETURNING id",
-        [`ALC-AV-${ts}-C5`, `alcance-av-${ts}-c5@test.ve`],
+        [cedulaDePrueba(`ALC-AV-${ts}-C5`), `alcance-av-${ts}-c5@unimar.edu.ve`],
       );
       const com3 = await c.query<{ id: string }>(
         "INSERT INTO usuarios (cedula, nombre, email, rol_id, decanato_id) VALUES ($1, 'Com 3 aviso', $2, (SELECT id FROM roles WHERE nombre='COMUNICADOR'), 3) RETURNING id",
-        [`ALC-AV-${ts}-C3`, `alcance-av-${ts}-c3@test.ve`],
+        [cedulaDePrueba(`ALC-AV-${ts}-C3`), `alcance-av-${ts}-c3@unimar.edu.ve`],
       );
       await c.query(
         "INSERT INTO usuarios (cedula, nombre, email, rol_id, decanato_id) VALUES ($1, 'Est 5 aviso', $2, (SELECT id FROM roles WHERE nombre='ESTUDIANTE'), 5)",
-        [`ALC-AV-${ts}-E5`, `alcance-av-${ts}-e5@test.ve`],
+        [cedulaDePrueba(`ALC-AV-${ts}-E5`), `alcance-av-${ts}-e5@unimar.edu.ve`],
       );
       const adminId = admin.rows[0]!.id;
       const com5Id = com5.rows[0]!.id;
       const com3Id = com3.rows[0]!.id;
-      const marker = `ALC-AV-${ts}`;
+      const marker = cedulaDePrueba(`ALC-AV-${ts}`);
 
       await setClaims(c, com5Id, 'COMUNICADOR', 5);
       const aviso5 = await c.query<{ id: string }>(
@@ -203,24 +219,24 @@ describe.skipIf(!RUN_DB_TESTS)('Repo Comunicados: alcance agregado', () => {
       const ts = Date.now();
       const admin = await c.query<{ id: string }>(
         "INSERT INTO usuarios (cedula, nombre, email, rol_id) VALUES ($1, 'Admin roles', $2, (SELECT id FROM roles WHERE nombre='ADMIN')) RETURNING id",
-        [`ALC-ROLES-${ts}-A`, `alcance-roles-${ts}-a@test.ve`],
+        [cedulaDePrueba(`ALC-ROLES-${ts}-A`), `alcance-roles-${ts}-a@unimar.edu.ve`],
       );
       await c.query(
         "INSERT INTO usuarios (cedula, nombre, email, rol_id, decanato_id) VALUES ($1, 'Prof 5', $2, (SELECT id FROM roles WHERE nombre='PROFESOR'), 5)",
-        [`ALC-ROLES-${ts}-P5`, `alcance-roles-${ts}-p5@test.ve`],
+        [cedulaDePrueba(`ALC-ROLES-${ts}-P5`), `alcance-roles-${ts}-p5@unimar.edu.ve`],
       );
       await c.query(
         "INSERT INTO usuarios (cedula, nombre, email, rol_id, decanato_id) VALUES ($1, 'Prof 3', $2, (SELECT id FROM roles WHERE nombre='PROFESOR'), 3)",
-        [`ALC-ROLES-${ts}-P3`, `alcance-roles-${ts}-p3@test.ve`],
+        [cedulaDePrueba(`ALC-ROLES-${ts}-P3`), `alcance-roles-${ts}-p3@unimar.edu.ve`],
       );
       await c.query(
         "INSERT INTO usuarios (cedula, nombre, email, rol_id, decanato_id) VALUES ($1, 'Personal', $2, (SELECT id FROM roles WHERE nombre='PERSONAL'), NULL)",
-        [`ALC-ROLES-${ts}-PERS`, `alcance-roles-${ts}-personal@test.ve`],
+        [cedulaDePrueba(`ALC-ROLES-${ts}-PERS`), `alcance-roles-${ts}-personal@unimar.edu.ve`],
       );
       const adminId = admin.rows[0]!.id;
       await setClaims(c, adminId, 'ADMIN', null);
 
-      const marker = `ALC-ROLES-${ts}`;
+      const marker = cedulaDePrueba(`ALC-ROLES-${ts}`);
       await crearPublicado(c, `${marker} global`, adminId, null);
       await crearPublicado(c, `${marker} dec5`, adminId, 5);
 
@@ -253,12 +269,12 @@ describe.skipIf(!RUN_DB_TESTS)('Repo Comunicados: alcance agregado', () => {
       const ts = Date.now();
       const admin = await c.query<{ id: string }>(
         "INSERT INTO usuarios (cedula, nombre, email, rol_id) VALUES ($1, 'Admin mix', $2, (SELECT id FROM roles WHERE nombre='ADMIN')) RETURNING id",
-        [`ALC-MIX-${ts}-A`, `alc-mix-${ts}-a@test.ve`],
+        [cedulaDePrueba(`ALC-MIX-${ts}-A`), `alc-mix-${ts}-a@unimar.edu.ve`],
       );
       const adminId = admin.rows[0]!.id;
       await setClaims(c, adminId, 'ADMIN', null);
 
-      const marker = `ALC-MIX-${ts}`;
+      const marker = cedulaDePrueba(`ALC-MIX-${ts}`);
       const globalId = await crearPublicado(c, `${marker} global`, adminId, null);
       const dec5Id = await crearPublicado(c, `${marker} dec5`, adminId, 5);
       const dec6Id = await crearPublicado(c, `${marker} dec6`, adminId, 6);
@@ -271,7 +287,7 @@ describe.skipIf(!RUN_DB_TESTS)('Repo Comunicados: alcance agregado', () => {
       await c.query("SELECT set_config('request.jwt.claims', '', true)");
       const mix = await c.query<{ id: string }>(
         "INSERT INTO usuarios (cedula, nombre, email, rol_id, decanato_id) VALUES ($1, 'Mixto', $2, (SELECT id FROM roles WHERE nombre='PROFESOR'), 5) RETURNING id",
-        [`ALC-MIX-${ts}-M`, `alc-mix-${ts}-m@test.ve`],
+        [cedulaDePrueba(`ALC-MIX-${ts}-M`), `alc-mix-${ts}-m@unimar.edu.ve`],
       );
       await c.query(
         `INSERT INTO usuario_perfiles (usuario_id, rol_id, decanato_id, trimestre, es_principal)
@@ -293,12 +309,12 @@ describe.skipIf(!RUN_DB_TESTS)('Repo Comunicados: alcance agregado', () => {
       const ts = Date.now();
       const admin = await c.query<{ id: string }>(
         "INSERT INTO usuarios (cedula, nombre, email, rol_id) VALUES ($1, 'Admin seg', $2, (SELECT id FROM roles WHERE nombre='ADMIN')) RETURNING id",
-        [`ALC-SEG-${ts}-A`, `alc-seg-${ts}-a@test.ve`],
+        [cedulaDePrueba(`ALC-SEG-${ts}-A`), `alc-seg-${ts}-a@unimar.edu.ve`],
       );
       const adminId = admin.rows[0]!.id;
       await setClaims(c, adminId, 'ADMIN', null);
 
-      const marker = `ALC-SEG-${ts}`;
+      const marker = cedulaDePrueba(`ALC-SEG-${ts}`);
       const comId = await crearPublicado(c, `${marker} sis-egr`, adminId, 5);
       await c.query(
         'INSERT INTO comunicado_audiencia_carreras (comunicado_id, carrera_id) VALUES ($1, 10)',

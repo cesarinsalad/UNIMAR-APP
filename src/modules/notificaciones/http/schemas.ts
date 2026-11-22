@@ -9,7 +9,15 @@ import { PLATAFORMAS } from '../domain/dispositivo';
  * convención del cliente en JSON; la capa HTTP traduce a camelCase.
  */
 export const registrarDispositivoSchema = z.object({
-  push_token: z.string().min(1, 'El push_token es requerido').max(500, 'Máximo 500 caracteres'),
+  push_token: z
+    .string()
+    .trim()
+    .min(1, 'El push_token es requerido')
+    .max(500, 'Máximo 500 caracteres')
+    .regex(
+      /^Expo(nent)?PushToken\[[^\]\s]+\]$/,
+      'El push token no tiene un formato Expo válido',
+    ),
   plataforma: z.enum(PLATAFORMAS),
 });
 

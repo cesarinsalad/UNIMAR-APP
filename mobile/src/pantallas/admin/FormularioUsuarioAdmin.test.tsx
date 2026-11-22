@@ -11,7 +11,7 @@ const mockDecanatos = [
 
 const ACTOR_SYS: Usuario = {
   id: 'uuid-sys',
-  cedula: '11223344',
+  cedula: 'V-11223344',
   nombre: 'Sofía Sistema',
   rol: 'ADMIN_SISTEMA',
   decanato_id: null,
@@ -19,7 +19,7 @@ const ACTOR_SYS: Usuario = {
 
 const OBJETIVO_OTRO: UsuarioAdmin = {
   id: 'uuid-otro',
-  cedula: '30065516',
+  cedula: 'V-30065516',
   nombre: 'César García',
   email: 'cgarcia.5516@unimar.edu.ve',
   rol: 'ESTUDIANTE',
@@ -42,7 +42,7 @@ const OBJETIVO_OTRO: UsuarioAdmin = {
 
 const OBJETIVO_PROPIO: UsuarioAdmin = {
   id: 'uuid-sys',
-  cedula: '11223344',
+  cedula: 'V-11223344',
   nombre: 'Sofía Sistema',
   email: 'sofia.sistema@unimar.edu.ve',
   rol: 'ADMIN_SISTEMA',
@@ -248,7 +248,7 @@ describe('FormularioUsuarioAdmin', () => {
     act(() => {
       campo(arbol, 'Cédula').props.onChangeText('V-19000111');
       campo(arbol, 'Nombre completo').props.onChangeText('Laura Gómez');
-      campo(arbol, 'Correo institucional (opcional)').props.onChangeText(
+      campo(arbol, 'Correo institucional').props.onChangeText(
         'laura@unimar.edu.ve',
       );
       boton(arbol, 'Rol Comunicador').props.onPress();

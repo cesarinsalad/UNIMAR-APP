@@ -5,6 +5,22 @@ import type { DbTx } from '../../../shared/kernel/db';
 import { PostgresEventoRepository } from './postgresEventoRepository';
 
 /**
+ * Cédula canónica determinística para fixtures de integración. El esquema de
+ * usuarios exige V-/E- + 7-9 dígitos; la sal por módulo evita colisiones entre
+ * archivos de test que corren en paralelo con el mismo timestamp.
+ */
+const SAL_CEDULA_PRUEBA = Math.random().toString(36).slice(2);
+function cedulaDePrueba(etiqueta: string): string {
+  const base = `${SAL_CEDULA_PRUEBA}:${etiqueta}`;
+  let hash = 0;
+  for (let i = 0; i < base.length; i += 1) {
+    hash = (hash * 31 + base.charCodeAt(i)) >>> 0;
+  }
+  return `V-${String(hash % 1_000_000_000).padStart(9, '0')}`;
+}
+
+
+/**
  * Integración de la consulta SQL del listado de agenda:
  *  - `incluirOficiales='agregados'`: PERSONAL + OFICIALES de mi decanato
  *    (audiencia automática) + OFICIALES globales con fila en
@@ -57,15 +73,15 @@ describe.skipIf(!RUN_DB_TESTS)('Repo Calendario: listar agenda', () => {
     const ts = Date.now();
     const est5 = await c.query<{ id: string }>(
       "INSERT INTO usuarios (cedula, nombre, email, rol_id, decanato_id) VALUES ($1, 'EST5', $2, (SELECT id FROM roles WHERE nombre='ESTUDIANTE'), 5) RETURNING id",
-      [`AG-${ts}-E5`, `ag-est5-${ts}@test.ve`],
+      [cedulaDePrueba(`AG-${ts}-E5`), `ag-est5-${ts}@unimar.edu.ve`],
     );
     const com5 = await c.query<{ id: string }>(
       "INSERT INTO usuarios (cedula, nombre, email, rol_id, decanato_id) VALUES ($1, 'COM5', $2, (SELECT id FROM roles WHERE nombre='COMUNICADOR'), 5) RETURNING id",
-      [`AG-${ts}-C5`, `ag-com5-${ts}@test.ve`],
+      [cedulaDePrueba(`AG-${ts}-C5`), `ag-com5-${ts}@unimar.edu.ve`],
     );
     const admin = await c.query<{ id: string }>(
       "INSERT INTO usuarios (cedula, nombre, email, rol_id) VALUES ($1, 'Admin', $2, (SELECT id FROM roles WHERE nombre='ADMIN')) RETURNING id",
-      [`AG-${ts}-A`, `ag-admin-${ts}@test.ve`],
+      [cedulaDePrueba(`AG-${ts}-A`), `ag-admin-${ts}@unimar.edu.ve`],
     );
     return { est5: est5.rows[0]!.id, com5: com5.rows[0]!.id, admin: admin.rows[0]!.id };
   }
@@ -146,7 +162,7 @@ describe.skipIf(!RUN_DB_TESTS)('Repo Calendario: listar agenda', () => {
       const ts = Date.now();
       const est3 = await c.query<{ id: string }>(
         "INSERT INTO usuarios (cedula, nombre, email, rol_id, decanato_id) VALUES ($1, 'EST3', $2, (SELECT id FROM roles WHERE nombre='ESTUDIANTE'), 3) RETURNING id",
-        [`AG-${ts}-E3`, `ag-est3-${ts}@test.ve`],
+        [cedulaDePrueba(`AG-${ts}-E3`), `ag-est3-${ts}@unimar.edu.ve`],
       );
       const est3Id = est3.rows[0]!.id;
       const desdeHora = new Date(Date.now() - 60_000);
@@ -281,15 +297,15 @@ describe.skipIf(!RUN_DB_TESTS)('Repo Calendario: listar agenda', () => {
         await setup.query('BEGIN');
         const est5 = await setup.query<{ id: string }>(
           "INSERT INTO usuarios (cedula, nombre, email, rol_id, decanato_id) VALUES ($1, 'REC5', $2, (SELECT id FROM roles WHERE nombre='ESTUDIANTE'), 5) RETURNING id",
-          [`REC-${ts}-E5`, `rec-est5-${ts}@test.ve`],
+          [cedulaDePrueba(`REC-${ts}-E5`), `rec-est5-${ts}@unimar.edu.ve`],
         );
         const est3 = await setup.query<{ id: string }>(
           "INSERT INTO usuarios (cedula, nombre, email, rol_id, decanato_id) VALUES ($1, 'REC3', $2, (SELECT id FROM roles WHERE nombre='ESTUDIANTE'), 3) RETURNING id",
-          [`REC-${ts}-E3`, `rec-est3-${ts}@test.ve`],
+          [cedulaDePrueba(`REC-${ts}-E3`), `rec-est3-${ts}@unimar.edu.ve`],
         );
         const com5 = await setup.query<{ id: string }>(
           "INSERT INTO usuarios (cedula, nombre, email, rol_id, decanato_id) VALUES ($1, 'RECC5', $2, (SELECT id FROM roles WHERE nombre='COMUNICADOR'), 5) RETURNING id",
-          [`REC-${ts}-C5`, `rec-com5-${ts}@test.ve`],
+          [cedulaDePrueba(`REC-${ts}-C5`), `rec-com5-${ts}@unimar.edu.ve`],
         );
         const est5Id = est5.rows[0]!.id;
         const est3Id = est3.rows[0]!.id;
@@ -389,7 +405,7 @@ describe.skipIf(!RUN_DB_TESTS)('Repo Calendario: listar agenda', () => {
         await setup.query('BEGIN');
         const u = await setup.query<{ id: string }>(
           "INSERT INTO usuarios (cedula, nombre, email, rol_id, decanato_id) VALUES ($1, 'RECSTD', $2, (SELECT id FROM roles WHERE nombre='ESTUDIANTE'), 5) RETURNING id",
-          [`RECSTD-${ts}`, `recstd-${ts}@test.ve`],
+          [cedulaDePrueba(`RECSTD-${ts}`), `recstd-${ts}@unimar.edu.ve`],
         );
         const userId = u.rows[0]!.id;
 

@@ -3,6 +3,22 @@ import { describe, expect, it, beforeAll, afterAll } from 'vitest';
 import { Pool } from 'pg';
 import { UnitOfWork } from './unitOfWork';
 
+/**
+ * Cédula canónica determinística para fixtures de integración. El esquema de
+ * usuarios exige V-/E- + 7-9 dígitos; la sal por módulo evita colisiones entre
+ * archivos de test que corren en paralelo con el mismo timestamp.
+ */
+const SAL_CEDULA_PRUEBA = Math.random().toString(36).slice(2);
+function cedulaDePrueba(etiqueta: string): string {
+  const base = `${SAL_CEDULA_PRUEBA}:${etiqueta}`;
+  let hash = 0;
+  for (let i = 0; i < base.length; i += 1) {
+    hash = (hash * 31 + base.charCodeAt(i)) >>> 0;
+  }
+  return `V-${String(hash % 1_000_000_000).padStart(9, '0')}`;
+}
+
+
 const RUN_DB_TESTS = process.env.RUN_DB_TESTS === '1';
 const DATABASE_URL =
   process.env.DATABASE_URL ?? 'postgresql://app_bff:app_bff_dev_password@localhost:54322/postgres';
@@ -51,7 +67,7 @@ describe.skipIf(!RUN_DB_TESTS)('RLS integration (ABAC)', () => {
       await tx.query('SAVEPOINT sp_no_claims');
       try {
         await tx.query(
-          "INSERT INTO dispositivos (usuario_id, push_token, plataforma) VALUES (gen_random_uuid(), 'tok', 'android')",
+          "INSERT INTO dispositivos (usuario_id, push_token, plataforma) VALUES (gen_random_uuid(), 'ExpoPushToken[tok]', 'android')",
         );
         expect.fail('debería haber lanzado error de RLS');
       } catch (err: any) {
@@ -69,8 +85,8 @@ describe.skipIf(!RUN_DB_TESTS)('RLS integration (ABAC)', () => {
 
   it('un usuario solo ve y modifica sus propios dispositivos', async () => {
     const ts = Date.now();
-    const cedulaA = `TEST-${ts}-A`;
-    const cedulaB = `TEST-${ts}-B`;
+    const cedulaA = cedulaDePrueba(`TEST-${ts}-A`);
+    const cedulaB = cedulaDePrueba(`TEST-${ts}-B`);
 
     // Usamos una transacción manual con ROLLBACK para no dejar datos de prueba.
     // uow.runAs no sirve aquí porque toma una NUEVA conexión del pool, así que
@@ -81,11 +97,11 @@ describe.skipIf(!RUN_DB_TESTS)('RLS integration (ABAC)', () => {
 
       // Crear dos usuarios de prueba (usuarios es tabla de sistema para app_bff)
       const aRes = await client.query<{ id: string }>(
-        "INSERT INTO usuarios (cedula, nombre, email, rol_id) VALUES ($1, 'A', 'a@u.ve', (SELECT id FROM roles WHERE nombre='ESTUDIANTE')) RETURNING id",
+        "INSERT INTO usuarios (cedula, nombre, email, rol_id) VALUES ($1, 'Ana', 'a@unimar.edu.ve', (SELECT id FROM roles WHERE nombre='ESTUDIANTE')) RETURNING id",
         [cedulaA],
       );
       const bRes = await client.query<{ id: string }>(
-        "INSERT INTO usuarios (cedula, nombre, email, rol_id) VALUES ($1, 'B', 'b@u.ve', (SELECT id FROM roles WHERE nombre='ESTUDIANTE')) RETURNING id",
+        "INSERT INTO usuarios (cedula, nombre, email, rol_id) VALUES ($1, 'Beto', 'b@unimar.edu.ve', (SELECT id FROM roles WHERE nombre='ESTUDIANTE')) RETURNING id",
         [cedulaB],
       );
 
@@ -98,7 +114,7 @@ describe.skipIf(!RUN_DB_TESTS)('RLS integration (ABAC)', () => {
         claimsFor(idA, 5, 'A'),
       ]);
       await client.query(
-        "INSERT INTO dispositivos (usuario_id, push_token, plataforma) VALUES ($1, 'tok-a', 'android')",
+        "INSERT INTO dispositivos (usuario_id, push_token, plataforma) VALUES ($1, 'ExpoPushToken[tok-a]', 'android')",
         [idA],
       );
 

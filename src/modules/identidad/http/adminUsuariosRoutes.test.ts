@@ -46,7 +46,7 @@ const USER_UUID = '11111111-1111-4111-8111-111111111111';
 
 const USUARIO_EJEMPLO: UsuarioAdmin = {
   id: USER_UUID,
-  cedula: '30065516',
+  cedula: 'V-30065516',
   nombre: 'César García',
   email: 'cgarcia@unimar.edu.ve',
   rol: 'ESTUDIANTE',
@@ -232,7 +232,7 @@ describe('GET /api/v1/admin/roles/resumen', () => {
 });
 
 describe('POST /api/v1/admin/usuarios', () => {
-  it('crea usuario con 201 usando perfiles snake_case + email vacío a null', async () => {
+  it('crea usuario con 201 usando perfiles snake_case y email normalizado', async () => {
     const { app, crearSpy } = buildApp();
     const res = await request(app)
       .post('/api/v1/admin/usuarios')
@@ -240,7 +240,7 @@ describe('POST /api/v1/admin/usuarios', () => {
       .send({
         cedula: 'V-19000111',
         nombre: 'María Docente',
-        email: '',
+        email: ' MARIA.DOCENTE@UNIMAR.EDU.VE ',
         perfiles: [
           { rol: 'PROFESOR', decanato_id: 5, es_principal: true },
           { rol: 'ESTUDIANTE', decanato_id: 6, es_principal: false },
@@ -252,7 +252,7 @@ describe('POST /api/v1/admin/usuarios', () => {
     expect(crearSpy).toHaveBeenCalledWith(CLAIMS_ADMIN_SISTEMA, {
       cedula: 'V-19000111',
       nombre: 'María Docente',
-      email: null,
+      email: 'maria.docente@unimar.edu.ve',
       perfiles: [
         { rol: 'PROFESOR', decanatoId: 5, esPrincipal: true },
         { rol: 'ESTUDIANTE', decanatoId: 6, esPrincipal: false },
@@ -266,9 +266,9 @@ describe('POST /api/v1/admin/usuarios', () => {
       .post('/api/v1/admin/usuarios')
       .set('Authorization', 'Bearer token-sys')
       .send({
-        cedula: 'V-19000111',
+        cedula: '19000111',
         nombre: 'María Docente',
-        email: '',
+        email: 'maria.docente@unimar.edu.ve',
         rol: 'PROFESOR',
         decanato_id: 5,
       });
@@ -277,30 +277,48 @@ describe('POST /api/v1/admin/usuarios', () => {
     expect(crearSpy).toHaveBeenCalledWith(CLAIMS_ADMIN_SISTEMA, {
       cedula: 'V-19000111',
       nombre: 'María Docente',
-      email: null,
+      email: 'maria.docente@unimar.edu.ve',
       perfiles: [{ rol: 'PROFESOR', decanatoId: 5, esPrincipal: true }],
     });
   });
 
-  it('rechaza 400 por cédula o email inválido', async () => {
+  it('rechaza 400 por cédula, email o dominio inválido', async () => {
     const { app, crearSpy } = buildApp();
     const resCedula = await request(app)
       .post('/api/v1/admin/usuarios')
       .set('Authorization', 'Bearer token-sys')
-      .send({ cedula: '12', nombre: 'Corto', rol: 'PERSONAL', decanato_id: null });
+      .send({
+        cedula: '12',
+        nombre: 'Corto',
+        email: 'corto@unimar.edu.ve',
+        rol: 'PERSONAL',
+        decanato_id: null,
+      });
     expect(resCedula.status).toBe(400);
 
     const resEmail = await request(app)
       .post('/api/v1/admin/usuarios')
       .set('Authorization', 'Bearer token-sys')
       .send({
-        cedula: '19000111',
+        cedula: 'V-19000111',
         nombre: 'Email Malo',
         email: 'no-es-correo',
         rol: 'PERSONAL',
         decanato_id: null,
       });
     expect(resEmail.status).toBe(400);
+
+    const resDominio = await request(app)
+      .post('/api/v1/admin/usuarios')
+      .set('Authorization', 'Bearer token-sys')
+      .send({
+        cedula: 'V-19000111',
+        nombre: 'Email Otro Dominio',
+        email: 'persona@gmail.com',
+        rol: 'PERSONAL',
+        decanato_id: null,
+      });
+    expect(resDominio.status).toBe(400);
     expect(crearSpy).not.toHaveBeenCalled();
   });
 });
@@ -339,7 +357,7 @@ describe('PATCH /api/v1/admin/usuarios/:id', () => {
           { rol: 'COMUNICADOR', decanato_id: 5, es_principal: true },
           { rol: 'ESTUDIANTE', decanato_id: 6, es_principal: false },
         ],
-        email: '',
+        email: 'NUEVO@UNIMAR.EDU.VE',
       });
 
     expect(res.status).toBe(200);
@@ -350,7 +368,7 @@ describe('PATCH /api/v1/admin/usuarios/:id', () => {
         { rol: 'ESTUDIANTE', decanatoId: 6, esPrincipal: false },
       ],
       nombre: undefined,
-      email: null,
+      email: 'nuevo@unimar.edu.ve',
     });
   });
 });

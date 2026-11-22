@@ -16,6 +16,7 @@ export const crearEventoSchema = z
   .object({
     titulo: z
       .string()
+      .trim()
       .min(1, 'Escribe un título para el evento.')
       .max(200, 'El título es demasiado largo (máximo 200 caracteres).'),
     descripcion: z
@@ -49,6 +50,7 @@ export const editarEventoSchema = z
   .object({
     titulo: z
       .string()
+      .trim()
       .min(1, 'Escribe un título para el evento.')
       .max(200, 'El título es demasiado largo (máximo 200 caracteres).')
       .optional(),

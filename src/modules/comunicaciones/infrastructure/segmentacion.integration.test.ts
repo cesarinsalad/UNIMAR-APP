@@ -6,6 +6,22 @@ import type { Role } from '../../../shared/security/rbac';
 import type { TipoComunicado, TrimestreSegmentacion } from '../domain/comunicado';
 import { PostgresComunicadoRepository } from './postgresComunicadoRepository';
 
+/**
+ * Cédula canónica determinística para fixtures de integración. El esquema de
+ * usuarios exige V-/E- + 7-9 dígitos; la sal por módulo evita colisiones entre
+ * archivos de test que corren en paralelo con el mismo timestamp.
+ */
+const SAL_CEDULA_PRUEBA = Math.random().toString(36).slice(2);
+function cedulaDePrueba(etiqueta: string): string {
+  const base = `${SAL_CEDULA_PRUEBA}:${etiqueta}`;
+  let hash = 0;
+  for (let i = 0; i < base.length; i += 1) {
+    hash = (hash * 31 + base.charCodeAt(i)) >>> 0;
+  }
+  return `V-${String(hash % 1_000_000_000).padStart(9, '0')}`;
+}
+
+
 const RUN_DB_TESTS = process.env.RUN_DB_TESTS === '1';
 const DATABASE_URL =
   process.env.DATABASE_URL ?? 'postgresql://app_bff:app_bff_dev_password@localhost:54322/postgres';
@@ -97,9 +113,9 @@ describe.skipIf(!RUN_DB_TESTS)('Segmentación 3 niveles en PostgresComunicadoRep
          VALUES ($1, $2, $3, (SELECT id FROM roles WHERE nombre = $4), $5, $6, $7, $8)
          RETURNING id`,
         [
-          `SEG-${ts}-${sufijo}`,
+          cedulaDePrueba(`SEG-${ts}-${sufijo}`),
           `Seg ${sufijo}`,
-          `seg-${ts}-${sufijo}@test.ve`,
+          `seg-${ts}-${sufijo}@unimar.edu.ve`,
           rol,
           decanatoId,
           carreraId,
@@ -421,10 +437,10 @@ describe.skipIf(!RUN_DB_TESTS)('Segmentación 3 niveles en PostgresComunicadoRep
       await c.query(
         `INSERT INTO usuarios (cedula, nombre, email, rol_id, decanato_id, trimestre)
          VALUES ($1, 'Est Postgrado', $2, (SELECT id FROM roles WHERE nombre = 'ESTUDIANTE'), 6, 1)`,
-        [`SEG-${ts}-post1`, `seg-${ts}-post1@test.ve`],
+        [cedulaDePrueba(`SEG-${ts}-post1`), `seg-${ts}-post1@unimar.edu.ve`],
       );
 
-      const marker = `ALC-MIX-${ts}`;
+      const marker = cedulaDePrueba(`ALC-MIX-${ts}`);
       await setClaims(c, claimsFor(u.adminId, 'ADMIN', null, 'Admin'));
       const comMixto = await crearYPublicarViaRepo(c, {
         titulo: `${marker} mixto`,

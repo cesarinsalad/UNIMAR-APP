@@ -3,6 +3,22 @@ import { describe, expect, it, beforeAll, afterAll } from 'vitest';
 import { Pool, type PoolClient } from 'pg';
 import { PostgresComunicadoRepository } from './postgresComunicadoRepository';
 
+/**
+ * Cédula canónica determinística para fixtures de integración. El esquema de
+ * usuarios exige V-/E- + 7-9 dígitos; la sal por módulo evita colisiones entre
+ * archivos de test que corren en paralelo con el mismo timestamp.
+ */
+const SAL_CEDULA_PRUEBA = Math.random().toString(36).slice(2);
+function cedulaDePrueba(etiqueta: string): string {
+  const base = `${SAL_CEDULA_PRUEBA}:${etiqueta}`;
+  let hash = 0;
+  for (let i = 0; i < base.length; i += 1) {
+    hash = (hash * 31 + base.charCodeAt(i)) >>> 0;
+  }
+  return `V-${String(hash % 1_000_000_000).padStart(9, '0')}`;
+}
+
+
 const RUN_DB_TESTS = process.env.RUN_DB_TESTS === '1';
 const DATABASE_URL =
   process.env.DATABASE_URL ?? 'postgresql://app_bff:app_bff_dev_password@localhost:54322/postgres';
@@ -106,35 +122,35 @@ describe.skipIf(!RUN_DB_TESTS)('RLS Comunicaciones (ABAC)', () => {
 
     const admin = await client.query<{ id: string }>(
       "INSERT INTO usuarios (cedula, nombre, email, rol_id) VALUES ($1, 'Admin Test', $2, (SELECT id FROM roles WHERE nombre='ADMIN')) RETURNING id",
-      [`TEST-${ts}-A`, `admin-${ts}@test.ve`],
+      [cedulaDePrueba(`TEST-${ts}-A`), `admin-${ts}@unimar.edu.ve`],
     );
     const com5 = await client.query<{ id: string }>(
       "INSERT INTO usuarios (cedula, nombre, email, rol_id, decanato_id) VALUES ($1, 'COM 5', $2, (SELECT id FROM roles WHERE nombre='COMUNICADOR'), 5) RETURNING id",
-      [`TEST-${ts}-C5`, `com5-${ts}@test.ve`],
+      [cedulaDePrueba(`TEST-${ts}-C5`), `com5-${ts}@unimar.edu.ve`],
     );
     const com3 = await client.query<{ id: string }>(
       "INSERT INTO usuarios (cedula, nombre, email, rol_id, decanato_id) VALUES ($1, 'COM 3', $2, (SELECT id FROM roles WHERE nombre='COMUNICADOR'), 3) RETURNING id",
-      [`TEST-${ts}-C3`, `com3-${ts}@test.ve`],
+      [cedulaDePrueba(`TEST-${ts}-C3`), `com3-${ts}@unimar.edu.ve`],
     );
     const est5 = await client.query<{ id: string }>(
       "INSERT INTO usuarios (cedula, nombre, email, rol_id, decanato_id) VALUES ($1, 'EST 5', $2, (SELECT id FROM roles WHERE nombre='ESTUDIANTE'), 5) RETURNING id",
-      [`TEST-${ts}-E5`, `est5-${ts}@test.ve`],
+      [cedulaDePrueba(`TEST-${ts}-E5`), `est5-${ts}@unimar.edu.ve`],
     );
     const est3 = await client.query<{ id: string }>(
       "INSERT INTO usuarios (cedula, nombre, email, rol_id, decanato_id) VALUES ($1, 'EST 3', $2, (SELECT id FROM roles WHERE nombre='ESTUDIANTE'), 3) RETURNING id",
-      [`TEST-${ts}-E3`, `est3-${ts}@test.ve`],
+      [cedulaDePrueba(`TEST-${ts}-E3`), `est3-${ts}@unimar.edu.ve`],
     );
     const prof5 = await client.query<{ id: string }>(
       "INSERT INTO usuarios (cedula, nombre, email, rol_id, decanato_id) VALUES ($1, 'PROF 5', $2, (SELECT id FROM roles WHERE nombre='PROFESOR'), 5) RETURNING id",
-      [`TEST-${ts}-P5`, `prof5-${ts}@test.ve`],
+      [cedulaDePrueba(`TEST-${ts}-P5`), `prof5-${ts}@unimar.edu.ve`],
     );
     const personal = await client.query<{ id: string }>(
       "INSERT INTO usuarios (cedula, nombre, email, rol_id, decanato_id) VALUES ($1, 'PERSONAL', $2, (SELECT id FROM roles WHERE nombre='PERSONAL'), NULL) RETURNING id",
-      [`TEST-${ts}-PERS`, `personal-${ts}@test.ve`],
+      [cedulaDePrueba(`TEST-${ts}-PERS`), `personal-${ts}@unimar.edu.ve`],
     );
     const adminSistema = await client.query<{ id: string }>(
       "INSERT INTO usuarios (cedula, nombre, email, rol_id, decanato_id) VALUES ($1, 'ADMIN SISTEMA', $2, (SELECT id FROM roles WHERE nombre='ADMIN_SISTEMA'), NULL) RETURNING id",
-      [`TEST-${ts}-SYS`, `admin-sistema-${ts}@test.ve`],
+      [cedulaDePrueba(`TEST-${ts}-SYS`), `admin-sistema-${ts}@unimar.edu.ve`],
     );
 
     return {
@@ -251,7 +267,7 @@ describe.skipIf(!RUN_DB_TESTS)('RLS Comunicaciones (ABAC)', () => {
         const ts = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
         const colegaRes = await c.query<{ id: string }>(
           "INSERT INTO usuarios (cedula, nombre, email, rol_id, decanato_id) VALUES ($1, 'COM 5B', $2, (SELECT id FROM roles WHERE nombre='COMUNICADOR'), 5) RETURNING id",
-          [`TEST-${ts}-C5B`, `com5b-${ts}@test.ve`],
+          [cedulaDePrueba(`TEST-${ts}-C5B`), `com5b-${ts}@unimar.edu.ve`],
         );
         const colega5 = colegaRes.rows[0]!.id;
         const coms = await seedComunicados(c, u);

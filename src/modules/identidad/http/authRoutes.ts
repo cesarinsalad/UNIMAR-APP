@@ -7,6 +7,7 @@ import {
   type AuthRequest,
 } from '../../../shared/http/middlewares';
 import type { IJwtService } from '../../../shared/security/jwt';
+import { emailInstitucionalSchema } from '../../../shared/validation/identidad';
 import type { AuthService } from '../application/authService';
 
 // Capa HTTP del módulo de identidad. Las rutas solo "traducen" requests a
@@ -15,7 +16,7 @@ import type { AuthService } from '../application/authService';
 // estándar { data }. Sin lógica de negocio aquí.
 
 const loginSchema = z.object({
-  email: z.email('Correo institucional inválido'),
+  email: emailInstitucionalSchema,
   password: z.string().min(1, 'La contraseña es requerida'),
   perfil_id: z.string().uuid('ID de perfil inválido').optional(),
   solo_web: z.boolean().optional(),

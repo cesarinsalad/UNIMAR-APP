@@ -1,11 +1,17 @@
 import { NotFoundError, UnauthorizedError } from '../../../shared/errors';
 import type { UnitOfWork } from '../../../shared/kernel/unitOfWork';
 import type { Claims, IJwtService } from '../../../shared/security/jwt';
+import {
+  emailInstitucionalSchema,
+  esCedulaValida,
+  normalizarCedula,
+} from '../../../shared/validation/identidad';
 import { esRolWeb } from '../domain/administracion';
 import type {
   CredencialesUniversitarias,
   IUniversityAuthService,
   IUsuarioRepository,
+  PerfilUniversitario,
   PerfilUsuario,
   Usuario,
 } from '../domain/ports';
@@ -48,6 +54,38 @@ function seleccionarPerfilActivo(
     if (primeroWeb) return primeroWeb;
   }
   return perfiles.find((p) => p.esPrincipal) ?? perfiles[0]!;
+}
+
+/**
+ * Valida y normaliza el perfil que devuelve la universidad antes de tocar la
+ * base. La API externa es una fuente no confiable: si devuelve una cédula,
+ * nombre o correo corrupto, se corta el login en vez de intentar un INSERT que
+ * la DB rechazaría (o, peor, que guardaría un dato inválido).
+ */
+function normalizarPerfilUniversitario(
+  perfil: PerfilUniversitario,
+  emailCredenciales: string,
+): PerfilUniversitario {
+  const cedula = normalizarCedula(perfil.cedula ?? '');
+  if (!esCedulaValida(cedula)) {
+    throw new UnauthorizedError('La universidad devolvió una cédula inválida');
+  }
+
+  const nombre = (perfil.nombre ?? '').trim();
+  if (nombre.length < 2 || nombre.length > 120) {
+    throw new UnauthorizedError('La universidad devolvió un nombre inválido');
+  }
+
+  const email = emailInstitucionalSchema.safeParse(
+    perfil.email?.trim() || emailCredenciales,
+  );
+  if (!email.success) {
+    throw new UnauthorizedError(
+      'La universidad devolvió un correo institucional inválido',
+    );
+  }
+
+  return { ...perfil, cedula, nombre, email: email.data };
 }
 
 /**
@@ -95,7 +133,8 @@ export class AuthService {
     credenciales: CredencialesUniversitarias,
     opciones?: LoginOpciones,
   ): Promise<LoginResult> {
-    const perfil = await this.universityAuth.validateCredentials(credenciales);
+    const perfilBruto = await this.universityAuth.validateCredentials(credenciales);
+    const perfil = normalizarPerfilUniversitario(perfilBruto, credenciales.email);
 
     const usuario = await this.uow.run(async (tx) =>
       this.usuarios.upsertDesdePerfil(tx, perfil),

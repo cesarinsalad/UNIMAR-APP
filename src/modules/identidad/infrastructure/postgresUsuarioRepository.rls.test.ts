@@ -4,6 +4,22 @@ import { Pool, type PoolClient } from 'pg';
 import { PostgresUsuarioRepository } from './postgresUsuarioRepository';
 import { NotFoundError, UnauthorizedError } from '../../../shared/errors';
 
+/**
+ * Cédula canónica determinística para fixtures de integración. El esquema de
+ * usuarios exige V-/E- + 7-9 dígitos; la sal por módulo evita colisiones entre
+ * archivos de test que corren en paralelo con el mismo timestamp.
+ */
+const SAL_CEDULA_PRUEBA = Math.random().toString(36).slice(2);
+function cedulaDePrueba(etiqueta: string): string {
+  const base = `${SAL_CEDULA_PRUEBA}:${etiqueta}`;
+  let hash = 0;
+  for (let i = 0; i < base.length; i += 1) {
+    hash = (hash * 31 + base.charCodeAt(i)) >>> 0;
+  }
+  return `V-${String(hash % 1_000_000_000).padStart(9, '0')}`;
+}
+
+
 const RUN_DB_TESTS = process.env.RUN_DB_TESTS === '1';
 const DATABASE_URL =
   process.env.DATABASE_URL ?? 'postgresql://app_bff:app_bff_dev_password@localhost:54322/postgres';
@@ -49,7 +65,7 @@ describe.skipIf(!RUN_DB_TESTS)('PostgresUsuarioRepository (ABAC)', () => {
     const ts = Date.now();
     const result = await client.query<{ id: string }>(
       "INSERT INTO usuarios (cedula, nombre, email, rol_id) VALUES ($1, 'Test', $2, (SELECT id FROM roles WHERE nombre='ESTUDIANTE')) RETURNING id",
-      [cedula, `t-${ts}@test.ve`],
+      [cedula, `t-${ts}@unimar.edu.ve`],
     );
     return result.rows[0]!.id;
   }
@@ -149,19 +165,19 @@ describe.skipIf(!RUN_DB_TESTS)('PostgresUsuarioRepository (ABAC)', () => {
     const repo = new PostgresUsuarioRepository();
     await withTx(async (c) => {
       const ts = Date.now();
-      const estOn = await seedUsuario(c, `V-${ts}-1`);
-      const estOff = await seedUsuario(c, `V-${ts}-2`);
+      const estOn = await seedUsuario(c, cedulaDePrueba(`V-${ts}-1`));
+      const estOff = await seedUsuario(c, cedulaDePrueba(`V-${ts}-2`));
       const admin = await c.query<{ id: string }>(
         `INSERT INTO usuarios (cedula, nombre, email, rol_id, preferencias)
          VALUES ($1, 'Admin', $2, (SELECT id FROM roles WHERE nombre='ADMIN'), '{"recordatorio_cuotas":true}'::jsonb)
          RETURNING id`,
-        [`V-${ts}-A`, `admin-pref-${ts}@test.ve`],
+        [cedulaDePrueba(`V-${ts}-A`), `admin-pref-${ts}@unimar.edu.ve`],
       );
       const com = await c.query<{ id: string }>(
         `INSERT INTO usuarios (cedula, nombre, email, rol_id, decanato_id, preferencias)
          VALUES ($1, 'Com', $2, (SELECT id FROM roles WHERE nombre='COMUNICADOR'), 5, '{"recordatorio_cuotas":true}'::jsonb)
          RETURNING id`,
-        [`V-${ts}-C`, `com-pref-${ts}@test.ve`],
+        [cedulaDePrueba(`V-${ts}-C`), `com-pref-${ts}@unimar.edu.ve`],
       );
 
       await repo.actualizarRecordatorioCuotas(c, estOn, true);
@@ -198,7 +214,7 @@ describe.skipIf(!RUN_DB_TESTS)('PostgresUsuarioRepository (ABAC)', () => {
         `INSERT INTO usuarios (cedula, nombre, email, rol_id, decanato_id)
          VALUES ($1, $2, $3, (SELECT id FROM roles WHERE nombre = $4), $5)
          RETURNING id`,
-        [cedula, `Nombre ${cedula}`, `${cedula.toLowerCase()}@test.ve`, rol, decanatoId],
+        [cedula, `Nombre ${cedula}`, `${cedula.toLowerCase()}@unimar.edu.ve`, rol, decanatoId],
       );
       return result.rows[0]!.id;
     }
@@ -207,11 +223,11 @@ describe.skipIf(!RUN_DB_TESTS)('PostgresUsuarioRepository (ABAC)', () => {
       const repo = new PostgresUsuarioRepository();
       await withTx(async (c) => {
         const ts = Date.now();
-        const sysId = await seedConRol(c, `SYS-${ts}`, 'ADMIN_SISTEMA', null);
+        const sysId = await seedConRol(c, cedulaDePrueba(`SYS-${ts}`), 'ADMIN_SISTEMA', null);
         await setClaims(c, claimsJson(sysId, 'ADMIN_SISTEMA', null));
 
         const creado = await repo.crearUsuario(c, {
-          cedula: `PRE-${ts}`,
+          cedula: cedulaDePrueba(`PRE-${ts}`),
           nombre: 'Pre Aprovisionado',
           email: `pre-${ts}@unimar.edu.ve`,
           perfiles: [
@@ -224,7 +240,7 @@ describe.skipIf(!RUN_DB_TESTS)('PostgresUsuarioRepository (ABAC)', () => {
         expect(creado.perfiles).toHaveLength(2);
 
         const lista = await repo.listarUsuarios(c, {
-          q: `PRE-${ts}`,
+          q: cedulaDePrueba(`PRE-${ts}`),
           rol: 'ESTUDIANTE',
           decanatoId: 6,
           limit: 10,
@@ -239,7 +255,7 @@ describe.skipIf(!RUN_DB_TESTS)('PostgresUsuarioRepository (ABAC)', () => {
         const actualizado = await repo.actualizarUsuario(c, creado.id, {
           perfiles: [{ rol: 'ADMIN', decanatoId: null, esPrincipal: true }],
           nombre: 'Promovido Dirección',
-          email: null,
+          email: 'test@unimar.edu.ve',
         });
         expect(actualizado.rol).toBe('ADMIN');
         expect(actualizado.decanatoId).toBeNull();
@@ -252,8 +268,8 @@ describe.skipIf(!RUN_DB_TESTS)('PostgresUsuarioRepository (ABAC)', () => {
       const repo = new PostgresUsuarioRepository();
       await withTx(async (c) => {
         const ts = Date.now();
-        const sysId = await seedConRol(c, `SYS-MIX-${ts}`, 'ADMIN_SISTEMA', null);
-        const otroId = await seedConRol(c, `OTR-MIX-${ts}`, 'ESTUDIANTE', 5);
+        const sysId = await seedConRol(c, cedulaDePrueba(`SYS-MIX-${ts}`), 'ADMIN_SISTEMA', null);
+        const otroId = await seedConRol(c, cedulaDePrueba(`OTR-MIX-${ts}`), 'ESTUDIANTE', 5);
         await setClaims(c, claimsJson(sysId, 'ADMIN_SISTEMA', null));
 
         await c.query('SAVEPOINT sp_sys_mix');
@@ -291,14 +307,14 @@ describe.skipIf(!RUN_DB_TESTS)('PostgresUsuarioRepository (ABAC)', () => {
       const repo = new PostgresUsuarioRepository();
       await withTx(async (c) => {
         const ts = Date.now();
-        const sysId = await seedConRol(c, `SELF-${ts}`, 'ADMIN_SISTEMA', null);
+        const sysId = await seedConRol(c, cedulaDePrueba(`SELF-${ts}`), 'ADMIN_SISTEMA', null);
         await setClaims(c, claimsJson(sysId, 'ADMIN_SISTEMA', null));
 
         await expect(
           repo.actualizarUsuario(c, sysId, {
             perfiles: [{ rol: 'ADMIN', decanatoId: null, esPrincipal: true }],
             nombre: 'Intento Autodegradación',
-            email: null,
+            email: 'test@unimar.edu.ve',
           }),
         ).rejects.toThrow();
       });
@@ -311,14 +327,14 @@ describe.skipIf(!RUN_DB_TESTS)('PostgresUsuarioRepository (ABAC)', () => {
         await withTx(async (c) => {
           const ts = Date.now();
           const decanato = rol === 'ADMIN' ? null : 5;
-          const actorId = await seedConRol(c, `ACT-${rol}-${ts}`, rol, decanato);
+          const actorId = await seedConRol(c, cedulaDePrueba(`ACT-${rol}-${ts}`), rol, decanato);
           await setClaims(c, claimsJson(actorId, rol, decanato));
 
           await expect(
             repo.crearUsuario(c, {
-              cedula: `NO-${ts}`,
+              cedula: cedulaDePrueba(`NO-${ts}`),
               nombre: 'Bloqueado',
-              email: null,
+              email: 'test@unimar.edu.ve',
               perfiles: [{ rol: 'PERSONAL', decanatoId: null, esPrincipal: true }],
             }),
           ).rejects.toThrow();
@@ -333,14 +349,14 @@ describe.skipIf(!RUN_DB_TESTS)('PostgresUsuarioRepository (ABAC)', () => {
         await withTx(async (c) => {
           const ts = Date.now();
           const decanato = rol === 'ADMIN' ? null : 5;
-          const actorId = await seedConRol(c, `MOD-${rol}-${ts}`, rol, decanato);
+          const actorId = await seedConRol(c, cedulaDePrueba(`MOD-${rol}-${ts}`), rol, decanato);
           await setClaims(c, claimsJson(actorId, rol, decanato));
 
           await expect(
             repo.actualizarUsuario(c, actorId, {
               perfiles: [{ rol: 'ADMIN_SISTEMA', decanatoId: null, esPrincipal: true }],
               nombre: 'Escalada',
-              email: null,
+              email: 'test@unimar.edu.ve',
             }),
           ).rejects.toThrow();
         });
@@ -351,7 +367,7 @@ describe.skipIf(!RUN_DB_TESTS)('PostgresUsuarioRepository (ABAC)', () => {
       const repo = new PostgresUsuarioRepository();
       await withTx(async (c) => {
         const ts = Date.now();
-        const cedula = `UPS-${ts}`;
+        const cedula = cedulaDePrueba(`UPS-${ts}`);
         const comId = await seedConRol(c, cedula, 'COMUNICADOR', 5);
 
         const soloCom = await repo.upsertDesdePerfil(c, {
@@ -396,7 +412,7 @@ describe.skipIf(!RUN_DB_TESTS)('PostgresUsuarioRepository (ABAC)', () => {
       const repo = new PostgresUsuarioRepository();
       await withTx(async (c) => {
         const ts = Date.now();
-        const mixId = await seedConRol(c, `CUO-MIX-${ts}`, 'COMUNICADOR', 5);
+        const mixId = await seedConRol(c, cedulaDePrueba(`CUO-MIX-${ts}`), 'COMUNICADOR', 5);
         await c.query(
           `INSERT INTO usuario_perfiles (usuario_id, rol_id, decanato_id, trimestre, es_principal)
            VALUES ($1, (SELECT id FROM roles WHERE nombre = 'ESTUDIANTE'), 6, 2, false)`,
@@ -412,7 +428,7 @@ describe.skipIf(!RUN_DB_TESTS)('PostgresUsuarioRepository (ABAC)', () => {
     it('ESTUDIANTE no puede modificar carrera_id, trimestre o es_egresado vía UPDATE (trigger 42501)', async () => {
       await withTx(async (c) => {
         const ts = Date.now();
-        const estId = await seedConRol(c, `SEG-EST-${ts}`, 'ESTUDIANTE', 5);
+        const estId = await seedConRol(c, cedulaDePrueba(`SEG-EST-${ts}`), 'ESTUDIANTE', 5);
         await setClaims(c, claimsJson(estId, 'ESTUDIANTE', 5));
 
         await expect(

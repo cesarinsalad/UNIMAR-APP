@@ -5,6 +5,22 @@ import type { DbTx } from '../../../shared/kernel/db';
 import { PostgresComunicadoRepository } from './postgresComunicadoRepository';
 
 /**
+ * Cédula canónica determinística para fixtures de integración. El esquema de
+ * usuarios exige V-/E- + 7-9 dígitos; la sal por módulo evita colisiones entre
+ * archivos de test que corren en paralelo con el mismo timestamp.
+ */
+const SAL_CEDULA_PRUEBA = Math.random().toString(36).slice(2);
+function cedulaDePrueba(etiqueta: string): string {
+  const base = `${SAL_CEDULA_PRUEBA}:${etiqueta}`;
+  let hash = 0;
+  for (let i = 0; i < base.length; i += 1) {
+    hash = (hash * 31 + base.charCodeAt(i)) >>> 0;
+  }
+  return `V-${String(hash % 1_000_000_000).padStart(9, '0')}`;
+}
+
+
+/**
  * Integración del alcance editorial: `gestion` recorta el listado de un
  * COMUNICADOR a los autores de su decanato, sin alterar la visibilidad del
  * feed (RLS) ni el alcance del ADMIN.
@@ -56,7 +72,7 @@ describe.skipIf(!RUN_DB_TESTS)('Repo Comunicados: alcance de gestión', () => {
   ): Promise<string> {
     const result = await c.query<{ id: string }>(
       'INSERT INTO usuarios (cedula, nombre, email, rol_id, decanato_id) VALUES ($1, $2, $3, (SELECT id FROM roles WHERE nombre = $4), $5) RETURNING id',
-      [cedula, `Test ${cedula}`, `${cedula}@test.ve`, rol, decanato],
+      [cedula, `Test ${cedula}`, `${cedula.replace(/\D/g, '')}@unimar.edu.ve`, rol, decanato],
     );
     return result.rows[0]!.id;
   }
@@ -72,12 +88,12 @@ describe.skipIf(!RUN_DB_TESTS)('Repo Comunicados: alcance de gestión', () => {
     await withTx(async (c) => {
       const tx = c as unknown as DbTx;
       const ts = Date.now();
-      const admin = await crearUsuario(c, `GES-${ts}-A`, 'ADMIN', null);
-      const com5 = await crearUsuario(c, `GES-${ts}-C5`, 'COMUNICADOR', 5);
-      const com5b = await crearUsuario(c, `GES-${ts}-C5B`, 'COMUNICADOR', 5);
-      const com2 = await crearUsuario(c, `GES-${ts}-C2`, 'COMUNICADOR', 2);
+      const admin = await crearUsuario(c, cedulaDePrueba(`GES-${ts}-A`), 'ADMIN', null);
+      const com5 = await crearUsuario(c, cedulaDePrueba(`GES-${ts}-C5`), 'COMUNICADOR', 5);
+      const com5b = await crearUsuario(c, cedulaDePrueba(`GES-${ts}-C5B`), 'COMUNICADOR', 5);
+      const com2 = await crearUsuario(c, cedulaDePrueba(`GES-${ts}-C2`), 'COMUNICADOR', 2);
 
-      const marker = `GESTION-${ts}`;
+      const marker = cedulaDePrueba(`GESTION-${ts}`);
       await setClaims(c, admin, 'ADMIN', null);
       await crearPublicado(c, `${marker} global admin`, admin);
       await setClaims(c, com5, 'COMUNICADOR', 5);
@@ -113,11 +129,11 @@ describe.skipIf(!RUN_DB_TESTS)('Repo Comunicados: alcance de gestión', () => {
     await withTx(async (c) => {
       const tx = c as unknown as DbTx;
       const ts = Date.now();
-      const admin = await crearUsuario(c, `AV-FEED-${ts}-A`, 'ADMIN', null);
-      const com5 = await crearUsuario(c, `AV-FEED-${ts}-C5`, 'COMUNICADOR', 5);
-      const com5b = await crearUsuario(c, `AV-FEED-${ts}-C5B`, 'COMUNICADOR', 5);
-      const com2 = await crearUsuario(c, `AV-FEED-${ts}-C2`, 'COMUNICADOR', 2);
-      const marker = `AV-FEED-${ts}`;
+      const admin = await crearUsuario(c, cedulaDePrueba(`AV-FEED-${ts}-A`), 'ADMIN', null);
+      const com5 = await crearUsuario(c, cedulaDePrueba(`AV-FEED-${ts}-C5`), 'COMUNICADOR', 5);
+      const com5b = await crearUsuario(c, cedulaDePrueba(`AV-FEED-${ts}-C5B`), 'COMUNICADOR', 5);
+      const com2 = await crearUsuario(c, cedulaDePrueba(`AV-FEED-${ts}-C2`), 'COMUNICADOR', 2);
+      const marker = cedulaDePrueba(`AV-FEED-${ts}`);
 
       await setClaims(c, com5, 'COMUNICADOR', 5);
       await crearPublicado(c, `${marker} normal`, com5);
@@ -197,9 +213,9 @@ describe.skipIf(!RUN_DB_TESTS)('Repo Comunicados: alcance de gestión', () => {
     await withTx(async (c) => {
       const tx = c as unknown as DbTx;
       const ts = Date.now();
-      const admin = await crearUsuario(c, `ADM-${ts}-A`, 'ADMIN', null);
-      const com5 = await crearUsuario(c, `ADM-${ts}-C5`, 'COMUNICADOR', 5);
-      const marker = `ADM-BORR-${ts}`;
+      const admin = await crearUsuario(c, cedulaDePrueba(`ADM-${ts}-A`), 'ADMIN', null);
+      const com5 = await crearUsuario(c, cedulaDePrueba(`ADM-${ts}-C5`), 'COMUNICADOR', 5);
+      const marker = cedulaDePrueba(`ADM-BORR-${ts}`);
 
       await setClaims(c, com5, 'COMUNICADOR', 5);
       await c.query(

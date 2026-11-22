@@ -46,7 +46,8 @@ export interface PerfilUniversitario {
   trimestre?: number | null;
   /** True si el estudiante ya egresó de la carrera. */
   esEgresado?: boolean;
-  email?: string | null;
+  /** Correo institucional ya normalizado (obligatorio en el dominio). */
+  email: string;
 }
 
 /**
@@ -137,7 +138,7 @@ export interface IAdminUsuariosRepository {
     cambios: {
       perfiles: PerfilAsignacionInput[];
       nombre: string;
-      email: string | null;
+      email: string;
     },
   ): Promise<UsuarioAdmin>;
   contarUsuariosPorRol(tx: DbTx, rol: Role): Promise<number>;

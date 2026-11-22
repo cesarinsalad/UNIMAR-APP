@@ -37,10 +37,14 @@ export default function LoginScreen() {
       setError('Ingresa correo y contraseña.');
       return;
     }
+    const emailLimpio = email.trim().toLowerCase();
+    if (!emailLimpio.endsWith('@unimar.edu.ve')) {
+      setError('Usa tu correo institucional @unimar.edu.ve.');
+      return;
+    }
     setCargando(true);
     setError(null);
     try {
-      const emailLimpio = email.trim();
       const ultimoPerfilId = await leerUltimoPerfil(emailLimpio);
       const sesion = await loginApi(emailLimpio, password, {
         perfilId: ultimoPerfilId ?? undefined,

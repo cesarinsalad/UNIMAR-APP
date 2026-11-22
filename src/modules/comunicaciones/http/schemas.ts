@@ -18,11 +18,11 @@ const isoDateTime = z.string().refine((v) => !Number.isNaN(Date.parse(v)), {
 });
 
 export const crearComunicadoSchema = z.object({
-  titulo: z.string().min(1, 'El título es requerido').max(200, 'Máximo 200 caracteres'),
+  titulo: z.string().trim().min(1, 'El título es requerido').max(200, 'Máximo 200 caracteres'),
   cuerpo: z
     .string()
-    .min(1, 'El cuerpo es requerido')
     .max(5000, 'Máximo 5000 caracteres')
+    .refine((v) => v.trim().length > 0, 'El cuerpo es requerido')
     .refine(noDangerousSchemes, 'El contenido tiene enlaces con scheme no permitido'),
   decanato_ids: z.array(z.number().int().positive()).default([]),
   carrera_ids: z.array(z.number().int().positive()).default([]),
@@ -36,8 +36,13 @@ export const crearComunicadoSchema = z.object({
 
 export const editarComunicadoSchema = z
   .object({
-    titulo: z.string().min(1).max(200).optional(),
-    cuerpo: z.string().min(1).max(5000).refine(noDangerousSchemes).optional(),
+    titulo: z.string().trim().min(1).max(200).optional(),
+    cuerpo: z
+      .string()
+      .max(5000)
+      .refine((v) => v.trim().length > 0, 'El cuerpo es requerido')
+      .refine(noDangerousSchemes)
+      .optional(),
     decanato_ids: z.array(z.number().int().positive()).optional(),
     carrera_ids: z.array(z.number().int().positive()).optional(),
     trimestres: z.array(z.enum(TRIMESTRES_SEGMENTACION)).optional(),
@@ -55,7 +60,7 @@ export const aprobarComunicadoSchema = z.object({
 });
 
 export const rechazarComunicadoSchema = z.object({
-  motivo: z.string().min(1, 'El motivo es requerido').max(500, 'Máximo 500 caracteres'),
+  motivo: z.string().trim().min(1, 'El motivo es requerido').max(500, 'Máximo 500 caracteres'),
 });
 
 export const publicarComunicadoSchema = aprobarComunicadoSchema;

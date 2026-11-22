@@ -15,14 +15,14 @@ import type { CrearUsuarioAdmin } from '../application/crearUsuarioAdmin';
 import type { ListarUsuariosAdmin } from '../application/listarUsuariosAdmin';
 import type { ObtenerResumenRoles } from '../application/obtenerResumenRoles';
 import type { PerfilAsignacionInput } from '../domain/ports';
+import {
+  cedulaSchema,
+  emailInstitucionalSchema,
+  nombrePersonaSchema,
+} from '../../../shared/validation/identidad';
 
 // Capa HTTP de administración de usuarios/roles (solo ADMIN_SISTEMA).
 // Request bodies/queries en snake_case; respuestas en camelCase ({ data }).
-
-const emailOpcional = z.union([
-  z.string().trim().max(0),
-  z.string().trim().pipe(z.email('Correo inválido').max(120)),
-]);
 
 export const perfilAsignacionSchema = z.object({
   rol: z.enum(ROLES),
@@ -50,21 +50,9 @@ export const listarUsuariosQuerySchema = z.object({
 
 export const crearUsuarioAdminSchema = z
   .object({
-    cedula: z
-      .string()
-      .trim()
-      .min(4, 'Mínimo 4 caracteres')
-      .max(20, 'Máximo 20 caracteres')
-      .regex(/^[A-Za-z0-9-]+$/, 'Solo letras, números y guiones'),
-    nombre: z
-      .string()
-      .trim()
-      .min(2, 'Mínimo 2 caracteres')
-      .max(120, 'Máximo 120 caracteres'),
-    email: emailOpcional
-      .nullable()
-      .optional()
-      .transform((v) => (v ? v : null)),
+    cedula: cedulaSchema,
+    nombre: nombrePersonaSchema,
+    email: emailInstitucionalSchema,
     perfiles: z.array(perfilAsignacionSchema).min(1, 'Asigna al menos un rol').optional(),
     rol: z.enum(ROLES).optional(),
     decanato_id: z
@@ -88,16 +76,8 @@ export const actualizarUsuarioAdminSchema = z
       .positive('ID de decanato inválido')
       .nullable()
       .optional(),
-    nombre: z
-      .string()
-      .trim()
-      .min(2, 'Mínimo 2 caracteres')
-      .max(120, 'Máximo 120 caracteres')
-      .optional(),
-    email: emailOpcional
-      .nullable()
-      .optional()
-      .transform((v) => (v === undefined ? undefined : v ? v : null)),
+    nombre: nombrePersonaSchema.optional(),
+    email: emailInstitucionalSchema.optional(),
   })
   .refine((data) => Object.values(data).some((v) => v !== undefined), {
     message: 'Se requiere al menos un campo para actualizar',

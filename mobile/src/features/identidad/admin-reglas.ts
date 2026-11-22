@@ -99,9 +99,19 @@ export interface ErroresUsuarioAdmin {
   decanatosPorRol?: Partial<Record<Rol, string>>;
 }
 
-const REGEX_CEDULA = /^[A-Za-z0-9-]+$/;
+const REGEX_CEDULA = /^[VE]-[0-9]{7,9}$/;
 const REGEX_EMAIL =
   /^(?!\.)(?!.*\.\.)([A-Za-z0-9_+'.-]*)[A-Za-z0-9_+-]@([A-Za-z0-9][A-Za-z0-9-]*\.)+[A-Za-z]{2,}$/;
+const DOMINIO_EMAIL = 'unimar.edu.ve';
+
+/** Espejo de `src/shared/validation/identidad.ts` del BFF. */
+export function normalizarCedulaUsuario(valor: string): string {
+  const limpio = valor.trim().toUpperCase().replace(/[\s.]/g, '');
+  const conPrefijo = /^([VE])-?([0-9]{7,9})$/.exec(limpio);
+  if (conPrefijo) return `${conPrefijo[1]}-${conPrefijo[2]}`;
+  if (/^[0-9]{7,9}$/.test(limpio)) return `V-${limpio}`;
+  return valor.trim();
+}
 
 export function puedeCambiarRolDe(
   actorId: string | undefined,
@@ -137,13 +147,15 @@ function validarNombreCorreoYPerfiles(
     errores.nombre = 'El nombre no puede superar 120 caracteres.';
   }
 
-  const emailLimpio = email.trim();
-  if (emailLimpio.length > 0) {
-    if (emailLimpio.length > 120) {
-      errores.email = 'El correo no puede superar 120 caracteres.';
-    } else if (!REGEX_EMAIL.test(emailLimpio)) {
-      errores.email = 'Ingresa un correo institucional válido.';
-    }
+  const emailLimpio = email.trim().toLowerCase();
+  if (emailLimpio.length === 0) {
+    errores.email = 'Ingresa el correo institucional.';
+  } else if (emailLimpio.length > 120) {
+    errores.email = 'El correo no puede superar 120 caracteres.';
+  } else if (!REGEX_EMAIL.test(emailLimpio)) {
+    errores.email = 'Ingresa un correo institucional válido.';
+  } else if (!emailLimpio.endsWith(`@${DOMINIO_EMAIL}`)) {
+    errores.email = `El correo debe terminar en @${DOMINIO_EMAIL}.`;
   }
 
   if (perfiles.length === 0) {
@@ -194,16 +206,13 @@ export function validarCrearUsuario(input: {
   perfiles: readonly PerfilFormulario[];
 }): ErroresUsuarioAdmin {
   const errores = validarNombreCorreoYPerfiles(input.nombre, input.email, input.perfiles);
-  const cedulaLimpia = input.cedula.trim();
+  const cedulaLimpia = normalizarCedulaUsuario(input.cedula);
 
-  if (cedulaLimpia.length < 4) {
-    return { cedula: 'La cédula debe tener al menos 4 caracteres.', ...errores };
-  }
-  if (cedulaLimpia.length > 20) {
-    return { cedula: 'La cédula no puede superar 20 caracteres.', ...errores };
-  }
   if (!REGEX_CEDULA.test(cedulaLimpia)) {
-    return { cedula: 'Usa solo letras, números y guiones.', ...errores };
+    return {
+      cedula: 'Usa el formato V-12345678 o E-12345678 (7 a 9 dígitos).',
+      ...errores,
+    };
   }
 
   return errores;

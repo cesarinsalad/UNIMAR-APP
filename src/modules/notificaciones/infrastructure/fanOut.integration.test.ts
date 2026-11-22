@@ -7,6 +7,22 @@ import type { IDispositivoRepository, IPushService } from '../domain/ports';
 import { FanOutComunicadoPublicado } from '../application/fanOutComunicadoPublicado';
 import { PostgresNotificacionRepository } from './postgresNotificacionRepository';
 
+/**
+ * Cédula canónica determinística para fixtures de integración. El esquema de
+ * usuarios exige V-/E- + 7-9 dígitos; la sal por módulo evita colisiones entre
+ * archivos de test que corren en paralelo con el mismo timestamp.
+ */
+const SAL_CEDULA_PRUEBA = Math.random().toString(36).slice(2);
+function cedulaDePrueba(etiqueta: string): string {
+  const base = `${SAL_CEDULA_PRUEBA}:${etiqueta}`;
+  let hash = 0;
+  for (let i = 0; i < base.length; i += 1) {
+    hash = (hash * 31 + base.charCodeAt(i)) >>> 0;
+  }
+  return `V-${String(hash % 1_000_000_000).padStart(9, '0')}`;
+}
+
+
 const RUN_DB_TESTS = process.env.RUN_DB_TESTS === '1';
 const DATABASE_URL =
   process.env.DATABASE_URL ?? 'postgresql://app_bff:app_bff_dev_password@localhost:54322/postgres';
@@ -117,9 +133,9 @@ describe.skipIf(!RUN_DB_TESTS)('FanOut segmentación 3 niveles (PostgreSQL + RLS
          VALUES ($1, $2, $3, (SELECT id FROM roles WHERE nombre = $4), $5, $6, $7, $8)
          RETURNING id`,
         [
-          `FO-${ts}-${params.sufijo}`,
+          cedulaDePrueba(`FO-${ts}-${params.sufijo}`),
           `Usuario ${params.sufijo}`,
-          `fo-${ts}-${params.sufijo}@test.ve`,
+          `fo-${ts}-${params.sufijo}@unimar.edu.ve`,
           params.rol,
           params.decanatoId,
           params.carreraId ?? null,

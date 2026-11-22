@@ -107,7 +107,7 @@ export interface UsuarioAdmin {
   id: string;
   cedula: string;
   nombre: string;
-  email: string | null;
+  email: string;
   rol: Role;
   decanatoId: number | null;
   decanatoNombre: string | null;
@@ -141,12 +141,12 @@ export interface FiltroUsuariosAdmin {
 export interface CrearUsuarioAdminInput {
   cedula: string;
   nombre: string;
-  email: string | null;
+  email: string;
   perfiles: PerfilAsignacionInput[];
 }
 
 export interface ActualizarUsuarioAdminInput {
   perfiles?: PerfilAsignacionInput[];
   nombre?: string;
-  email?: string | null;
+  email?: string;
 }

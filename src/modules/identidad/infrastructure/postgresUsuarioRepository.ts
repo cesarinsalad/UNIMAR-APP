@@ -2,6 +2,7 @@ import type { DbTx } from '../../../shared/kernel/db';
 import type { ISuscriptoresRecordatorioCuotas } from '../../../shared/kernel/recordatorioCuotas';
 import { ConflictError, NotFoundError, UnauthorizedError } from '../../../shared/errors';
 import type { Role } from '../../../shared/security/rbac';
+import { normalizarCedula } from '../../../shared/validation/identidad';
 import type {
   CrearUsuarioAdminInput,
   FiltroUsuariosAdmin,
@@ -34,7 +35,7 @@ interface UsuarioAdminRow {
   id: string;
   cedula: string;
   nombre: string;
-  email: string | null;
+  email: string;
   rol: Role;
   decanato_id: number | null;
   decanato_nombre: string | null;
@@ -223,19 +224,30 @@ export class PostgresUsuarioRepository
       VALUES ($1, $2, $3, $4, (SELECT id FROM roles WHERE nombre = 'ESTUDIANTE'), $5, $6, COALESCE($7::boolean, false))
       ON CONFLICT (cedula) DO UPDATE
         SET nombre = EXCLUDED.nombre,
-            email = COALESCE(EXCLUDED.email, usuarios.email)
+            email = EXCLUDED.email
       RETURNING id, xmax::text
       `,
       [
         perfil.cedula,
         perfil.nombre,
         perfil.decanatoId,
-        perfil.email ?? null,
+        perfil.email,
         carreraId,
         trimestre,
         esEgresado,
       ],
-    );
+    ).catch((err: unknown) => {
+      if (
+        typeof err === 'object' &&
+        err !== null &&
+        (err as { code?: string }).code === '23505'
+      ) {
+        throw new ConflictError(
+          'El correo institucional ya está asignado a otra cuenta',
+        );
+      }
+      throw err;
+    });
 
     const inserted = result.rows[0];
     if (!inserted) {
@@ -311,13 +323,14 @@ export class PostgresUsuarioRepository
    * interno (necesario para insertar la notificación dirigida a él).
    */
   async obtenerUsuarioIdPorCedula(tx: DbTx, cedula: string): Promise<string> {
+    const canonica = normalizarCedula(cedula);
     const result = await tx.query<{ id: string }>(
       'SELECT id FROM usuarios WHERE cedula = $1',
-      [cedula],
+      [canonica],
     );
     const row = result.rows[0];
     if (!row) {
-      throw new NotFoundError(`No existe un usuario local con cédula ${cedula}`);
+      throw new NotFoundError(`No existe un usuario local con cédula ${canonica}`);
     }
     return row.id;
   }
@@ -508,6 +521,10 @@ export class PostgresUsuarioRepository
       insertedId = result.rows[0]!.id;
     } catch (err) {
       if (typeof err === 'object' && err !== null && (err as { code?: string }).code === '23505') {
+        const constraint = (err as { constraint?: string }).constraint;
+        if (constraint === 'usuarios_email_lower_key') {
+          throw new ConflictError('Ya existe un usuario registrado con ese correo institucional');
+        }
         throw new ConflictError('Ya existe un usuario registrado con esa cédula');
       }
       throw err;
@@ -535,7 +552,7 @@ export class PostgresUsuarioRepository
     cambios: {
       perfiles: PerfilAsignacionInput[];
       nombre: string;
-      email: string | null;
+      email: string;
     },
   ): Promise<UsuarioAdmin> {
     const existe = await tx.query<{ id: string }>('SELECT id FROM usuarios WHERE id = $1', [id]);
@@ -545,59 +562,75 @@ export class PostgresUsuarioRepository
 
     const perfilesActuales = await this.listarPerfilesUsuario(tx, id);
 
-    if (!perfilesIguales(perfilesActuales, cambios.perfiles)) {
-      const rolesNuevos = cambios.perfiles.map((p) => p.rol);
+    try {
+      if (!perfilesIguales(perfilesActuales, cambios.perfiles)) {
+        const rolesNuevos = cambios.perfiles.map((p) => p.rol);
 
-      await tx.query(
-        `DELETE FROM usuario_perfiles up
-          USING roles r
-          WHERE up.usuario_id = $1
-            AND r.id = up.rol_id
-            AND NOT (r.nombre = ANY($2::text[]))`,
-        [id, rolesNuevos],
-      );
-
-      await tx.query('UPDATE usuario_perfiles SET es_principal = false WHERE usuario_id = $1', [id]);
-
-      for (const perfil of cambios.perfiles) {
         await tx.query(
-          `INSERT INTO usuario_perfiles (usuario_id, rol_id, decanato_id, es_principal)
-           VALUES ($1, (SELECT id FROM roles WHERE nombre = $2), $3, $4)
-           ON CONFLICT (usuario_id, rol_id) DO UPDATE
-             SET decanato_id = EXCLUDED.decanato_id,
-                 es_principal = EXCLUDED.es_principal,
-                 carrera_id = CASE
-                   WHEN usuario_perfiles.decanato_id IS DISTINCT FROM EXCLUDED.decanato_id
-                     THEN NULL
-                   ELSE usuario_perfiles.carrera_id
-                 END`,
-          [id, perfil.rol, perfil.decanatoId, perfil.esPrincipal],
+          `DELETE FROM usuario_perfiles up
+            USING roles r
+            WHERE up.usuario_id = $1
+              AND r.id = up.rol_id
+              AND NOT (r.nombre = ANY($2::text[]))`,
+          [id, rolesNuevos],
+        );
+
+        await tx.query(
+          'UPDATE usuario_perfiles SET es_principal = false WHERE usuario_id = $1',
+          [id],
+        );
+
+        for (const perfil of cambios.perfiles) {
+          await tx.query(
+            `INSERT INTO usuario_perfiles (usuario_id, rol_id, decanato_id, es_principal)
+             VALUES ($1, (SELECT id FROM roles WHERE nombre = $2), $3, $4)
+             ON CONFLICT (usuario_id, rol_id) DO UPDATE
+               SET decanato_id = EXCLUDED.decanato_id,
+                   es_principal = EXCLUDED.es_principal,
+                   carrera_id = CASE
+                     WHEN usuario_perfiles.decanato_id IS DISTINCT FROM EXCLUDED.decanato_id
+                       THEN NULL
+                     ELSE usuario_perfiles.carrera_id
+                   END`,
+            [id, perfil.rol, perfil.decanatoId, perfil.esPrincipal],
+          );
+        }
+
+        await tx.query(
+          `UPDATE usuarios u
+              SET rol_id = up.rol_id,
+                  decanato_id = up.decanato_id,
+                  carrera_id = up.carrera_id,
+                  trimestre = up.trimestre,
+                  es_egresado = up.es_egresado,
+                  nombre = $2,
+                  email = $3
+             FROM usuario_perfiles up
+            WHERE u.id = $1
+              AND up.usuario_id = u.id
+              AND up.es_principal = true`,
+          [id, cambios.nombre, cambios.email],
+        );
+      } else {
+        await tx.query(
+          `UPDATE usuarios
+              SET nombre = $2,
+                  email = $3
+            WHERE id = $1`,
+          [id, cambios.nombre, cambios.email],
         );
       }
-
-      await tx.query(
-        `UPDATE usuarios u
-            SET rol_id = up.rol_id,
-                decanato_id = up.decanato_id,
-                carrera_id = up.carrera_id,
-                trimestre = up.trimestre,
-                es_egresado = up.es_egresado,
-                nombre = $2,
-                email = $3
-           FROM usuario_perfiles up
-          WHERE u.id = $1
-            AND up.usuario_id = u.id
-            AND up.es_principal = true`,
-        [id, cambios.nombre, cambios.email],
-      );
-    } else {
-      await tx.query(
-        `UPDATE usuarios
-            SET nombre = $2,
-                email = $3
-          WHERE id = $1`,
-        [id, cambios.nombre, cambios.email],
-      );
+    } catch (err) {
+      if (
+        typeof err === 'object' &&
+        err !== null &&
+        (err as { code?: string }).code === '23505'
+      ) {
+        throw new ConflictError(
+          'Ya existe un usuario registrado con ese correo institucional',
+        );
+      }
+      throw err;
     }
 
     const actualizado = await this.obtenerUsuarioPorId(tx, id);

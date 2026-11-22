@@ -5,7 +5,7 @@ import {
 } from '../domain/adjunto';
 
 export const solicitarUrlCargaSchema = z.object({
-  nombre: z.string().min(1, 'El nombre es requerido').max(255, 'Máximo 255 caracteres'),
+  nombre: z.string().trim().min(1, 'El nombre es requerido').max(255, 'Máximo 255 caracteres'),
   mime_type: z.enum(MIMES_PERMITIDOS, { message: 'Tipo de archivo no permitido' }),
   tamano: z
     .number({ message: 'El tamaño debe ser un número' })
@@ -18,8 +18,8 @@ export const solicitarUrlCargaSchema = z.object({
 });
 
 export const registrarAdjuntoSchema = z.object({
-  path: z.string().min(1, 'El path es requerido'),
-  nombre: z.string().min(1, 'El nombre es requerido').max(255, 'Máximo 255 caracteres'),
+  path: z.string().trim().min(1, 'El path es requerido'),
+  nombre: z.string().trim().min(1, 'El nombre es requerido').max(255, 'Máximo 255 caracteres'),
   mime_type: z.enum(MIMES_PERMITIDOS, { message: 'Tipo de archivo no permitido' }),
   tamano: z
     .number({ message: 'El tamaño debe ser un número' })

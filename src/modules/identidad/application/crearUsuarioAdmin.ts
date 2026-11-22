@@ -1,6 +1,7 @@
 import { BadRequestError, ForbiddenError } from '../../../shared/errors';
 import type { UnitOfWork } from '../../../shared/kernel/unitOfWork';
 import type { Claims } from '../../../shared/security/jwt';
+import { normalizarCedula } from '../../../shared/validation/identidad';
 import { validarPerfilesAsignacion } from '../domain/administracion';
 import type {
   CrearUsuarioAdminInput,
@@ -23,10 +24,9 @@ export class CrearUsuarioAdmin {
       throw new ForbiddenError('Se requiere rol ADMIN_SISTEMA');
     }
 
-    const cedula = input.cedula.trim();
+    const cedula = normalizarCedula(input.cedula);
     const nombre = input.nombre.trim();
-    const emailLimpio = input.email?.trim();
-    const email = emailLimpio ? emailLimpio.toLowerCase() : null;
+    const email = input.email.trim().toLowerCase();
 
     validarPerfilesAsignacion(input.perfiles);
 

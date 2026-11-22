@@ -72,7 +72,7 @@ describe('validarCrearUsuario', () => {
         validarCrearUsuario({
           cedula: '18765432',
           nombre: 'Luis Personal',
-          email: '',
+          email: 'luis.personal@unimar.edu.ve',
           perfiles: [{ rol: 'PERSONAL', decanatoId: null, esPrincipal: true }],
         }),
       ),
@@ -122,6 +122,44 @@ describe('validarEditarUsuario', () => {
       perfiles: [{ rol: 'ADMIN_SISTEMA', decanatoId: null, esPrincipal: true }],
     });
     expect(tieneErroresUsuarioAdmin(err)).toBe(false);
+  });
+
+  it('exige email institucional obligatorio', () => {
+    const sinEmail = validarEditarUsuario({
+      nombre: 'Sofía Sistema',
+      email: '',
+      perfiles: [{ rol: 'ADMIN_SISTEMA', decanatoId: null, esPrincipal: true }],
+    });
+    expect(sinEmail.email).toBeTruthy();
+
+    const otroDominio = validarEditarUsuario({
+      nombre: 'Sofía Sistema',
+      email: 'sofia@gmail.com',
+      perfiles: [{ rol: 'ADMIN_SISTEMA', decanatoId: null, esPrincipal: true }],
+    });
+    expect(otroDominio.email).toContain('@unimar.edu.ve');
+  });
+});
+
+describe('validarCrearUsuario · cédula canónica', () => {
+  const perfiles = [{ rol: 'ESTUDIANTE' as const, decanatoId: 5, esPrincipal: true }];
+
+  it.each([
+    ['20123456', false],
+    ['V-20123456', false],
+    ['v 20.123.456', false],
+    ['E-12345678', false],
+    ['ABC-123', true],
+    ['123456', true],
+    ['V-1234567890', true],
+  ])('%s → error=%s', (cedula, conError) => {
+    const err = validarCrearUsuario({
+      cedula,
+      nombre: 'Estudiante Válido',
+      email: 'estudiante@unimar.edu.ve',
+      perfiles,
+    });
+    expect(Boolean(err.cedula)).toBe(conError);
   });
 });
 

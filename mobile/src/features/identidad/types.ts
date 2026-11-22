@@ -73,7 +73,7 @@ export interface UsuarioAdmin {
   id: string;
   cedula: string;
   nombre: string;
-  email: string | null;
+  email: string;
   rol: Rol;
   decanatoId: number | null;
   decanatoNombre: string | null;
@@ -94,14 +94,14 @@ export interface ResumenRolesAdmin {
 export interface CrearUsuarioAdminBody {
   cedula: string;
   nombre: string;
-  email?: string | null;
+  email: string;
   perfiles: PerfilAsignacionBody[];
 }
 
 export interface ActualizarUsuarioAdminBody {
   perfiles?: PerfilAsignacionBody[];
   nombre?: string;
-  email?: string | null;
+  email?: string;
 }
 
 export interface Usuario {

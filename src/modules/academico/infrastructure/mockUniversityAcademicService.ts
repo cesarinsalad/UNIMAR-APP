@@ -1,4 +1,5 @@
 import { ServiceUnavailableError } from '../../../shared/errors';
+import { digitosCedula, normalizarCedula } from '../../../shared/validation/identidad';
 import type {
   HistorialMedicoDTO,
   MateriaDTO,
@@ -25,7 +26,7 @@ export class MockUniversityAcademicService implements IUniversityAcademicService
   async perfil(cedula: string): Promise<PerfilAcademico> {
     await sleep(LATENCIA_SIMULADA_MS);
     return {
-      cedula,
+      cedula: normalizarCedula(cedula),
       nombre: nombrePorCedula(cedula),
       carrera: 'Ingeniería de Sistemas',
       semestre: 12,
@@ -157,7 +158,7 @@ export class MockUniversityAcademicService implements IUniversityAcademicService
   async historialMedico(cedula: string): Promise<HistorialMedicoDTO> {
     await sleep(LATENCIA_SIMULADA_MS);
     return {
-      cedula,
+      cedula: normalizarCedula(cedula),
       tipoSangre: 'O+',
       alergias: ['Penicilina'],
       vacunas: [
@@ -296,5 +297,5 @@ function nombrePorCedula(cedula: string): string {
     '17420667': 'Flavio Rosales',
     '30065516': 'César García',
   };
-  return map[cedula] ?? `Estudiante ${cedula}`;
+  return map[digitosCedula(cedula)] ?? `Estudiante ${normalizarCedula(cedula)}`;
 }

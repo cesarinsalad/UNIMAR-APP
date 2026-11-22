@@ -4,7 +4,7 @@
 // delega a quién y qué devuelve" — y no depende de que haya un Supabase arriba.
 // fakeTx es un objeto vacío porque el repositorio mock nunca lo toca realmente.
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { DbTx } from '../../../shared/kernel/db';
 import type { UnitOfWork } from '../../../shared/kernel/unitOfWork';
 import type {
@@ -111,8 +111,31 @@ describe('AuthService', () => {
     ).rejects.toThrow(UnauthorizedError);
   });
 
+  it('rechaza perfiles corruptos de la universidad antes de tocar la base', async () => {
+    const perfilesInvalidos = [
+      { cedula: 'ABC-123', nombre: 'Ana', decanatoId: null, email: 'ana@unimar.edu.ve' },
+      { cedula: 'V-20123456', nombre: 'A', decanatoId: null, email: 'ana@unimar.edu.ve' },
+      { cedula: 'V-20123456', nombre: 'Ana', decanatoId: null, email: 'ana@gmail.com' },
+    ];
+
+    for (const perfil of perfilesInvalidos) {
+      const upsert = vi.fn(async () => ({}) as Usuario);
+      const authService = new AuthService(
+        { validateCredentials: async () => perfil },
+        makeUsuarioRepo({ upsertDesdePerfil: upsert }),
+        { sign: () => 'x', verify: () => ({}) as Claims },
+        makeUnitOfWork(),
+      );
+
+      await expect(
+        authService.login({ email: 'ana@unimar.edu.ve', password: 'unimar123' }),
+      ).rejects.toThrow(UnauthorizedError);
+      expect(upsert).not.toHaveBeenCalled();
+    }
+  });
+
   it('el JWT hereda el rol del perfil activo sin sobrescribirlo (preservación por upsert)', async () => {
-    const perfil = { cedula: '17420667', nombre: 'Flavio Rosales', decanatoId: 6, email: 'f@u.ve' };
+    const perfil = { cedula: '17420667', nombre: 'Flavio Rosales', decanatoId: 6, email: 'f@unimar.edu.ve' };
     const perfilesFlavio: PerfilUsuario[] = [
       {
         id: 'perf-com',
@@ -162,7 +185,7 @@ describe('AuthService', () => {
       makeUnitOfWork(),
     );
 
-    await authService.login({ email: 'f@u.ve', password: 'unimar123' });
+    await authService.login({ email: 'f@unimar.edu.ve', password: 'unimar123' });
 
     expect(signedClaims[0]).toMatchObject({
       sub: 'uuid-flavio',
@@ -215,9 +238,10 @@ describe('AuthService', () => {
     const authService = new AuthService(
       {
         validateCredentials: async () => ({
-          cedula: '17420667',
+          cedula: 'V-17420667',
           nombre: 'Flavio Rosales',
           decanatoId: 6,
+          email: 'f@unimar.edu.ve',
         }),
       },
       makeUsuarioRepo({ upsertDesdePerfil: async () => usuario }),
@@ -233,7 +257,7 @@ describe('AuthService', () => {
 
     // En móvil, perfilId solicitado selecciona ese perfil aunque no sea el principal.
     const resMovil = await authService.login(
-      { email: 'f@u.ve', password: 'unimar123' },
+      { email: 'f@unimar.edu.ve', password: 'unimar123' },
       { perfilId: 'perf-com', soloWeb: false },
     );
     expect(resMovil.usuario.rol).toBe('COMUNICADOR');
@@ -241,7 +265,7 @@ describe('AuthService', () => {
 
     // En web, aunque último perfil fuera ESTUDIANTE, soloWeb selecciona el perfil web COMUNICADOR.
     const resWeb = await authService.login(
-      { email: 'f@u.ve', password: 'unimar123' },
+      { email: 'f@unimar.edu.ve', password: 'unimar123' },
       { perfilId: 'perf-est', soloWeb: true },
     );
     expect(resWeb.usuario.rol).toBe('COMUNICADOR');
@@ -285,7 +309,14 @@ describe('AuthService', () => {
     };
 
     const authService = new AuthService(
-      { validateCredentials: async () => ({ cedula: '1', nombre: 'x', decanatoId: null }) },
+      {
+        validateCredentials: async () => ({
+          cedula: 'V-12345678',
+          nombre: 'x',
+          decanatoId: null,
+          email: 'x@unimar.edu.ve',
+        }),
+      },
       makeUsuarioRepo({
         listarPerfilesUsuario: async () => perfiles,
         obtenerUsuarioConPerfiles: async () => usuario,
