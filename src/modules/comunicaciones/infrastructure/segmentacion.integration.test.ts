@@ -305,7 +305,7 @@ describe.skipIf(!RUN_DB_TESTS)('Segmentación 3 niveles en PostgresComunicadoRep
     });
   });
 
-  it('filtros listar y contar por carreraId, trimestre y multi-decanato mixto están sincronizados', async () => {
+  it('filtros listar y contar por carreraId y trimestre usan coincidencia estricta sincronizada', async () => {
     await withTx(async (c) => {
       const tx = c as unknown as DbTx;
       const u = await seedUsuarios(c);
@@ -381,50 +381,34 @@ describe.skipIf(!RUN_DB_TESTS)('Segmentación 3 niveles en PostgresComunicadoRep
         return items.map((i) => i.titulo.replace(`${marker} `, '')).sort();
       }
 
-      // En carrera 10 (Sistemas, dec 5): global, global-egr, dec5, sis-12, mixto y aviso-sis12.
+      // Coincidencia estricta con carrera 10 declarada: excluye publicaciones globales o solo-decanato.
       expect(await filtrar({ carreraId: 10 })).toEqual([
         'aviso-sis12',
-        'dec5',
-        'global',
-        'global-egr',
         'mixto',
         'sis-12',
       ]);
 
-      // En carrera 8 (Administración, dec 3): `mixto` incluyó dec 3 sin restringir
-      // carreras de dec 3, así que aplica; `dec5`, `sis-12`, `ind-12` y `aviso-sis12` quedan fuera.
-      expect(await filtrar({ carreraId: 8 })).toEqual([
-        'global',
-        'global-egr',
-        'mixto',
-      ]);
+      // Carrera 8 (Administración, dec 3) no fue declarada explícitamente en ningún comunicado.
+      expect(await filtrar({ carreraId: 8 })).toEqual([]);
 
-      // Trimestre XII: todo lo sin trimestre o con '12' (excluye global-egr).
+      // Trimestre XII declarado explícitamente (excluye publicaciones sin trimestre y global-egr).
       expect(await filtrar({ trimestre: '12' })).toEqual([
         'aviso-sis12',
-        'dec5',
-        'global',
         'ind-12',
-        'mixto',
         'sis-12',
       ]);
+
+      // EGRESADO declarado explícitamente:
+      expect(await filtrar({ trimestre: 'EGRESADO' })).toEqual(['global-egr']);
 
       // Carrera 10 + Trimestre XII:
       expect(await filtrar({ carreraId: 10, trimestre: '12' })).toEqual([
         'aviso-sis12',
-        'dec5',
-        'global',
-        'mixto',
         'sis-12',
       ]);
 
       // Carrera 10 + EGRESADO:
-      expect(await filtrar({ carreraId: 10, trimestre: 'EGRESADO' })).toEqual([
-        'dec5',
-        'global',
-        'global-egr',
-        'mixto',
-      ]);
+      expect(await filtrar({ carreraId: 10, trimestre: 'EGRESADO' })).toEqual([]);
     });
   });
 

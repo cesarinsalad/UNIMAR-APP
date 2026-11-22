@@ -26,9 +26,9 @@ export interface FiltroListadoComunicados {
    * ya recorta el universo visible.
    */
   decanatoId?: number;
-  /** Nivel 2: filtro opcional por carrera en la consola de gestión. */
+  /** Nivel 2: coincidencia estricta por carrera declarada en `comunicado_audiencia_carreras`. */
   carreraId?: number;
-  /** Nivel 3: filtro opcional por trimestre o egresado en la consola de gestión. */
+  /** Nivel 3: coincidencia estricta por trimestre/egresado declarado en `comunicado_audiencia_trimestres`. */
   trimestre?: TrimestreSegmentacion;
   /**
    * Alcance de gestión de un COMUNICADOR: solo comunicados creados por

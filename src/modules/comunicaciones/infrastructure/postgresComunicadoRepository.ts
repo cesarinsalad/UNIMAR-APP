@@ -161,52 +161,24 @@ function construirWhere(filtro: FiltroComunicados): {
   }
   if (filtro.carreraId !== undefined) {
     params.push(filtro.carreraId);
-    const carreraParam = params.length;
     where.push(
+      // Coincidencia estricta por segmentación declarada: solo publicaciones
+      // dirigidas explícitamente a esa carrera (excluye las dirigidas a todas).
       `EXISTS (
-        SELECT 1
-          FROM carreras car
-         WHERE car.id = $${carreraParam}
-           AND (
-             (c.tipo = 'AVISO_DECANATO' AND c.decanato_emisor_id = car.decanato_id)
-             OR (
-               c.tipo = 'COMUNICADO'
-               AND (
-                 NOT EXISTS (SELECT 1 FROM comunicado_audiencias cag WHERE cag.comunicado_id = c.id)
-                 OR EXISTS (
-                   SELECT 1 FROM comunicado_audiencias cad
-                    WHERE cad.comunicado_id = c.id AND cad.decanato_id = car.decanato_id
-                 )
-               )
-             )
-           )
-           AND (
-             NOT EXISTS (
-               SELECT 1
-                 FROM comunicado_audiencia_carreras cac
-                 JOIN carreras car2 ON car2.id = cac.carrera_id
-                WHERE cac.comunicado_id = c.id AND car2.decanato_id = car.decanato_id
-             )
-             OR EXISTS (
-               SELECT 1 FROM comunicado_audiencia_carreras cac
-                WHERE cac.comunicado_id = c.id AND cac.carrera_id = car.id
-             )
-           )
+        SELECT 1 FROM comunicado_audiencia_carreras cac
+         WHERE cac.comunicado_id = c.id AND cac.carrera_id = $${params.length}
       )`,
     );
   }
   if (filtro.trimestre !== undefined) {
     params.push(filtro.trimestre);
-    const trimParam = params.length;
     where.push(
-      `(NOT EXISTS (
-          SELECT 1 FROM comunicado_audiencia_trimestres cat
-           WHERE cat.comunicado_id = c.id
-        )
-        OR EXISTS (
-          SELECT 1 FROM comunicado_audiencia_trimestres cat
-           WHERE cat.comunicado_id = c.id AND cat.trimestre = $${trimParam}
-        ))`,
+      // Coincidencia estricta por segmentación declarada: solo publicaciones
+      // dirigidas explícitamente a ese trimestre/egresados (excluye las generales).
+      `EXISTS (
+        SELECT 1 FROM comunicado_audiencia_trimestres cat
+         WHERE cat.comunicado_id = c.id AND cat.trimestre = $${params.length}
+      )`,
     );
   }
   if (filtro.excluirAvisos) {
