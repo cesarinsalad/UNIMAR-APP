@@ -17,3 +17,17 @@ export const ETIQUETAS_ROL: Record<Rol, string> = {
 export function etiquetaRol(rol: Rol | null | undefined): string {
   return rol ? ETIQUETAS_ROL[rol] : '';
 }
+
+/** Variante compacta para columnas estrechas (matriz de roles). */
+export const ETIQUETAS_ROL_CORTAS: Record<Rol, string> = {
+  ESTUDIANTE: 'Estudiante',
+  PROFESOR: 'Profesor',
+  PERSONAL: 'Personal',
+  COMUNICADOR: 'Comunicador',
+  ADMIN: 'Dirección',
+  ADMIN_SISTEMA: 'Admin. sistema',
+};
+
+export function etiquetaRolCorta(rol: Rol | null | undefined): string {
+  return rol ? ETIQUETAS_ROL_CORTAS[rol] : '';
+}

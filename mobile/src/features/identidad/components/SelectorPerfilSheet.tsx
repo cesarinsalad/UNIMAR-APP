@@ -19,7 +19,7 @@ export interface SelectorPerfilSheetProps {
 }
 
 function subtituloPerfil(perfil: PerfilUsuario): string {
-  const base = perfil.decanatoNombre ?? 'Alcance institucional';
+  const base = perfil.decanatoNombre ?? 'Sin decanato';
   if (perfil.rol !== 'ESTUDIANTE') return base;
   if (perfil.esEgresado) return `${base} · Egresado`;
   if (perfil.trimestre) return `${base} · Trimestre ${perfil.trimestre}`;

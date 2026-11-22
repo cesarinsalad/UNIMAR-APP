@@ -32,7 +32,7 @@ export const CATALOGO_ROLES_INFO: readonly InfoRolCatalogo[] = [
     capacidades: [
       'Aprobar, rechazar o publicar comunicados normales de toda la universidad',
       'Crear eventos oficiales globales, institucionales y feriados',
-      'Supervisar avisos de decanato y métricas globales de lectura',
+      'Ver métricas globales de lectura',
     ],
   },
   {
@@ -63,24 +63,20 @@ export const CATALOGO_ROLES_INFO: readonly InfoRolCatalogo[] = [
     rol: 'PROFESOR',
     grupo: 'Lectores',
     requiereDecanato: true,
-    descripcion:
-      'Personal docente vinculado a un decanato. Actualmente muestra pantalla provisional mientras se habilita el módulo docente.',
+    descripcion: 'Personal docente vinculado a un decanato académico.',
     capacidades: [
-      'Alcance de lectura institucional y de su decanato (en backend/RLS)',
+      'Lectura institucional y de su decanato (backend/RLS)',
       'Gestión de eventos personales privados',
-      'Espacio docente en la app móvil en desarrollo',
     ],
   },
   {
     rol: 'PERSONAL',
     grupo: 'Lectores',
     requiereDecanato: false,
-    descripcion:
-      'Personal administrativo y obrero sin decanato específico. Actualmente muestra pantalla provisional.',
+    descripcion: 'Personal administrativo y obrero sin decanato específico.',
     capacidades: [
-      'Alcance de lectura global institucional (sin decanato asignado)',
+      'Lectura global institucional (sin decanato asignado)',
       'Gestión de eventos personales privados',
-      'Espacio de personal en la app móvil en desarrollo',
     ],
   },
 ] as const;
@@ -118,6 +114,77 @@ export function puedeCambiarRolDe(
   objetivo: Pick<UsuarioAdmin, 'id'>,
 ): boolean {
   return Boolean(actorId) && actorId !== objetivo.id;
+}
+
+export interface EstadoFormularioUsuario {
+  cedula: string;
+  nombre: string;
+  email: string;
+  perfiles: readonly PerfilFormulario[];
+}
+
+function normalizarPerfilesFormulario(
+  perfiles: readonly PerfilFormulario[],
+): PerfilFormulario[] {
+  return [...perfiles]
+    .map((p) => ({
+      rol: p.rol,
+      decanatoId: requiereDecanato(p.rol) ? p.decanatoId : null,
+      esPrincipal: p.esPrincipal,
+    }))
+    .sort((a, b) => a.rol.localeCompare(b.rol));
+}
+
+/**
+ * ¿El formulario tiene cambios sin guardar? Compara texto ya recortado y
+ * perfiles normalizados (orden y decanato irrelevante en roles globales),
+ * así escribir y borrar un espacio no marca sucio.
+ */
+export function formularioSucio(
+  inicial: EstadoFormularioUsuario,
+  actual: EstadoFormularioUsuario,
+): boolean {
+  if (inicial.cedula.trim() !== actual.cedula.trim()) return true;
+  if (inicial.nombre.trim() !== actual.nombre.trim()) return true;
+  if (inicial.email.trim() !== actual.email.trim()) return true;
+
+  const a = normalizarPerfilesFormulario(inicial.perfiles);
+  const b = normalizarPerfilesFormulario(actual.perfiles);
+  if (a.length !== b.length) return true;
+
+  return a.some((perfil, indice) => {
+    const otro = b[indice];
+    if (!otro) return true;
+    return (
+      perfil.rol !== otro.rol ||
+      perfil.decanatoId !== otro.decanatoId ||
+      perfil.esPrincipal !== otro.esPrincipal
+    );
+  });
+}
+
+/** ¿La cuenta tiene hoy el rol exclusivo de administración del sistema? */
+export function usuarioTieneAdminSistema(
+  usuario: Pick<UsuarioAdmin, 'rol' | 'decanatoId' | 'perfiles'>,
+): boolean {
+  if (usuario.perfiles.length > 0) {
+    return usuario.perfiles.some((p) => p.rol === 'ADMIN_SISTEMA');
+  }
+  return usuario.rol === 'ADMIN_SISTEMA';
+}
+
+/**
+ * Motivo por el que no se puede quitar ADMIN_SISTEMA a esta cuenta, o null
+ * si la operación es válida. El backend responde 409; esto lo anticipa con
+ * el resumen de roles para no descubrirlo después de guardar.
+ */
+export function bloqueoQuitarAdminSistema(
+  usuario: Pick<UsuarioAdmin, 'rol' | 'decanatoId' | 'perfiles'> | null,
+  totalAdminSistema: number | undefined,
+): string | null {
+  if (!usuario || !usuarioTieneAdminSistema(usuario)) return null;
+  if (totalAdminSistema === undefined || totalAdminSistema > 1) return null;
+  return 'Es el único Administrador del sistema. Asigna el rol a otra persona antes de quitarlo.';
 }
 
 export function perfilesDesdeUsuarioAdmin(

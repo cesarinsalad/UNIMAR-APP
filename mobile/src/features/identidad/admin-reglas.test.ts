@@ -1,8 +1,11 @@
 import {
   CATALOGO_ROLES_INFO,
+  bloqueoQuitarAdminSistema,
+  formularioSucio,
   perfilesDesdeUsuarioAdmin,
   puedeCambiarRolDe,
   tieneErroresUsuarioAdmin,
+  usuarioTieneAdminSistema,
   validarCrearUsuario,
   validarEditarUsuario,
 } from './admin-reglas';
@@ -174,5 +177,112 @@ describe('CATALOGO_ROLES_INFO', () => {
       'PERSONAL',
     ]);
     expect(CATALOGO_ROLES_INFO).toHaveLength(ROLES.length);
+  });
+});
+
+describe('formularioSucio', () => {
+  const base = {
+    cedula: '30065516',
+    nombre: 'César García',
+    email: 'cgarcia@unimar.edu.ve',
+    perfiles: [{ rol: 'ESTUDIANTE' as const, decanatoId: 5, esPrincipal: true }],
+  };
+
+  it('ignora espacios sobrantes y el orden de los perfiles', () => {
+    expect(
+      formularioSucio(base, {
+        ...base,
+        nombre: '  César García  ',
+        perfiles: [
+          { rol: 'ESTUDIANTE', decanatoId: 5, esPrincipal: true },
+          { rol: 'PERSONAL', decanatoId: null, esPrincipal: false },
+        ],
+      }),
+    ).toBe(true);
+
+    expect(
+      formularioSucio(
+        {
+          ...base,
+          perfiles: [
+            { rol: 'ESTUDIANTE', decanatoId: 5, esPrincipal: true },
+            { rol: 'PERSONAL', decanatoId: null, esPrincipal: false },
+          ],
+        },
+        {
+          ...base,
+          perfiles: [
+            { rol: 'PERSONAL', decanatoId: null, esPrincipal: false },
+            { rol: 'ESTUDIANTE', decanatoId: 5, esPrincipal: true },
+          ],
+        },
+      ),
+    ).toBe(false);
+  });
+
+  it('marca sucio al cambiar cédula, nombre, correo, decanato o principal', () => {
+    expect(formularioSucio(base, { ...base, cedula: 'V-30065516' })).toBe(true);
+    expect(formularioSucio(base, { ...base, nombre: 'Otro Nombre' })).toBe(true);
+    expect(formularioSucio(base, { ...base, email: '' })).toBe(true);
+    expect(
+      formularioSucio(base, {
+        ...base,
+        perfiles: [{ rol: 'ESTUDIANTE', decanatoId: 6, esPrincipal: true }],
+      }),
+    ).toBe(true);
+    expect(
+      formularioSucio(base, {
+        ...base,
+        perfiles: [
+          { rol: 'ESTUDIANTE', decanatoId: 5, esPrincipal: false },
+          { rol: 'PERSONAL', decanatoId: null, esPrincipal: true },
+        ],
+      }),
+    ).toBe(true);
+  });
+
+  it('no considera sucio un decanato en un rol que no lo requiere', () => {
+    const inicial = {
+      ...base,
+      perfiles: [{ rol: 'ADMIN' as const, decanatoId: null, esPrincipal: true }],
+    };
+    expect(
+      formularioSucio(inicial, {
+        ...inicial,
+        perfiles: [{ rol: 'ADMIN', decanatoId: 5, esPrincipal: true }],
+      }),
+    ).toBe(false);
+  });
+});
+
+describe('bloqueoQuitarAdminSistema', () => {
+  const admin: Pick<UsuarioAdmin, 'rol' | 'decanatoId' | 'perfiles'> = {
+    rol: 'ADMIN_SISTEMA',
+    decanatoId: null,
+    perfiles: [
+      {
+        id: 'perf-admin',
+        rol: 'ADMIN_SISTEMA',
+        decanatoId: null,
+        decanatoNombre: null,
+        carreraId: null,
+        trimestre: null,
+        esEgresado: false,
+        esPrincipal: true,
+      },
+    ],
+  };
+
+  it('reconoce el rol desde perfiles o desde el rol principal', () => {
+    expect(usuarioTieneAdminSistema(admin)).toBe(true);
+    expect(usuarioTieneAdminSistema({ rol: 'ADMIN_SISTEMA', decanatoId: null, perfiles: [] })).toBe(true);
+    expect(usuarioTieneAdminSistema({ rol: 'ESTUDIANTE', decanatoId: 5, perfiles: [] })).toBe(false);
+  });
+
+  it('solo bloquea cuando es el último administrador', () => {
+    expect(bloqueoQuitarAdminSistema(admin, 1)).toContain('único Administrador del sistema');
+    expect(bloqueoQuitarAdminSistema(admin, 2)).toBeNull();
+    expect(bloqueoQuitarAdminSistema(admin, undefined)).toBeNull();
+    expect(bloqueoQuitarAdminSistema(null, 1)).toBeNull();
   });
 });
