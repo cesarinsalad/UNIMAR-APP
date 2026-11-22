@@ -13,12 +13,9 @@ import { ThemedText } from './ThemedText';
  */
 export function HeaderTab({
   titulo,
-  saludo,
   action,
 }: {
   titulo: string;
-  /** Línea secundaria bajo el título (ej. saludo del Home). */
-  saludo?: string;
   /** Contenido a la derecha (ej. <CampanaConBadge …/>). */
   action?: React.ReactNode;
 }) {
@@ -30,11 +27,6 @@ export function HeaderTab({
         </ThemedText>
         {action ? <View style={estilos.action}>{action}</View> : null}
       </View>
-      {saludo ? (
-        <ThemedText variant="body" tone="secondary" numberOfLines={1}>
-          {saludo}
-        </ThemedText>
-      ) : null}
     </View>
   );
 }

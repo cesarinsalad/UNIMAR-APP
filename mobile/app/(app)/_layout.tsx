@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import { Redirect, Stack, router, usePathname } from 'expo-router';
 
 import { etiquetaRol } from '@/features/identidad/etiquetas-rol';
@@ -24,8 +24,7 @@ import {
   type DestinoPendiente,
 } from '@/shared/notifications/pendingLink';
 import { BarraInstitucional } from '@/shared/ui/BarraInstitucional';
-import { ModalConfirmacion, colors, radius, spacing } from '@/shared/ui';
-import { ThemedText } from '@/shared/ui/ThemedText';
+import { ModalConfirmacion, spacing } from '@/shared/ui';
 
 export default function AppLayout() {
   const token = useSesionStore((s) => s.token);
@@ -40,12 +39,9 @@ export default function AppLayout() {
   const totalNoLeidas = useNoLeidas(!enDesarrollo && !esAdminSistema);
   const pathname = usePathname();
   const enAdmin = pathname === '/admin' || pathname.startsWith('/admin/');
-  // Oculto no solo dentro de la consola, sino también en los editores de
-  // staff (los [id]/nuevo ya traen la acción "Editar" o su propio header,
-  // y el botón duplicado quedaba encimado sobre esa capa).
+  // Dentro de la consola la alerta se gestiona en su propia sección: el
+  // modal global no debe superponerse.
   const enGestion = pathname.startsWith('/gestion');
-  const enEditorStaff =
-    pathname.startsWith('/comunicados/nuevo') || pathname.startsWith('/eventos/nuevo');
   // El asistente de comunicados es un modo de concentración: su propia
   // cabecera sustituye la chapa institucional y aporta el inset superior.
   const enEditorComunicado =
@@ -218,24 +214,6 @@ export default function AppLayout() {
             action={
               esAdminSistema ? undefined : (
                 <View style={estilos.accionesBarra}>
-                  {/* Gestión (COMUNICADOR/ADMIN): la puerta de la consola de
-                      staff. Se oculta dentro de la propia consola y de los
-                      editores (redundante). */}
-                  {permisos.puedeCrearComunicado && !enGestion && !enEditorStaff ? (
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel="Panel de gestión"
-                      onPress={() => router.push('/gestion' as never)}>
-                      <View style={estilos.botonGestion}>
-                        <ThemedText
-                          variant="caption"
-                          weight="semibold"
-                          style={estilos.botonGestionTexto}>
-                          Gestión
-                        </ThemedText>
-                      </View>
-                    </Pressable>
-                  ) : null}
                   {enMapa ? null : <BotonMapa />}
                   {enNotificaciones ? null : (
                     <CampanaConBadge
@@ -280,13 +258,4 @@ const estilos = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.md,
   },
-  // Botón "Gestión" sobre el azul de la barra: contorno blanco translúcido.
-  botonGestion: {
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.6)',
-    borderRadius: radius.pill,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
-  },
-  botonGestionTexto: { color: colors.text.onPrimary },
 });

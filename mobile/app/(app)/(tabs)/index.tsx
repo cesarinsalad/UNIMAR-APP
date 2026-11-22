@@ -39,13 +39,11 @@ import { SkeletonNoticiasCarrusel } from '@/features/comunicaciones/components/S
 import { useAlertasActivas } from '@/features/comunicaciones/hooks/useAlertasActivas';
 import { useComunicadosFeed } from '@/features/comunicaciones/hooks/useComunicadosFeed';
 import type { Alerta } from '@/features/comunicaciones/types';
-import { useSesionStore } from '@/features/identidad/store/sesion.store';
 
 export default function HomeScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { refrescando, refrescar } = useRefrescarQueries();
-  const usuario = useSesionStore((s) => s.usuario);
   const materias = useMaterias();
   const feed = useComunicadosFeed();
   const alertasActivas = useAlertasActivas();
@@ -60,7 +58,6 @@ export default function HomeScreen() {
     return () => clearInterval(timer);
   }, []);
 
-  const primerNombre = usuario?.nombre.split(' ')[0] ?? 'unimarista';
   const claveHoy = claveDia(ahora);
   const hoyIso = ahora.getDay() === 0 ? 7 : ahora.getDay();
 
@@ -143,11 +140,8 @@ export default function HomeScreen() {
             tintColor={colors.brand.primary}
           />
         }>
-        {/* ── Encabezado: título + saludo ── */}
-        <HeaderTab
-          titulo="Inicio"
-          saludo={`Bienvenido, ${primerNombre}!`}
-        />
+        {/* ── Encabezado ── */}
+        <HeaderTab titulo="Inicio" />
 
         {/* ── Alertas urgentes vigentes (por encima de próxima clase) ── */}
         <BannerAlertaUrgente
