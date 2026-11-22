@@ -1,5 +1,5 @@
-import { useEffect, useRef } from 'react';
-import { Animated, Easing, StyleSheet, View } from 'react-native';
+import { useRef } from 'react';
+import { StyleSheet, View } from 'react-native';
 import Svg, {
   Circle,
   Defs,
@@ -12,8 +12,8 @@ import { useProgresoAnimado } from './useProgresoAnimado';
 import { ThemedText } from '@/shared/ui/ThemedText';
 import { colors, radius, spacing } from '@/shared/ui/theme';
 
-const RADIO = 50;
-const GROSOR = 9;
+const RADIO = 49;
+const GROSOR = 10;
 const CIRCUNFERENCIA = 2 * Math.PI * RADIO;
 
 interface Props {
@@ -22,13 +22,14 @@ interface Props {
   detalle: string;
   color: string;
   colorSecundario: string;
+  colorPista?: string;
   tamano: number;
   animar?: boolean;
   retraso?: number;
 }
 
 /**
- * Anillo de progreso con gradiente, aura y porcentaje animado. El arco se
+ * Anillo de progreso con gradiente y porcentaje animado. El arco se
  * actualiza con un progreso RAF sobre `Circle` normales: evita el wrapper
  * animado de SVG, que en web filtra `collapsable` al DOM.
  */
@@ -38,41 +39,17 @@ export function AnilloPorcentaje({
   detalle,
   color,
   colorSecundario,
+  colorPista = colors.bg.sunken,
   tamano,
   animar = true,
   retraso = 0,
 }: Props) {
   const idGradiente = useRef(`anillo-${Math.random().toString(36).slice(2)}`).current;
-  const pulso = useRef(new Animated.Value(0.08)).current;
   const avance = useProgresoAnimado({ animar, retraso });
   const valorAnimado = (porcentaje ?? 0) * avance;
 
-  useEffect(() => {
-    if (!animar) {
-      pulso.setValue(0.08);
-      return;
-    }
-    pulso.setValue(0.08);
-    const animacion = Animated.sequence([
-      Animated.delay(retraso + 850),
-      Animated.timing(pulso, {
-        toValue: 0.18,
-        duration: 450,
-        easing: Easing.out(Easing.quad),
-        useNativeDriver: true,
-      }),
-      Animated.timing(pulso, {
-        toValue: 0.08,
-        duration: 650,
-        easing: Easing.inOut(Easing.quad),
-        useNativeDriver: true,
-      }),
-    ]);
-    animacion.start();
-    return () => animacion.stop();
-  }, [animar, pulso, retraso]);
-
   const pct = porcentaje === null ? 0 : Math.min(100, Math.max(0, porcentaje));
+  const mostrarArco = pct > 0 && avance > 0;
   const dashoffset = CIRCUNFERENCIA * (1 - (pct / 100) * avance);
   const texto =
     porcentaje === null
@@ -84,22 +61,10 @@ export function AnilloPorcentaje({
       style={estilos.columna}
       accessible
       accessibilityLabel={`${titulo}: ${formatearPorcentajeEstadistica(porcentaje)}. ${detalle}`}>
+      <ThemedText variant="bodySm" weight="semibold" numberOfLines={1} style={estilos.titulo}>
+        {titulo}
+      </ThemedText>
       <View style={{ width: tamano, height: tamano }}>
-        <Animated.View
-          pointerEvents="none"
-          style={[
-            estilos.aura,
-            {
-              width: tamano * 1.08,
-              height: tamano * 1.08,
-              borderRadius: tamano,
-              top: -tamano * 0.04,
-              left: -tamano * 0.04,
-              backgroundColor: color,
-              opacity: pulso,
-            },
-          ]}
-        />
         <Svg width={tamano} height={tamano} viewBox="0 0 120 120">
           <Defs>
             <SvgLinearGradient id={idGradiente} x1="0" y1="0" x2="1" y2="1">
@@ -111,36 +76,40 @@ export function AnilloPorcentaje({
             cx="60"
             cy="60"
             r={RADIO}
-            stroke={colors.bg.sunken}
+            stroke={colorPista}
             strokeWidth={GROSOR}
             fill="none"
           />
-          {/* Halo ancho y translúcido del mismo arco: profundidad sin blur. */}
-          <Circle
-            cx="60"
-            cy="60"
-            r={RADIO}
-            stroke={color}
-            strokeWidth={GROSOR + 5}
-            strokeOpacity={0.12}
-            fill="none"
-            strokeLinecap="round"
-            strokeDasharray={[CIRCUNFERENCIA, CIRCUNFERENCIA]}
-            strokeDashoffset={dashoffset}
-            transform="rotate(-90 60 60)"
-          />
-          <Circle
-            cx="60"
-            cy="60"
-            r={RADIO}
-            stroke={`url(#${idGradiente})`}
-            strokeWidth={GROSOR}
-            fill="none"
-            strokeLinecap="round"
-            strokeDasharray={[CIRCUNFERENCIA, CIRCUNFERENCIA]}
-            strokeDashoffset={dashoffset}
-            transform="rotate(-90 60 60)"
-          />
+          {mostrarArco ? (
+            <>
+              {/* Halo ancho y translúcido del mismo arco: profundidad sin ensuciar el centro. */}
+              <Circle
+                cx="60"
+                cy="60"
+                r={RADIO}
+                stroke={color}
+                strokeWidth={GROSOR + 4}
+                strokeOpacity={0.18}
+                fill="none"
+                strokeLinecap="round"
+                strokeDasharray={[CIRCUNFERENCIA, CIRCUNFERENCIA]}
+                strokeDashoffset={dashoffset}
+                transform="rotate(-90 60 60)"
+              />
+              <Circle
+                cx="60"
+                cy="60"
+                r={RADIO}
+                stroke={`url(#${idGradiente})`}
+                strokeWidth={GROSOR}
+                fill="none"
+                strokeLinecap="round"
+                strokeDasharray={[CIRCUNFERENCIA, CIRCUNFERENCIA]}
+                strokeDashoffset={dashoffset}
+                transform="rotate(-90 60 60)"
+              />
+            </>
+          ) : null}
         </Svg>
         <View style={estilos.centro} pointerEvents="none">
           <ThemedText variant={tamano < 92 ? 'body' : 'title'} weight="bold">
@@ -149,9 +118,6 @@ export function AnilloPorcentaje({
         </View>
       </View>
 
-      <ThemedText variant="bodySm" weight="semibold" numberOfLines={1}>
-        {titulo}
-      </ThemedText>
       <ThemedText variant="caption" tone="secondary" numberOfLines={2} style={estilos.detalle}>
         {detalle}
       </ThemedText>
@@ -163,7 +129,7 @@ const estilos = StyleSheet.create({
   columna: {
     flex: 1,
     alignItems: 'center',
-    gap: spacing.xs,
+    gap: spacing.sm,
     backgroundColor: colors.bg.canvas,
     borderRadius: radius.lg,
     borderWidth: 1,
@@ -171,8 +137,8 @@ const estilos = StyleSheet.create({
     paddingVertical: spacing.md,
     paddingHorizontal: spacing.sm,
   },
-  aura: {
-    position: 'absolute',
+  titulo: {
+    textAlign: 'center',
   },
   centro: {
     position: 'absolute',
