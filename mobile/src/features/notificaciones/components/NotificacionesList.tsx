@@ -216,7 +216,7 @@ function BandejaVacia() {
       action={
         <ThemedButton
           title="Ver noticias"
-          variant="secondary"
+          variant="tonal"
           size="sm"
           onPress={() => router.navigate('/comunicados')}
         />

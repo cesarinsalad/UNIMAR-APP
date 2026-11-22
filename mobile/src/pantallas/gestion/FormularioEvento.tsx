@@ -233,7 +233,7 @@ export function FormularioEvento({
         <ThemedText tone="secondary">
           No pudimos cargar la información de este evento. Revisa tu conexión e inténtalo de nuevo.
         </ThemedText>
-        <ThemedButton title="Volver" variant="secondary" size="sm" onPress={onCerrar} />
+        <ThemedButton title="Volver" variant="tonal" size="sm" onPress={onCerrar} />
       </ThemedView>
     );
   }

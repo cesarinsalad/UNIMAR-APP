@@ -32,7 +32,7 @@ export function ProximaClaseCard({
         {accionVacio ? (
           <ThemedButton
             title={accionVacio.etiqueta}
-            variant="secondary"
+            variant="tonal"
             size="sm"
             onPress={accionVacio.onPress}
           />
