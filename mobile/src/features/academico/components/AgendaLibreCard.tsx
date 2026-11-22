@@ -72,11 +72,7 @@ export function AgendaLibreCard({
       proximaJornada.offsetDias === 1
         ? 'mañana'
         : `el ${nombreDia(proximaJornada.diaIso).toLowerCase()}`;
-    const etiquetaCant =
-      proximaJornada.cantidadClases === 1
-        ? '1 clase'
-        : `${proximaJornada.cantidadClases} clases`;
-    subtitulo = `Retomas ${etiquetaDia} · ${etiquetaCant} desde las ${formatearHora12(proximaJornada.primeraHora)}`;
+    subtitulo = `Retomas ${etiquetaDia} desde las ${formatearHora12(proximaJornada.primeraHora)}`;
   }
 
   return (

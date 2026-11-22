@@ -55,7 +55,7 @@ describe('AgendaLibreCard', () => {
 
     const texto = textoCompleto(arbol);
     expect(texto).toContain('Día libre de clases');
-    expect(texto).toContain('Retomas mañana · 2 clases desde las 08:50 am');
+    expect(texto).toContain('Retomas mañana desde las 08:50 am');
     expect(texto).toContain('Tu semana');
     expect(texto).not.toContain('días con clase');
     expect(texto).not.toContain('día con clase');
