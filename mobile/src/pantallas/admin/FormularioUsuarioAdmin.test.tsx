@@ -63,6 +63,29 @@ const OBJETIVO_PROPIO: UsuarioAdmin = {
   createdAt: '2026-11-21T12:00:00.000Z',
 };
 
+const OBJETIVO_ADMIN: UsuarioAdmin = {
+  id: 'uuid-admin-unico',
+  cedula: 'V-99887766',
+  nombre: 'Único Administrador',
+  email: 'admin.unico@unimar.edu.ve',
+  rol: 'ADMIN_SISTEMA',
+  decanatoId: null,
+  decanatoNombre: null,
+  perfiles: [
+    {
+      id: 'perf-admin',
+      rol: 'ADMIN_SISTEMA',
+      decanatoId: null,
+      decanatoNombre: null,
+      carreraId: null,
+      trimestre: null,
+      esEgresado: false,
+      esPrincipal: true,
+    },
+  ],
+  createdAt: '2026-11-21T12:00:00.000Z',
+};
+
 const mockCrearMutateAsync = jest.fn();
 const mockActualizarMutateAsync = jest.fn();
 
@@ -70,6 +93,13 @@ jest.mock('react-native-reanimated', () => ({
   __esModule: true,
   default: { View: () => null },
   useReducedMotion: () => true,
+}));
+
+jest.mock('expo-router', () => ({
+  useNavigation: () => ({
+    addListener: () => () => undefined,
+    dispatch: jest.fn(),
+  }),
 }));
 
 jest.mock('react-native-safe-area-context', () => ({
@@ -135,6 +165,13 @@ function boton(arbol: ReactTestRenderer, etiqueta: string) {
   });
 }
 
+function casilla(arbol: ReactTestRenderer, etiqueta: string) {
+  return arbol.root.findByProps({
+    accessibilityRole: 'checkbox',
+    accessibilityLabel: etiqueta,
+  });
+}
+
 function botones(arbol: ReactTestRenderer, etiqueta: string) {
   return arbol.root.findAllByProps(
     {
@@ -151,7 +188,10 @@ function campo(arbol: ReactTestRenderer, label: string) {
   );
 }
 
-function montar(modo: ModoFormularioUsuario) {
+function montar(
+  modo: ModoFormularioUsuario,
+  opciones: { totalAdminSistema?: number } = {},
+) {
   const onCancelar = jest.fn();
   const onGuardado = jest.fn();
   let arbol!: ReactTestRenderer;
@@ -159,6 +199,7 @@ function montar(modo: ModoFormularioUsuario) {
     arbol = create(
       <FormularioUsuarioAdmin
         modo={modo}
+        totalAdminSistema={opciones.totalAdminSistema}
         onCancelar={onCancelar}
         onGuardado={onGuardado}
       />,
@@ -181,14 +222,18 @@ describe('FormularioUsuarioAdmin', () => {
 
     // Agregar Comunicador suma un segundo selector de decanato.
     act(() => {
-      boton(arbol, 'Rol Comunicador').props.onPress();
+      casilla(arbol, 'Rol Comunicador').props.onPress();
     });
     expect(botones(arbol, 'Selecciona un decanato')).toHaveLength(2);
     expect(boton(arbol, 'Marcar Comunicador como principal')).toBeDefined();
 
-    // Seleccionar ADMIN_SISTEMA reemplaza los demás roles por ser exclusivo.
+    // ADMIN_SISTEMA es exclusivo: primero confirma, no borra en silencio.
     act(() => {
-      boton(arbol, 'Rol Administrador del sistema').props.onPress();
+      casilla(arbol, 'Rol Administrador del sistema').props.onPress();
+    });
+    expect(botones(arbol, 'Selecciona un decanato')).toHaveLength(2);
+    act(() => {
+      boton(arbol, 'Reemplazar').props.onPress();
     });
     expect(botones(arbol, 'Selecciona un decanato')).toHaveLength(0);
     expect(contieneTexto(arbol, 'Este rol no pertenece a un decanato específico.')).toBe(true);
@@ -199,8 +244,8 @@ describe('FormularioUsuarioAdmin', () => {
   it('deshabilita el cambio de rol al editar el propio usuario (anti-autodegradación)', () => {
     const { arbol } = montar({ vista: 'editar', usuario: OBJETIVO_PROPIO });
 
-    expect(boton(arbol, 'Rol Dirección').props.disabled).toBe(true);
-    expect(boton(arbol, 'Rol Administrador del sistema').props.disabled).toBe(true);
+    expect(casilla(arbol, 'Rol Dirección').props.disabled).toBe(true);
+    expect(casilla(arbol, 'Rol Administrador del sistema').props.disabled).toBe(true);
     expect(
       contieneTexto(arbol, 'No puedes cambiar tu propio rol de administrador del sistema.'),
     ).toBe(true);
@@ -251,7 +296,7 @@ describe('FormularioUsuarioAdmin', () => {
       campo(arbol, 'Correo institucional').props.onChangeText(
         'laura@unimar.edu.ve',
       );
-      boton(arbol, 'Rol Comunicador').props.onPress();
+      casilla(arbol, 'Rol Comunicador').props.onPress();
     });
 
     // Seleccionar decanato 6 para ESTUDIANTE (primer select) y decanato 5 para COMUNICADOR (segundo select).
@@ -317,7 +362,7 @@ describe('FormularioUsuarioAdmin', () => {
     const { arbol, onGuardado } = montar({ vista: 'editar', usuario: OBJETIVO_OTRO });
 
     act(() => {
-      boton(arbol, 'Rol Personal').props.onPress();
+      casilla(arbol, 'Rol Personal').props.onPress();
     });
 
     await act(async () => {
@@ -340,6 +385,57 @@ describe('FormularioUsuarioAdmin', () => {
       accion: 'actualizado',
       cambioPermisos: true,
     });
+
+    act(() => arbol.unmount());
+  });
+
+  it('no permite desmarcar el único rol activo', () => {
+    const { arbol } = montar({ vista: 'crear' });
+
+    // El formulario nace con ESTUDIANTE y debe quedar al menos uno.
+    expect(casilla(arbol, 'Rol Estudiante').props.disabled).toBe(true);
+
+    act(() => {
+      casilla(arbol, 'Rol Comunicador').props.onPress();
+    });
+    expect(casilla(arbol, 'Rol Estudiante').props.disabled).toBe(false);
+
+    act(() => arbol.unmount());
+  });
+
+  it('anticipa que el único Administrador del sistema no puede perder el rol', () => {
+    const { arbol } = montar(
+      { vista: 'editar', usuario: OBJETIVO_ADMIN },
+      { totalAdminSistema: 1 },
+    );
+
+    expect(casilla(arbol, 'Rol Estudiante').props.disabled).toBe(true);
+    expect(
+      contieneTexto(
+        arbol,
+        'Es el único Administrador del sistema. Asigna el rol a otra persona antes de quitarlo.',
+      ),
+    ).toBe(true);
+
+    act(() => arbol.unmount());
+  });
+
+  it('pide confirmación antes de descartar un formulario sucio', () => {
+    const { arbol, onCancelar } = montar({ vista: 'crear' });
+
+    act(() => {
+      campo(arbol, 'Nombre completo').props.onChangeText('Laura Gómez');
+    });
+
+    act(() => {
+      boton(arbol, 'Cancelar').props.onPress();
+    });
+    expect(onCancelar).not.toHaveBeenCalled();
+
+    act(() => {
+      boton(arbol, 'Descartar').props.onPress();
+    });
+    expect(onCancelar).toHaveBeenCalledTimes(1);
 
     act(() => arbol.unmount());
   });

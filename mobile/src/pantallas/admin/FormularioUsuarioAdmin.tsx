@@ -1,18 +1,23 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useNavigation } from 'expo-router';
 import { ArrowLeftIcon, CheckIcon, InfoIcon, StarIcon } from 'phosphor-react-native';
 
 import {
   CATALOGO_ROLES_INFO,
+  bloqueoQuitarAdminSistema,
+  formularioSucio,
   perfilesDesdeUsuarioAdmin,
   puedeCambiarRolDe,
   tieneErroresUsuarioAdmin,
   validarCrearUsuario,
   validarEditarUsuario,
+  type EstadoFormularioUsuario,
   type PerfilFormulario,
 } from '@/features/identidad/admin-reglas';
 import { etiquetaRol } from '@/features/identidad/etiquetas-rol';
+import { capacidadPrincipalDeRol } from '@/features/identidad/matriz-roles';
 import {
   useActualizarUsuarioAdmin,
   useCrearUsuarioAdmin,
@@ -25,9 +30,9 @@ import {
   type Rol,
   type UsuarioAdmin,
 } from '@/features/identidad/types';
-import { ApiError } from '@/shared/api/axios';
 import {
   Card,
+  ModalConfirmacion,
   Select,
   TextField,
   ThemedButton,
@@ -39,6 +44,7 @@ import {
   type OpcionSelect,
 } from '@/shared/ui';
 import { BadgeRol } from './BadgeRol';
+import { mapearErrorAdmin, type ErrorAdminMapeado } from './erroresAdmin';
 
 export type ModoFormularioUsuario =
   | { vista: 'crear' }
@@ -46,6 +52,8 @@ export type ModoFormularioUsuario =
 
 export interface FormularioUsuarioAdminProps {
   modo: ModoFormularioUsuario;
+  /** Total de cuentas con ADMIN_SISTEMA (del resumen de roles). */
+  totalAdminSistema?: number;
   onCancelar: () => void;
   onGuardado: (resultado: {
     usuario: UsuarioAdmin;
@@ -77,6 +85,7 @@ function mismosPerfilesFormulario(
 
 export function FormularioUsuarioAdmin({
   modo,
+  totalAdminSistema,
   onCancelar,
   onGuardado,
 }: FormularioUsuarioAdminProps) {
@@ -97,7 +106,12 @@ export function FormularioUsuarioAdmin({
     objetivo ? perfilesDesdeUsuarioAdmin(objetivo) : PERFIL_DEFAULT,
   );
   const [tocado, setTocado] = useState(false);
-  const [errorServidor, setErrorServidor] = useState<string | null>(null);
+  const [errorServidor, setErrorServidor] = useState<ErrorAdminMapeado | null>(null);
+  const [confirmarExclusivo, setConfirmarExclusivo] = useState(false);
+  const [confirmarDescarte, setConfirmarDescarte] = useState(false);
+  const navigation = useNavigation();
+  const accionPendiente = useRef<Parameters<typeof navigation.dispatch>[0] | null>(null);
+  const saliendo = useRef(false);
 
   useEffect(() => {
     if (modo.vista === 'editar') {
@@ -152,8 +166,93 @@ export function FormularioUsuarioAdmin({
   const pendiente = crear.isPending || actualizar.isPending;
   const tieneAdminSistema = perfiles.some((p) => p.rol === 'ADMIN_SISTEMA');
 
+  const estadoInicial = useMemo<EstadoFormularioUsuario>(
+    () =>
+      objetivo
+        ? {
+            cedula: objetivo.cedula,
+            nombre: objetivo.nombre,
+            email: objetivo.email ?? '',
+            perfiles: perfilesDesdeUsuarioAdmin(objetivo),
+          }
+        : {
+            cedula: '',
+            nombre: '',
+            email: '',
+            perfiles: PERFIL_DEFAULT,
+          },
+    [objetivo],
+  );
+
+  const sucio = formularioSucio(estadoInicial, {
+    cedula,
+    nombre,
+    email,
+    perfiles,
+  });
+  const bloqueoAdmin = bloqueoQuitarAdminSistema(objetivo, totalAdminSistema);
+  const adminBloqueado = Boolean(bloqueoAdmin) && tieneAdminSistema;
+
+  const sucioRef = useRef(sucio);
+  sucioRef.current = sucio;
+
+  useEffect(() => {
+    // Back del navegador / gesto del stack: intercepta la salida y reusa el
+    // mismo diálogo que Cancelar. `saliendo` evita el bucle al confirmar.
+    const desuscribir = navigation.addListener('beforeRemove', (evento) => {
+      if (!sucioRef.current || saliendo.current) return;
+      evento.preventDefault();
+      accionPendiente.current = evento.data.action;
+      setConfirmarDescarte(true);
+    });
+    return desuscribir;
+  }, [navigation]);
+
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined' || !sucio) return;
+    function avisarSalida(evento: BeforeUnloadEvent) {
+      evento.preventDefault();
+      evento.returnValue = '';
+    }
+    window.addEventListener('beforeunload', avisarSalida);
+    return () => window.removeEventListener('beforeunload', avisarSalida);
+  }, [sucio]);
+
+  function intentarSalir() {
+    if (pendiente) return;
+    if (sucio) {
+      accionPendiente.current = null;
+      setConfirmarDescarte(true);
+      return;
+    }
+    onCancelar();
+  }
+
+  function confirmarDescarteYSalir() {
+    setConfirmarDescarte(false);
+    saliendo.current = true;
+    const accion = accionPendiente.current;
+    accionPendiente.current = null;
+    if (accion) {
+      navigation.dispatch(accion);
+    } else {
+      onCancelar();
+    }
+  }
+
   function alternarRol(rolElegido: Rol) {
     if (!puedeEditarRol || pendiente) return;
+
+    // Quitar el único ADMIN_SISTEMA lo bloquea el backend con 409; la UI lo
+    // impide antes y explica por qué.
+    if (adminBloqueado && rolElegido !== 'ADMIN_SISTEMA') return;
+
+    // ADMIN_SISTEMA es exclusivo: la consecuencia se confirma antes de
+    // borrar los demás perfiles, no después.
+    if (rolElegido === 'ADMIN_SISTEMA' && perfiles.length > 1) {
+      setConfirmarExclusivo(true);
+      return;
+    }
 
     setPerfiles((actual) => {
       if (rolElegido === 'ADMIN_SISTEMA') {
@@ -164,6 +263,7 @@ export function FormularioUsuarioAdmin({
       const yaExiste = sinAdminSistema.some((p) => p.rol === rolElegido);
 
       if (yaExiste) {
+        // Nunca dejar cero perfiles: el tile ya está deshabilitado.
         if (sinAdminSistema.length <= 1) return actual;
         const restantes = sinAdminSistema.filter((p) => p.rol !== rolElegido);
         if (!restantes.some((p) => p.esPrincipal) && restantes[0]) {
@@ -219,6 +319,7 @@ export function FormularioUsuarioAdmin({
           body.perfiles = perfilesPayload;
         }
         const guardado = await actualizar.mutateAsync({ id: objetivo.id, body });
+        saliendo.current = true;
         onGuardado({
           usuario: guardado,
           accion: 'actualizado',
@@ -231,6 +332,7 @@ export function FormularioUsuarioAdmin({
           email: emailLimpio,
           perfiles: perfilesPayload,
         });
+        saliendo.current = true;
         onGuardado({
           usuario: guardado,
           accion: 'creado',
@@ -238,11 +340,7 @@ export function FormularioUsuarioAdmin({
         });
       }
     } catch (e) {
-      if (e instanceof ApiError) {
-        setErrorServidor(e.message);
-      } else {
-        setErrorServidor('No pudimos guardar los cambios. Intenta de nuevo.');
-      }
+      setErrorServidor(mapearErrorAdmin(e));
     }
   }
 
@@ -260,7 +358,7 @@ export function FormularioUsuarioAdmin({
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Volver a usuarios"
-              onPress={onCancelar}
+              onPress={intentarSalir}
               disabled={pendiente}
               style={estilos.botonVolver}>
               <ArrowLeftIcon size={18} color={colors.brand.primary} weight="bold" />
@@ -302,7 +400,13 @@ export function FormularioUsuarioAdmin({
                 autoCapitalize="characters"
                 autoCorrect={false}
                 editable={!pendiente}
-                error={tocado ? errores.cedula : undefined}
+                error={
+                  tocado
+                    ? errores.cedula
+                    : errorServidor?.campo === 'cedula'
+                      ? errorServidor.mensaje
+                      : undefined
+                }
               />
             )}
 
@@ -312,7 +416,13 @@ export function FormularioUsuarioAdmin({
               onChangeText={setNombre}
               placeholder="Ej. Antonio Camacho"
               editable={!pendiente}
-              error={tocado ? errores.nombre : undefined}
+              error={
+                tocado
+                  ? errores.nombre
+                  : errorServidor?.campo === 'nombre'
+                    ? errorServidor.mensaje
+                    : undefined
+              }
             />
 
             <TextField
@@ -324,7 +434,13 @@ export function FormularioUsuarioAdmin({
               autoCapitalize="none"
               autoCorrect={false}
               editable={!pendiente}
-              error={tocado ? errores.email : undefined}
+              error={
+                tocado
+                  ? errores.email
+                  : errorServidor?.campo === 'email'
+                    ? errorServidor.mensaje
+                    : undefined
+              }
             />
 
             <View style={estilos.grupo}>
@@ -332,18 +448,37 @@ export function FormularioUsuarioAdmin({
                 Roles en la plataforma
               </ThemedText>
               <ThemedText variant="caption" tone="secondary">
-                Selecciona uno o varios roles combinables. Administrador del sistema es exclusivo.
+                Selecciona uno o varios roles combinables. Debe quedar al menos uno;
+                Administrador del sistema es exclusivo.
               </ThemedText>
               <View style={estilos.grillaRoles}>
                 {CATALOGO_ROLES_INFO.map((info) => {
                   const activo = perfiles.some((p) => p.rol === info.rol);
-                  const deshabilitado = !puedeEditarRol || pendiente;
+                  const esUltimoRolActivo = activo && perfiles.length === 1;
+                  const bloqueadoPorUltimoAdmin =
+                    adminBloqueado && info.rol !== 'ADMIN_SISTEMA';
+                  const deshabilitado =
+                    !puedeEditarRol ||
+                    pendiente ||
+                    esUltimoRolActivo ||
+                    bloqueadoPorUltimoAdmin;
+                  const advertencia =
+                    info.rol === 'ADMIN_SISTEMA' && perfiles.length > 1
+                      ? 'Reemplaza tus otros perfiles'
+                      : bloqueadoPorUltimoAdmin
+                        ? 'No puedes quitar el único Administrador del sistema'
+                        : null;
+                  const capacidad = capacidadPrincipalDeRol(info.rol);
+                  const pista = [capacidad, advertencia, info.requiereDecanato ? 'Requiere decanato' : null]
+                    .filter(Boolean)
+                    .join('. ');
                   return (
                     <Pressable
                       key={info.rol}
-                      accessibilityRole="button"
+                      accessibilityRole="checkbox"
                       accessibilityLabel={`Rol ${etiquetaRol(info.rol)}`}
-                      accessibilityState={{ selected: activo, disabled: deshabilitado }}
+                      accessibilityHint={pista}
+                      accessibilityState={{ checked: activo, disabled: deshabilitado }}
                       disabled={deshabilitado}
                       onPress={() => alternarRol(info.rol)}
                       style={[
@@ -362,17 +497,31 @@ export function FormularioUsuarioAdmin({
                           <CheckIcon size={15} color={colors.brand.primary} weight="bold" />
                         ) : null}
                       </View>
-                      <ThemedText variant="caption" tone="secondary">
-                        {info.rol === 'ADMIN_SISTEMA'
-                          ? 'Rol exclusivo'
-                          : info.requiereDecanato
-                            ? 'Con decanato'
-                            : 'Alcance institucional'}
+                      <ThemedText variant="caption" tone="secondary" numberOfLines={2}>
+                        {capacidad}
                       </ThemedText>
+                      {advertencia ? (
+                        <ThemedText variant="caption" style={estilos.textoAdvertencia}>
+                          {advertencia}
+                        </ThemedText>
+                      ) : null}
+                      {info.requiereDecanato ? (
+                        <ThemedText variant="caption" tone="secondary">
+                          Requiere decanato
+                        </ThemedText>
+                      ) : null}
                     </Pressable>
                   );
                 })}
               </View>
+              {bloqueoAdmin ? (
+                <View style={estilos.avisoInline}>
+                  <InfoIcon size={16} color={colors.brand.primary} />
+                  <ThemedText variant="caption" style={estilos.avisoTexto}>
+                    {bloqueoAdmin}
+                  </ThemedText>
+                </View>
+              ) : null}
               {tieneAdminSistema ? (
                 <View style={estilos.avisoInline}>
                   <InfoIcon size={16} color={colors.brand.primary} />
@@ -384,6 +533,11 @@ export function FormularioUsuarioAdmin({
               {tocado && errores.perfiles ? (
                 <ThemedText variant="caption" style={estilos.errorCampo}>
                   {errores.perfiles}
+                </ThemedText>
+              ) : null}
+              {errorServidor?.campo === 'perfiles' ? (
+                <ThemedText variant="caption" style={estilos.errorCampo}>
+                  {errorServidor.mensaje}
                 </ThemedText>
               ) : null}
               {esEdicion && !puedeEditarRol ? (
@@ -481,10 +635,10 @@ export function FormularioUsuarioAdmin({
               </View>
             ) : null}
 
-            {errorServidor ? (
+            {errorServidor && !errorServidor.campo ? (
               <View style={estilos.cajaErrorServidor}>
                 <ThemedText variant="bodySm" style={estilos.errorCampo}>
-                  {errorServidor}
+                  {errorServidor.mensaje}
                 </ThemedText>
               </View>
             ) : null}
@@ -494,7 +648,7 @@ export function FormularioUsuarioAdmin({
                 title="Cancelar"
                 variant="ghost"
                 size="md"
-                onPress={onCancelar}
+                onPress={intentarSalir}
                 disabled={pendiente}
               />
               <ThemedButton
@@ -508,6 +662,29 @@ export function FormularioUsuarioAdmin({
           </Card>
         </View>
       </ScrollView>
+
+      <ModalConfirmacion
+        visible={confirmarExclusivo}
+        titulo="Reemplazar perfiles"
+        mensaje="Administrador del sistema es exclusivo. Al continuar se quitarán los demás roles asignados."
+        textoConfirmar="Reemplazar"
+        onConfirmar={() => {
+          setPerfiles([{ rol: 'ADMIN_SISTEMA', decanatoId: null, esPrincipal: true }]);
+          setConfirmarExclusivo(false);
+        }}
+        onCancelar={() => setConfirmarExclusivo(false)}
+      />
+
+      <ModalConfirmacion
+        visible={confirmarDescarte}
+        titulo="Descartar cambios"
+        mensaje="Hay cambios sin guardar. Si sales ahora, se perderán."
+        textoConfirmar="Descartar"
+        textoCancelar="Seguir editando"
+        destructive
+        onConfirmar={confirmarDescarteYSalir}
+        onCancelar={() => setConfirmarDescarte(false)}
+      />
     </ThemedView>
   );
 }
@@ -590,6 +767,9 @@ const estilos = StyleSheet.create({
   },
   textoRolActivo: {
     color: colors.brand.primary,
+  },
+  textoAdvertencia: {
+    color: colors.status.warning,
   },
   listaPerfiles: {
     gap: spacing.sm,
