@@ -12,7 +12,7 @@ const ALERTA: DatosModalAlerta = {
 };
 
 describe('ModalAlertaUrgente', () => {
-  it('modo bloqueante muestra "Alerta urgente", contador "1 de 2", botón "Entendido" y no cierra con back', () => {
+  it('modo bloqueante muestra el aviso, cuenta las pendientes, pide confirmar y no cierra con back', () => {
     const onConfirmar = jest.fn();
     const onCerrar = jest.fn();
     let arbol!: ReactTestRenderer;
@@ -29,9 +29,9 @@ describe('ModalAlertaUrgente', () => {
 
     const json = JSON.stringify(arbol.toJSON());
     expect(json).toContain('Alerta urgente');
-    expect(json).toContain('1 de 2');
+    expect(json).toContain('2 pendientes');
     expect(json).toContain('Sin suministro eléctrico');
-    expect(json).toContain('Entendido');
+    expect(json).toContain('Confirmo que la leí');
 
     const modal = arbol.root.findByType(Modal);
     act(() => {
@@ -39,12 +39,12 @@ describe('ModalAlertaUrgente', () => {
     });
     expect(onCerrar).not.toHaveBeenCalled();
 
-    const btnEntendido = arbol.root.findByProps({
+    const btnConfirmar = arbol.root.findByProps({
       accessibilityRole: 'button',
-      accessibilityLabel: 'Entendido',
+      accessibilityLabel: 'Confirmo que la leí',
     });
     act(() => {
-      btnEntendido.props.onPress();
+      btnConfirmar.props.onPress();
     });
     expect(onConfirmar).toHaveBeenCalledTimes(1);
   });
@@ -95,6 +95,32 @@ describe('ModalAlertaUrgente', () => {
     });
 
     expect(JSON.stringify(arbol.toJSON())).toContain('No se pudo confirmar la alerta.');
+  });
+
+  it('compone la meta con el autor real del wire y la vigencia', () => {
+    let arbol!: ReactTestRenderer;
+    act(() => {
+      arbol = create(
+        <ModalAlertaUrgente
+          alerta={{ ...ALERTA, autorNombre: 'Ana Pérez' }}
+          soloLectura
+          onCerrar={jest.fn()}
+        />,
+      );
+    });
+
+    const texto = JSON.stringify(arbol.toJSON());
+    expect(texto).toContain('Ana Pérez');
+    expect(texto).toContain('Vigente hasta');
+  });
+
+  it('no inventa emisor cuando la alerta no trae autor', () => {
+    let arbol!: ReactTestRenderer;
+    act(() => {
+      arbol = create(<ModalAlertaUrgente alerta={ALERTA} soloLectura onCerrar={jest.fn()} />);
+    });
+
+    expect(JSON.stringify(arbol.toJSON())).not.toContain('Dirección de Comunicación');
   });
 
   it('no monta Modal cuando alerta es null', () => {

@@ -195,18 +195,32 @@ export function ResumenSeccion({
         {permisos.esAdmin && onIrAlertas && totalAlertasActivas > 0 ? (
           <PressableScale
             accessibilityRole="button"
-            accessibilityLabel="Gestionar alertas urgentes activas"
+            accessibilityLabel={`Gestionar ${totalAlertasActivas} ${
+              totalAlertasActivas === 1 ? 'alerta urgente activa' : 'alertas urgentes activas'
+            }`}
             onPress={onIrAlertas}
             style={estilos.franjaAlerta}>
             <View style={estilos.franjaAlertaIzq}>
-              <WarningCircleIcon size={18} color={colors.status.danger} weight="fill" />
-              <ThemedText variant="bodySm" weight="semibold" style={estilos.franjaAlertaTexto}>
+              <WarningCircleIcon size={18} color={colors.alerta.ink} weight="fill" />
+              <ThemedText
+                variant="bodySm"
+                weight="semibold"
+                numberOfLines={2}
+                style={estilos.franjaAlertaTexto}>
                 {totalAlertasActivas === 1
-                  ? '1 alerta urgente activa · Gestionar'
-                  : `${totalAlertasActivas} alertas urgentes activas · Gestionar`}
+                  ? '1 alerta urgente activa'
+                  : `${totalAlertasActivas} alertas urgentes activas`}
               </ThemedText>
             </View>
-            <CaretRightIcon size={16} color={colors.status.danger} weight="bold" />
+            <View style={estilos.franjaAccion}>
+              <ThemedText
+                variant="bodySm"
+                weight="semibold"
+                style={estilos.franjaAlertaTexto}>
+                Gestionar
+              </ThemedText>
+              <CaretRightIcon size={16} color={colors.alerta.ink} weight="bold" />
+            </View>
           </PressableScale>
         ) : null}
 
@@ -229,12 +243,12 @@ export function ResumenSeccion({
               onPress={onNuevoEvento}
               style={[estilos.accionEvento, esMovil && estilos.accionAnchoCompleto]}
             />
-            {permisos.esAdmin && onIrAlertas && totalAlertasActivas === 0 ? (
+            {permisos.esAdmin && onIrAlertas ? (
               <ThemedButton
                 title="Emitir alerta urgente"
                 variant="secondary"
                 size="sm"
-                icon={<WarningCircleIcon size={16} color={colors.status.danger} weight="bold" />}
+                icon={<WarningCircleIcon size={16} color={colors.alerta.ink} weight="bold" />}
                 onPress={onIrAlertas}
                 style={[estilos.accionAlerta, esMovil && estilos.accionAnchoCompleto]}
               />
@@ -593,8 +607,8 @@ const estilos = StyleSheet.create({
     ...elevation.sm,
   },
   accionAlerta: {
-    backgroundColor: '#FEF2F2',
-    borderColor: '#FECACA',
+    backgroundColor: colors.alerta.tint,
+    borderColor: colors.alerta.border,
     ...elevation.sm,
   },
   franjaAlerta: {
@@ -602,21 +616,29 @@ const estilos = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: spacing.sm,
-    backgroundColor: '#FEF2F2',
+    backgroundColor: colors.alerta.tint,
     borderWidth: 1,
-    borderColor: '#FECACA',
+    borderColor: colors.alerta.border,
     borderRadius: radius.card,
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.md,
   },
   franjaAlertaIzq: {
     flex: 1,
+    minWidth: 0,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
   },
   franjaAlertaTexto: {
-    color: '#991B1B',
+    color: colors.alerta.ink,
+    flexShrink: 1,
+  },
+  franjaAccion: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    flexShrink: 0,
   },
 
   /* ── KPIs ── */

@@ -20,6 +20,7 @@ export function Chip({
   style,
   size = 'md',
   disabled = false,
+  tono = 'marca',
   // 'tab' exige un tablist/tabpanel; un filtro suelto es un botón.
   role = 'button',
 }: {
@@ -29,8 +30,15 @@ export function Chip({
   style?: object;
   size?: 'sm' | 'md';
   disabled?: boolean;
+  /**
+   * Familia del estado activo. `marca` es el azul de selección de la casa;
+   * `alerta` se usa cuando la selección ES la urgencia (vigencia de una
+   * alerta), para no leerla como un filtro cualquiera.
+   */
+  tono?: 'marca' | 'alerta';
   role?: 'tab' | 'checkbox' | 'button';
 }) {
+  const activaColor = tono === 'alerta' ? colors.alerta.ink : colors.brand.primary;
   const [presionada, setPresionada] = useState(false);
   const reducido = useReducedMotion();
 
@@ -52,7 +60,11 @@ export function Chip({
           estilos.chip,
           size === 'sm' && estilos.chipSm,
           !reducido && estilos.transicion,
-          activa ? estilos.activa : estilos.inactiva,
+          activa
+            ? tono === 'alerta'
+              ? estilos.activaAlerta
+              : estilos.activa
+            : estilos.inactiva,
           disabled && estilos.deshabilitada,
           presionada && !disabled && (reducido ? estilos.presionReducida : estilos.presionada),
           style,
@@ -60,7 +72,7 @@ export function Chip({
         <ThemedText
           variant={size === 'sm' ? 'caption' : 'bodySm'}
           weight={activa ? 'semibold' : 'medium'}
-          style={{ color: activa ? colors.brand.primary : colors.text.primary }}>
+          style={{ color: activa ? activaColor : colors.text.primary }}>
           {etiqueta}
         </ThemedText>
       </Animated.View>
@@ -89,6 +101,7 @@ const estilos = StyleSheet.create({
     transitionTimingFunction: 'ease-in-out',
   },
   activa: { backgroundColor: colors.brand.surfaceBlue },
+  activaAlerta: { backgroundColor: colors.alerta.pill },
   inactiva: { backgroundColor: colors.bg.surface },
   presionada: { transform: [{ scale: 0.97 }] },
   presionReducida: { opacity: 0.85 },

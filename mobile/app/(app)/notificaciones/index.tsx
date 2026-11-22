@@ -30,6 +30,7 @@ import { NotificacionesList } from '@/features/notificaciones/components/Notific
 import { BarraEliminarNotificaciones } from '@/features/notificaciones/components/BarraEliminarNotificaciones';
 import type { Notificacion } from '@/features/notificaciones/types';
 import { ModalAlertaUrgente } from '@/features/comunicaciones/components/ModalAlertaUrgente';
+import { useAlertasActivas } from '@/features/comunicaciones/hooks/useAlertasActivas';
 
 /**
  * Bandeja de notificaciones: convención de detalle de la casa (el título
@@ -68,6 +69,15 @@ export default function NotificacionesScreen() {
     perfilDestino: PerfilUsuario;
   } | null>(null);
   const [alertaSeleccionada, setAlertaSeleccionada] = useState<Notificacion | null>(null);
+  // La bandeja solo guarda título y cuerpo: la vigencia y el autor viven en
+  // la alerta viva. Se consulta la misma query del layout (deduplicada) para
+  // que el detalle no pierda datos al abrirse desde una notificación.
+  const alertasActivas = useAlertasActivas();
+  const alertaViva = useMemo(() => {
+    const id = alertaSeleccionada?.referenciaId;
+    if (!id) return null;
+    return (alertasActivas.data ?? []).find((a) => a.id === id) ?? null;
+  }, [alertaSeleccionada, alertasActivas.data]);
 
   const notificaciones = useMemo(
     () => aplanarPaginas(bandeja.data?.pages),
@@ -361,6 +371,8 @@ export default function NotificacionesScreen() {
                 titulo: alertaSeleccionada.titulo,
                 mensaje: alertaSeleccionada.cuerpo,
                 createdAt: alertaSeleccionada.createdAt,
+                expiraAt: alertaViva?.expiraAt ?? null,
+                autorNombre: alertaViva?.autorNombre,
               }
             : null
         }

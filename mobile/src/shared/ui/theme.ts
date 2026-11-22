@@ -42,6 +42,28 @@ export const colors = {
   accent: {
     urgent: '#FF7A00',
   },
+  /**
+   * Familia del aviso urgente. Deliberadamente NO es `status.danger`: el
+   * rojo queda para lo destructivo (eliminar, cerrar sesión, resolver) y
+   * para datos reprobados. El aviso es terracota institucional, derivado de
+   * `accent.urgent`, con la misma receta de la casa (tinte + borde + pill +
+   * tinta). `ink` sobre `tint` y sobre `pill` da 6.9:1 y 6.4:1 (AA);
+   * `onSolid` sobre `solid` da 5.2:1 (AA).
+   */
+  alerta: {
+    /** Superficie de la tarjeta y de la franja. */
+    tint: '#FFF7ED',
+    /** Borde y separadores de la familia. */
+    border: '#FED7AA',
+    /** Relleno de cápsulas/pills sobre el tinte. */
+    pill: '#FFEDD5',
+    /** Tinta de texto y cifras sobre `tint` o `pill`. */
+    ink: '#9A3412',
+    /** Relleno sólido: banda bloqueante y CTA de emisión. */
+    solid: '#C2410C',
+    /** Texto sobre `solid`. */
+    onSolid: '#FFFFFF',
+  },
   status: {
     success: '#2E7D32',
     warning: '#FF7A00',

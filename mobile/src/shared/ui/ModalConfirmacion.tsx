@@ -1,6 +1,7 @@
 import { Modal, StyleSheet, View } from 'react-native';
 
 import { colors, spacing } from './theme';
+import { TextoError } from './EstadosBasicos';
 import { ThemedButton } from './ThemedButton';
 import { ThemedText } from './ThemedText';
 import { ThemedView } from './ThemedView';
@@ -15,8 +16,15 @@ export interface ModalConfirmacionProps {
   textoCancelar?: string;
   /** Estiliza título y botón de confirmación en rojo (acción destructiva). */
   destructive?: boolean;
+  /**
+   * Tiñe título y confirmación con la familia del aviso urgente en vez del
+   * rojo de error: emitir una alerta es irreversible, no destructivo.
+   */
+  tonoAlerta?: boolean;
   /** Pone el botón de confirmación en estado de carga. */
   cargando?: boolean;
+  /** Error de la última confirmación: se muestra dentro, sin cerrar. */
+  error?: string | null;
   onConfirmar: () => void;
   onCancelar: () => void;
 }
@@ -35,10 +43,23 @@ export function ModalConfirmacion({
   textoConfirmar = 'Confirmar',
   textoCancelar = 'Cancelar',
   destructive = false,
+  tonoAlerta = false,
   cargando = false,
+  error = null,
   onConfirmar,
   onCancelar,
 }: ModalConfirmacionProps) {
+  const tintaAviso = destructive
+    ? colors.status.danger
+    : tonoAlerta
+      ? colors.alerta.ink
+      : undefined;
+  const rellenoAviso = destructive
+    ? colors.status.danger
+    : tonoAlerta
+      ? colors.alerta.solid
+      : undefined;
+
   return (
     <Modal
       visible={visible}
@@ -54,12 +75,13 @@ export function ModalConfirmacion({
           <ThemedText
             variant="subtitle"
             weight="semibold"
-            style={destructive ? estilos.tituloDestructivo : undefined}>
+            style={tintaAviso ? { color: tintaAviso } : undefined}>
             {titulo}
           </ThemedText>
           <ThemedText variant="body" tone="secondary">
             {mensaje}
           </ThemedText>
+          {error ? <TextoError>{error}</TextoError> : null}
           <View style={estilos.botones}>
             <ThemedButton
               title={textoCancelar}
@@ -74,7 +96,7 @@ export function ModalConfirmacion({
               loading={cargando}
               disabled={cargando}
               onPress={onConfirmar}
-              style={destructive ? estilos.botonDestructivo : undefined}
+              style={rellenoAviso ? { backgroundColor: rellenoAviso } : undefined}
             />
           </View>
         </ThemedView>
@@ -101,13 +123,5 @@ const estilos = StyleSheet.create({
     justifyContent: 'flex-end',
     gap: spacing.sm,
     marginTop: spacing.xs,
-  },
-  tituloDestructivo: {
-    color: colors.status.danger,
-  },
-  // El label de la variante primary es blanco (onPrimary): basta con
-  // teñir el contenedor; el texto hereda el contraste correcto.
-  botonDestructivo: {
-    backgroundColor: colors.status.danger,
   },
 });

@@ -3,6 +3,18 @@ import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import type { Alerta } from '../types';
 import { BannerAlertaUrgente } from './BannerAlertaUrgente';
 
+// PressableScale (feedback táctil de la casa) usa Reanimated; en Jest basta
+// con que el wrapper renderice para probar contenido y props.
+jest.mock('react-native-reanimated', () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { View } = require('react-native');
+  return {
+    __esModule: true,
+    default: { View },
+    useReducedMotion: () => true,
+  };
+});
+
 function makeAlerta(overrides: Partial<Alerta> = {}): Alerta {
   return {
     id: 'al-1',
@@ -48,5 +60,37 @@ describe('BannerAlertaUrgente', () => {
       boton.props.onPress();
     });
     expect(onPresionar).toHaveBeenCalledWith(alerta);
+  });
+
+  it('cierra el bucle: marca "Lectura confirmada" cuando el wire lo dice', () => {
+    let arbol!: ReactTestRenderer;
+    act(() => {
+      arbol = create(
+        <BannerAlertaUrgente
+          alertas={[makeAlerta({ confirmada: true })]}
+          onPresionar={jest.fn()}
+        />,
+      );
+    });
+
+    const texto = JSON.stringify(arbol.toJSON());
+    expect(texto).toContain('Lectura confirmada');
+    expect(texto).toContain('Abrir.');
+  });
+
+  it('en modo vista previa no se anuncia como botón ni navega', () => {
+    let arbol!: ReactTestRenderer;
+    act(() => {
+      arbol = create(
+        <BannerAlertaUrgente
+          alertas={[makeAlerta()]}
+          onPresionar={jest.fn()}
+          interactiva={false}
+        />,
+      );
+    });
+
+    expect(arbol.root.findAllByProps({ accessibilityRole: 'button' })).toHaveLength(0);
+    expect(JSON.stringify(arbol.toJSON())).not.toContain('Abrir.');
   });
 });

@@ -72,6 +72,7 @@ export default function AppLayout() {
   const mostrarModalAlerta =
     !enGestion &&
     !enAdmin &&
+    !enNotificaciones &&
     !esAdminSistema &&
     cambioNotif === null &&
     alertasPendientes.length > 0;

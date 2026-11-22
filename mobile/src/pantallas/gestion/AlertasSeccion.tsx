@@ -10,7 +10,6 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   CheckCircleIcon,
-  ClockIcon,
   PencilSimpleIcon,
   PlusIcon,
   UsersIcon,
@@ -19,6 +18,7 @@ import {
 
 import { SelectorFecha } from '@/features/calendario/components/SelectorFecha';
 import { SelectorHora } from '@/features/calendario/components/SelectorHora';
+import { BannerAlertaUrgente } from '@/features/comunicaciones/components/BannerAlertaUrgente';
 import {
   MAX_MENSAJE_ALERTA,
   MAX_TITULO_ALERTA,
@@ -38,7 +38,7 @@ import {
 import type { Alerta } from '@/features/comunicaciones/types';
 import { ApiError } from '@/shared/api/axios';
 import { FORMATO_FECHA_MEDIO } from '@/shared/lib/formatos';
-import { aplanarPaginasConTotal, totalDePaginas } from '@/shared/lib/paginar';
+import { aplanarPaginasConTotal } from '@/shared/lib/paginar';
 import { useRefrescarQueries } from '@/shared/lib/useRefrescarQueries';
 import { haceRelativo } from '@/shared/lib/tiempo';
 import {
@@ -60,10 +60,7 @@ import {
   useBreakpoint,
 } from '@/shared/ui';
 
-const FONDO_ALERTA = '#FEF2F2';
-const BORDE_ALERTA = '#FECACA';
-const PILL_ALERTA = '#FEE2E2';
-const TEXTO_ALERTA = '#991B1B';
+
 
 type ModoFormulario =
   | { tipo: 'cerrado' }
@@ -106,8 +103,29 @@ export function AlertasSeccion() {
     () => aplanarPaginasConTotal(historial.data?.pages),
     [historial.data],
   );
-  const total = totalDePaginas(historial.data?.pages);
   const audienciaGlobal = historial.data?.pages[0]?.audienciaTotal ?? 0;
+
+  /**
+   * Objeto real del banner para el editor: la vista previa usa el mismo
+   * componente que verá la comunidad, así que no puede mentir.
+   */
+  const vistaPrevia = useMemo<Alerta>(
+    () => ({
+      id: 'vista-previa',
+      titulo: titulo.trim() || 'Título de la alerta',
+      mensaje: mensaje.trim() || 'Aquí se leerá el mensaje que reciba la comunidad.',
+      autorId: '',
+      autorNombre: '',
+      expiraAt: expiraAt.toISOString(),
+      resueltaAt: null,
+      resueltaPor: null,
+      estado: 'ACTIVA',
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      confirmada: false,
+    }),
+    [titulo, mensaje, expiraAt],
+  );
 
   const activas = useMemo(
     () => items.filter((a) => a.estado === 'ACTIVA'),
@@ -217,7 +235,8 @@ export function AlertasSeccion() {
       await resolverMut.mutateAsync(alertaAResolver.id);
       setAlertaAResolver(null);
     } catch (err) {
-      setAlertaAResolver(null);
+      // El diálogo se queda abierto: el error y la alerta elegida siguen a
+      // la vista, sin obligar a buscarla otra vez en la lista.
       setErrorResolver(mensajeDeError(err, 'No se pudo resolver la alerta.'));
     }
   }
@@ -254,9 +273,9 @@ export function AlertasSeccion() {
                 title="Emitir alerta"
                 variant="primary"
                 size="sm"
-                icon={<PlusIcon size={16} color={colors.white} weight="bold" />}
+                icon={<PlusIcon size={16} color={colors.alerta.onSolid} weight="bold" />}
                 onPress={abrirCreacion}
-                style={[estilos.botonRojo, esMovil && estilos.botonAnchoCompleto]}
+                style={[estilos.botonAlerta, esMovil && estilos.botonAnchoCompleto]}
               />
             ) : null}
           </View>
@@ -265,7 +284,7 @@ export function AlertasSeccion() {
           {modo.tipo !== 'cerrado' ? (
             <Card style={estilos.formCard}>
               <View style={estilos.formCabecera}>
-                <WarningCircleIcon size={20} color={colors.status.danger} weight="fill" />
+                <WarningCircleIcon size={20} color={colors.alerta.ink} weight="fill" />
                 <ThemedText variant="subtitle" weight="semibold">
                   {modo.tipo === 'crear' ? 'Emitir alerta urgente' : 'Editar alerta activa'}
                 </ThemedText>
@@ -305,6 +324,7 @@ export function AlertasSeccion() {
                     <Chip
                       key={p.clave}
                       size="sm"
+                      tono="alerta"
                       etiqueta={p.etiqueta}
                       activa={preset === p.clave}
                       disabled={enviando}
@@ -335,13 +355,6 @@ export function AlertasSeccion() {
                   </View>
                 ) : null}
 
-                <View style={estilos.previewVigencia}>
-                  <ClockIcon size={14} color={colors.text.secondary} />
-                  <ThemedText variant="caption" tone="secondary">
-                    {formatearVigenciaAlerta(expiraAt.toISOString())}
-                  </ThemedText>
-                </View>
-
                 {erroresVisibles.expiraAt ? (
                   <ThemedText variant="caption" style={estilos.textoErrorCampo}>
                     {erroresVisibles.expiraAt}
@@ -349,17 +362,36 @@ export function AlertasSeccion() {
                 ) : null}
               </View>
 
+              <View style={estilos.bloqueVistaPrevia}>
+                <ThemedText variant="caption" weight="semibold" tone="secondary">
+                  VISTA PREVIA PARA LA COMUNIDAD
+                </ThemedText>
+                <BannerAlertaUrgente
+                  alertas={[vistaPrevia]}
+                  onPresionar={() => {}}
+                  interactiva={false}
+                />
+                <View style={estilos.notaAlcance}>
+                  <UsersIcon size={14} color={colors.text.secondary} />
+                  <ThemedText variant="caption" tone="secondary" style={estilos.notaTexto}>
+                    Se enviará como notificación prioritaria a toda la comunidad
+                    UNIMAR y aparecerá al abrir la app.
+                  </ThemedText>
+                </View>
+              </View>
+
               {errorForm ? (
                 <TextoError>{errorForm}</TextoError>
               ) : null}
 
-              <View style={estilos.accionesForm}>
+              <View style={[estilos.accionesForm, esMovil && estilos.accionesFormMovil]}>
                 <ThemedButton
                   title="Cancelar"
                   variant="ghost"
                   size="sm"
                   disabled={enviando}
                   onPress={cerrarFormulario}
+                  style={esMovil ? estilos.botonAnchoCompleto : undefined}
                 />
                 <ThemedButton
                   title={
@@ -372,13 +404,16 @@ export function AlertasSeccion() {
                   onPress={() => {
                     void manejarSubmit();
                   }}
-                  style={modo.tipo === 'crear' ? estilos.botonRojo : undefined}
+                  style={[
+                    modo.tipo === 'crear' ? estilos.botonAlerta : undefined,
+                    esMovil && estilos.botonAnchoCompleto,
+                  ]}
                 />
               </View>
             </Card>
           ) : null}
 
-          {errorResolver ? <TextoError>{errorResolver}</TextoError> : null}
+          {errorResolver && !alertaAResolver ? <TextoError>{errorResolver}</TextoError> : null}
 
           {/* ── Estado de carga / error ── */}
           {historial.isPending ? (
@@ -422,7 +457,10 @@ export function AlertasSeccion() {
                         audienciaFallback={audienciaGlobal}
                         esMovil={esMovil}
                         onEditar={() => abrirEdicion(alerta)}
-                        onResolver={() => setAlertaAResolver(alerta)}
+                        onResolver={() => {
+                          setErrorResolver(null);
+                          setAlertaAResolver(alerta);
+                        }}
                       />
                     ))}
                   </View>
@@ -432,9 +470,11 @@ export function AlertasSeccion() {
               {/* ── Bloque 3: Historial ── */}
               <View style={estilos.seccion}>
                 <ThemedText variant="subtitle" weight="semibold">
-                  Historial {total > 0 ? `(${historicas.length})` : ''}
+                  {historicas.length > 0
+                    ? `Historial (${historicas.length}${historial.hasNextPage ? '+' : ''})`
+                    : 'Historial'}
                 </ThemedText>
-                {historicas.length === 0 ? (
+                {historicas.length === 0 && !historial.hasNextPage ? (
                   <EmptyState
                     title="Sin alertas anteriores"
                     message="Aquí aparecerán las alertas resueltas o expiradas con su alcance."
@@ -478,7 +518,7 @@ export function AlertasSeccion() {
         titulo="Emitir alerta urgente"
         mensaje="Esta alerta enviará una notificación prioritaria a toda la comunidad UNIMAR y aparecerá al abrir la app. ¿Emitir ahora?"
         textoConfirmar="Emitir ahora"
-        destructive
+        tonoAlerta
         cargando={crearMut.isPending}
         onConfirmar={() => {
           void ejecutarCreacion();
@@ -495,11 +535,15 @@ export function AlertasSeccion() {
         textoConfirmar="Resolver ahora"
         destructive
         cargando={resolverMut.isPending}
+        error={errorResolver}
         onConfirmar={() => {
           void ejecutarResolver();
         }}
         onCancelar={() => {
-          if (!resolverMut.isPending) setAlertaAResolver(null);
+          if (!resolverMut.isPending) {
+            setAlertaAResolver(null);
+            setErrorResolver(null);
+          }
         }}
       />
     </ThemedView>
@@ -530,7 +574,7 @@ function TarjetaAlertaActiva({
       <View style={estilos.activaCuerpo}>
         <View style={estilos.filaBadges}>
           <View style={estilos.pillActiva}>
-            <WarningCircleIcon size={14} color={colors.status.danger} weight="fill" />
+            <WarningCircleIcon size={14} color={colors.alerta.ink} weight="fill" />
             <ThemedText variant="caption" weight="semibold" style={estilos.pillActivaTexto}>
               Activa
             </ThemedText>
@@ -540,7 +584,7 @@ function TarjetaAlertaActiva({
           </ThemedText>
         </View>
 
-        <ThemedText variant="body" weight="semibold">
+        <ThemedText variant="subtitle" weight="semibold">
           {alerta.titulo}
         </ThemedText>
         <ThemedText variant="bodySm" tone="secondary">
@@ -549,13 +593,23 @@ function TarjetaAlertaActiva({
 
         <View style={estilos.metricaBloque}>
           <View style={estilos.metricaFila}>
-            <UsersIcon size={14} color={TEXTO_ALERTA} />
-            <ThemedText variant="caption" weight="medium" style={estilos.pillActivaTexto}>
-              {confirmaciones} de {audiencia} personas confirmaron lectura ({porcentaje}%)
+            <UsersIcon size={14} color={colors.alerta.ink} />
+            <ThemedText
+              variant="caption"
+              weight="medium"
+              style={estilos.pillActivaTexto}
+              numberOfLines={2}>
+              {confirmaciones} de {audiencia} confirmaron lectura
+            </ThemedText>
+            <View style={estilos.espaciador} />
+            <ThemedText variant="bodySm" weight="semibold" style={estilos.metricaCifra}>
+              {`${porcentaje}%`}
             </ThemedText>
           </View>
           <View style={estilos.barraTrack}>
-            <View style={[estilos.barraFill, { width: `${porcentaje}%` }]} />
+            {porcentaje > 0 ? (
+              <View style={[estilos.barraFill, { width: `${porcentaje}%` }]} />
+            ) : null}
           </View>
         </View>
 
@@ -651,8 +705,8 @@ const estilos = StyleSheet.create({
     flex: 1,
     gap: 2,
   },
-  botonRojo: {
-    backgroundColor: colors.status.danger,
+  botonAlerta: {
+    backgroundColor: colors.alerta.solid,
   },
   botonAnchoCompleto: {
     width: '100%',
@@ -688,10 +742,19 @@ const estilos = StyleSheet.create({
   pickerItem: {
     flex: 1,
   },
-  previewVigencia: {
+  bloqueVistaPrevia: {
+    gap: spacing.sm,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border.subtle,
+    paddingTop: spacing.md,
+  },
+  notaAlcance: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     gap: spacing.xs,
+  },
+  notaTexto: {
+    flex: 1,
   },
   textoErrorCampo: {
     color: colors.status.danger,
@@ -701,6 +764,11 @@ const estilos = StyleSheet.create({
     justifyContent: 'flex-end',
     gap: spacing.sm,
     marginTop: spacing.xs,
+  },
+  /** En móvil la fila no cabe (a 360 dp se salía de la tarjeta): se apila. */
+  accionesFormMovil: {
+    flexDirection: 'column-reverse',
+    alignItems: 'stretch',
   },
   seccion: {
     gap: spacing.md,
@@ -714,18 +782,19 @@ const estilos = StyleSheet.create({
   },
   activaCard: {
     flexDirection: 'row',
-    backgroundColor: FONDO_ALERTA,
+    backgroundColor: colors.alerta.tint,
     borderWidth: 1,
-    borderColor: BORDE_ALERTA,
+    borderColor: colors.alerta.border,
     borderRadius: radius.card,
     overflow: 'hidden',
   },
   activaFranja: {
-    width: 4,
-    backgroundColor: colors.status.danger,
+    width: 3,
+    backgroundColor: colors.alerta.solid,
   },
   activaCuerpo: {
     flex: 1,
+    minWidth: 0,
     padding: spacing.lg,
     gap: spacing.sm,
   },
@@ -739,13 +808,13 @@ const estilos = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.xs,
-    backgroundColor: PILL_ALERTA,
+    backgroundColor: colors.alerta.pill,
     borderRadius: radius.pill,
     paddingHorizontal: spacing.sm,
     paddingVertical: 2,
   },
   pillActivaTexto: {
-    color: TEXTO_ALERTA,
+    color: colors.alerta.ink,
   },
   metricaBloque: {
     gap: spacing.xs,
@@ -756,15 +825,22 @@ const estilos = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.xs,
   },
+  metricaCifra: {
+    color: colors.alerta.ink,
+    fontVariant: ['tabular-nums'],
+  },
+  espaciador: { flex: 1 },
   barraTrack: {
-    height: 6,
+    height: 8,
     borderRadius: radius.pill,
-    backgroundColor: PILL_ALERTA,
+    backgroundColor: colors.alerta.pill,
     overflow: 'hidden',
   },
   barraFill: {
     height: '100%',
-    backgroundColor: colors.status.danger,
+    // El mínimo lo pone el porcentaje: 0% = pista vacía, >0 siempre se ve.
+    minWidth: 4,
+    backgroundColor: colors.alerta.solid,
     borderRadius: radius.pill,
   },
   accionesActiva: {

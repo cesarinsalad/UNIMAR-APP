@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import {
   ArrowLeftIcon,
@@ -346,7 +346,9 @@ function EncabezadoAlcance() {
 
 /** Segmented control táctil (doc §3 móvil): píldora de 3 segmentos. Solo
  *  texto: a 360dp el icono + etiqueta truncaba («Comunica…») — el estado
- *  activo ya vive en el tinte azul + semibold, el icono era ruido. */
+ *  activo ya vive en el tinte azul + semibold, el icono era ruido. Con 4
+ *  secciones (ADMIN) pasa a rejilla 2×2: el scroll horizontal recortaba
+ *  «Alertas» sin ninguna pista de que existía. */
 function SegmentoNavegacion({
   nav,
   hayAlertasActivas,
@@ -358,7 +360,7 @@ function SegmentoNavegacion({
   seccion: Seccion;
   onSelect: (seccion: Seccion) => void;
 }) {
-  const conScroll = nav.length > 3;
+  const conRejilla = nav.length > 3;
   const opciones = nav.map(({ clave, etiqueta }) => {
     const activo = seccion === clave;
     return (
@@ -367,13 +369,10 @@ function SegmentoNavegacion({
         accessibilityRole="tab"
         accessibilityState={{ selected: activo }}
         onPress={() => onSelect(clave)}
-        style={conScroll ? estilos.segmentoOpcionScroll : estilos.segmentoOpcion}>
+        style={conRejilla ? estilos.segmentoOpcionRejilla : estilos.segmentoOpcion}>
         <ThemedView
           variant={activo ? 'elevated' : 'base'}
-          style={[
-            estilos.segmentoPieza,
-            conScroll && estilos.segmentoPiezaCompacta,
-          ]}>
+          style={estilos.segmentoPieza}>
           <View style={estilos.segmentoTextoFila}>
             <ThemedText
               variant="caption"
@@ -394,18 +393,9 @@ function SegmentoNavegacion({
 
   return (
     <View style={estilos.segmentoWrap}>
-      {conScroll ? (
-        <View style={estilos.segmento}>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={estilos.segmentoScroll}>
-            {opciones}
-          </ScrollView>
-        </View>
-      ) : (
-        <View style={estilos.segmento}>{opciones}</View>
-      )}
+      <View style={[estilos.segmento, conRejilla && estilos.segmentoRejilla]}>
+        {opciones}
+      </View>
     </View>
   );
 }
@@ -452,7 +442,9 @@ const estilos = StyleSheet.create({
     width: 8,
     height: 8,
     borderRadius: radius.pill,
-    backgroundColor: colors.status.danger,
+    // Indicador de urgencia: la regla naranja exclusiva de DESIGN.md, el
+    // mismo punto que la campana de la barra (no el rojo de error).
+    backgroundColor: colors.accent.urgent,
   },
   accionesSidebar: {
     gap: spacing.sm,
@@ -513,14 +505,14 @@ const estilos = StyleSheet.create({
     gap: spacing.xs,
   },
   segmentoOpcion: { flex: 1 },
-  segmentoScroll: {
-    flexGrow: 1,
-    flexDirection: 'row',
-    gap: spacing.xs,
+  /** Rejilla 2×2 para 4 secciones: nunca se recorta una etiqueta. */
+  segmentoRejilla: {
+    flexWrap: 'wrap',
+    borderRadius: radius.xl,
   },
-  segmentoOpcionScroll: {
+  segmentoOpcionRejilla: {
+    flexBasis: '48%',
     flexGrow: 1,
-    minWidth: 82,
   },
   segmentoPieza: {
     alignItems: 'center',
@@ -529,9 +521,6 @@ const estilos = StyleSheet.create({
     paddingHorizontal: spacing.xs,
     paddingVertical: spacing.xs,
     borderRadius: radius.pill,
-  },
-  segmentoPiezaCompacta: {
-    paddingHorizontal: spacing.sm,
   },
   segmentoTextoFila: {
     flexDirection: 'row',
