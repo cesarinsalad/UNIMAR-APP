@@ -20,7 +20,8 @@ export function Chip({
   style,
   size = 'md',
   disabled = false,
-  role = 'tab',
+  // 'tab' exige un tablist/tabpanel; un filtro suelto es un botón.
+  role = 'button',
 }: {
   etiqueta: string;
   activa: boolean;

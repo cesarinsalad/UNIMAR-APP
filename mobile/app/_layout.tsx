@@ -9,6 +9,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 
 import { useFonts } from 'expo-font';
 import { evaluarAccesoWeb, primerPerfilWeb } from '@/shared/lib/accesoWeb';
+import { useEstilosGlobalesWeb } from '@/shared/lib/estilosGlobalesWeb';
 import { esRolWeb } from '@/features/identidad/types';
 import {
   estaOperacionBiometricaEnCurso,
@@ -64,6 +65,7 @@ function usarPuertaWeb(webVerificado: boolean): VistaWeb {
 export default function RootLayout() {
   const hidratado = useSesionStore((s) => s.hidratado);
   const hydrate = useSesionStore((s) => s.hydrate);
+  useEstilosGlobalesWeb();
   const [listenersActivos, setListenersActivos] = useState(false);
   const [webVerificado, setWebVerificado] = useState(false);
   const [fuenteCargada] = useFonts({
