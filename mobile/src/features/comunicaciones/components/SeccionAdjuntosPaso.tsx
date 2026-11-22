@@ -192,7 +192,7 @@ export function SeccionAdjuntosPaso({
                   accessibilityLabel={`Eliminar ${adjunto.nombre}`}
                   hitSlop={spacing.sm}
                   onPress={() => onMarcarExistente(adjunto)}>
-                  <TrashIcon size={18} color={colors.status.danger} />
+                  <TrashIcon size={18} color={colors.brand.primary} />
                 </Pressable>
               )
             ) : null}

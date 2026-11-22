@@ -180,9 +180,9 @@ function Documento({
           {acciones.puedeEliminar ? (
             <BotonCircular label="Eliminar evento" onPress={pedirBorrado}>
               {eliminar.isPending ? (
-                <ActivityIndicator size={20} color={colors.status.danger} />
+                <ActivityIndicator size={20} color={colors.brand.primary} />
               ) : (
-                <TrashIcon size={20} color={colors.status.danger} weight="bold" />
+                <TrashIcon size={20} color={colors.brand.primary} weight="bold" />
               )}
             </BotonCircular>
           ) : null}

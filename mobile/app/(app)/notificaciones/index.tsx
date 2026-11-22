@@ -252,7 +252,7 @@ export default function NotificacionesScreen() {
                 <BotonCircular
                   label="Eliminar notificaciones"
                   onPress={entrarModoSeleccion}>
-                  <TrashIcon size={20} color={colors.status.danger} weight="bold" />
+                  <TrashIcon size={20} color={colors.brand.primary} weight="bold" />
                 </BotonCircular>
               ) : null}
             </View>
