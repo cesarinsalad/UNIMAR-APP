@@ -1,5 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Keyboard, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import {
+  Keyboard,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  TextInput,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   ArrowLeftIcon,
@@ -32,19 +40,31 @@ import {
   resolverAula,
   tiposPresentes,
 } from '../catalogo';
-import { COLORES_PLANO, PALETA_LUGAR } from '../paleta';
+import { LUGARES } from '../datos/campus';
+import { PALETA_LUGAR } from '../paleta';
 import type { Lugar, TipoLugar } from '../types';
 import { MapaCampus, type MapaCampusHandle } from './MapaCampus';
 import { TarjetaLugar, TarjetaSinUbicar } from './TarjetaLugar';
 
 const MAX_RESULTADOS = 6;
 const TIPOS = tiposPresentes();
+const IDS_FRECUENTES = [
+  'biblioteca',
+  'control-estudios',
+  'caja',
+  'cafetin-sur',
+  'banos-copiado',
+] as const;
+
+const FRECUENTES: readonly Lugar[] = IDS_FRECUENTES.map((id) => lugarPorId(id)).filter(
+  (l): l is Lugar => Boolean(l),
+);
 
 /**
  * Pantalla del mapa del campus. Entradas:
  * - `aula`: código del wire académico ("Ver en el mapa" desde una clase).
  * - `lugar`: id del catálogo (enlaces internos / futuros deep-links).
- * Sin parámetros abre la vista general con buscador y filtros por tipo.
+ * Sin parámetros abre la vista general 3D con buscador, accesos rápidos y filtros.
  */
 export function PantallaMapa({ aula, lugar: lugarInicial }: { aula?: string; lugar?: string }) {
   const insets = useSafeAreaInsets();
@@ -58,6 +78,7 @@ export function PantallaMapa({ aula, lugar: lugarInicial }: { aula?: string; lug
   const [filtro, setFiltro] = useState<TipoLugar | null>(null);
   const [consulta, setConsulta] = useState('');
   const [buscando, setBuscando] = useState(false);
+  const [vista3D, setVista3D] = useState(true);
 
   // Los params pueden cambiar sin desmontar (otra clase → mismo /mapa).
   useEffect(() => {
@@ -70,6 +91,10 @@ export function PantallaMapa({ aula, lugar: lugarInicial }: { aula?: string; lug
   const resultados = useMemo(
     () => buscarLugares(consulta).slice(0, MAX_RESULTADOS),
     [consulta],
+  );
+  const lugaresFiltrados = useMemo(
+    () => (filtro ? LUGARES.filter((l) => l.tipo === filtro) : []),
+    [filtro],
   );
 
   const seleccionar = useCallback((lugar: Lugar) => {
@@ -88,7 +113,11 @@ export function PantallaMapa({ aula, lugar: lugarInicial }: { aula?: string; lug
     setBuscando(false);
   }, []);
 
-  const mostrarResultados = buscando && consulta.trim().length > 0;
+  const tieneTexto = consulta.trim().length > 0;
+  const mostrarResultados = buscando && tieneTexto;
+  const mostrarFrecuentes = buscando && !tieneTexto;
+  const mostrarTiraFiltrados =
+    Boolean(filtro) && !seleccionado && !sinUbicar && lugaresFiltrados.length > 0;
 
   return (
     <View style={estilos.pantalla}>
@@ -99,10 +128,10 @@ export function PantallaMapa({ aula, lugar: lugarInicial }: { aula?: string; lug
         onTocarLugar={alTocarLugar}
       />
 
-      {/* Capa superior: back + buscador + filtros. */}
+      {/* Capa superior: back + buscador + filtros o sugerencias. */}
       <View style={estilos.superior} pointerEvents="box-none">
         <View style={estilos.filaBuscador}>
-          <BotonCircular label="Volver" onPress={() => volverA('/')}>
+          <BotonCircular label="Volver" onPress={() => volverA('/')} style={estilos.botonVolver}>
             <ArrowLeftIcon size={20} color={colors.brand.primary} weight="bold" />
           </BotonCircular>
           <View style={estilos.buscador}>
@@ -128,12 +157,19 @@ export function PantallaMapa({ aula, lugar: lugarInicial }: { aula?: string; lug
               }}
               style={[estilos.input, sinAnilloNativo]}
             />
-            {consulta ? (
+            {consulta || buscando ? (
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Borrar búsqueda"
+                accessibilityLabel={consulta ? 'Borrar búsqueda' : 'Cerrar búsqueda'}
                 hitSlop={8}
-                onPress={() => setConsulta('')}>
+                onPress={() => {
+                  if (consulta) {
+                    setConsulta('');
+                  } else {
+                    setBuscando(false);
+                    Keyboard.dismiss();
+                  }
+                }}>
                 <XIcon size={16} color={colors.text.secondary} weight="bold" />
               </Pressable>
             ) : null}
@@ -148,24 +184,18 @@ export function PantallaMapa({ aula, lugar: lugarInicial }: { aula?: string; lug
               </ThemedText>
             ) : (
               resultados.map((l) => (
-                <Pressable
-                  key={l.id}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${l.nombre}, ${ETIQUETA_TIPO_SINGULAR[l.tipo]}`}
-                  onPress={() => seleccionar(l)}
-                  style={({ pressed }) => [estilos.resultado, pressed && estilos.resultadoPresionado]}>
-                  <View
-                    style={[estilos.puntoTipo, { backgroundColor: PALETA_LUGAR[l.tipo].tinta }]}
-                  />
-                  <ThemedText variant="body" weight="medium" numberOfLines={1} style={estilos.flex}>
-                    {l.nombre}
-                  </ThemedText>
-                  <ThemedText variant="caption" tone="secondary">
-                    {ETIQUETA_TIPO_SINGULAR[l.tipo]}
-                  </ThemedText>
-                </Pressable>
+                <FilaLugar key={l.id} lugar={l} onPress={() => seleccionar(l)} />
               ))
             )}
+          </View>
+        ) : mostrarFrecuentes ? (
+          <View style={estilos.resultados}>
+            <ThemedText variant="caption" tone="secondary" style={estilos.tituloFrecuentes}>
+              Destinos frecuentes
+            </ThemedText>
+            {FRECUENTES.map((l) => (
+              <FilaLugar key={l.id} lugar={l} onPress={() => seleccionar(l)} />
+            ))}
           </View>
         ) : (
           <ScrollView
@@ -187,21 +217,50 @@ export function PantallaMapa({ aula, lugar: lugarInicial }: { aula?: string; lug
         )}
       </View>
 
-      {/* Capa inferior: controles de zoom + tarjeta del lugar. */}
+      {/* Capa inferior: controles táctiles 48×48 + tira de categoría / tarjeta. */}
       <View
         style={[estilos.inferior, { paddingBottom: insets.bottom + spacing.lg }]}
         pointerEvents="box-none">
         <View style={estilos.controles} pointerEvents="box-none">
-          <BotonCircular label="Acercar" onPress={() => mapa.current?.acercar()}>
-            <PlusIcon size={20} color={colors.brand.primary} weight="bold" />
-          </BotonCircular>
-          <BotonCircular label="Alejar" onPress={() => mapa.current?.alejar()}>
-            <MinusIcon size={20} color={colors.brand.primary} weight="bold" />
-          </BotonCircular>
-          <BotonCircular label="Ver todo el campus" onPress={() => mapa.current?.recentrar()}>
+          {Platform.OS === 'web' ? (
+            <>
+              <BotonCircular
+                label="Acercar"
+                onPress={() => mapa.current?.acercar()}
+                style={estilos.botonControl}>
+                <PlusIcon size={20} color={colors.brand.primary} weight="bold" />
+              </BotonCircular>
+              <BotonCircular
+                label="Alejar"
+                onPress={() => mapa.current?.alejar()}
+                style={estilos.botonControl}>
+                <MinusIcon size={20} color={colors.brand.primary} weight="bold" />
+              </BotonCircular>
+            </>
+          ) : (
+            <BotonCircular
+              label={vista3D ? 'Cambiar a vista plana 2D' : 'Cambiar a vista 3D'}
+              onPress={() => {
+                const proximo = mapa.current?.alternarVista3D();
+                if (typeof proximo === 'boolean') setVista3D(proximo);
+              }}
+              style={estilos.botonControl}>
+              <ThemedText variant="caption" weight="bold" style={estilos.textoVista}>
+                {vista3D ? '2D' : '3D'}
+              </ThemedText>
+            </BotonCircular>
+          )}
+          <BotonCircular
+            label="Ver todo el campus"
+            onPress={() => {
+              mapa.current?.recentrar();
+              setVista3D(true);
+            }}
+            style={estilos.botonControl}>
             <CornersOutIcon size={20} color={colors.brand.primary} weight="bold" />
           </BotonCircular>
         </View>
+
         {seleccionado ? (
           <TarjetaLugar
             lugar={seleccionado}
@@ -210,14 +269,57 @@ export function PantallaMapa({ aula, lugar: lugarInicial }: { aula?: string; lug
           />
         ) : sinUbicar && aula ? (
           <TarjetaSinUbicar aula={aula} onCerrar={() => setSinUbicar(false)} />
+        ) : mostrarTiraFiltrados ? (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={estilos.tiraFiltrados}
+            keyboardShouldPersistTaps="handled">
+            {lugaresFiltrados.map((l) => (
+              <Pressable
+                key={l.id}
+                accessibilityRole="button"
+                accessibilityLabel={l.nombre}
+                onPress={() => seleccionar(l)}
+                style={({ pressed }) => [
+                  estilos.chipFiltrado,
+                  pressed && estilos.resultadoPresionado,
+                ]}>
+                <View
+                  style={[estilos.puntoTipo, { backgroundColor: PALETA_LUGAR[l.tipo].tinta }]}
+                />
+                <ThemedText variant="bodySm" weight="semibold" numberOfLines={1}>
+                  {l.nombre}
+                </ThemedText>
+              </Pressable>
+            ))}
+          </ScrollView>
         ) : null}
       </View>
     </View>
   );
 }
 
+function FilaLugar({ lugar, onPress }: { lugar: Lugar; onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${lugar.nombre}, ${ETIQUETA_TIPO_SINGULAR[lugar.tipo]}`}
+      onPress={onPress}
+      style={({ pressed }) => [estilos.resultado, pressed && estilos.resultadoPresionado]}>
+      <View style={[estilos.puntoTipo, { backgroundColor: PALETA_LUGAR[lugar.tipo].tinta }]} />
+      <ThemedText variant="body" weight="medium" numberOfLines={1} style={estilos.flex}>
+        {lugar.nombre}
+      </ThemedText>
+      <ThemedText variant="caption" tone="secondary">
+        {ETIQUETA_TIPO_SINGULAR[lugar.tipo]}
+      </ThemedText>
+    </Pressable>
+  );
+}
+
 const estilos = StyleSheet.create({
-  pantalla: { flex: 1, backgroundColor: COLORES_PLANO.fondo },
+  pantalla: { flex: 1, backgroundColor: '#EDF1F5' },
   flex: { flex: 1 },
   superior: {
     position: 'absolute',
@@ -231,6 +333,10 @@ const estilos = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.sm,
     paddingHorizontal: spacing.lg,
+  },
+  botonVolver: {
+    width: 44,
+    height: 44,
   },
   buscador: {
     flex: 1,
@@ -259,6 +365,11 @@ const estilos = StyleSheet.create({
     backgroundColor: colors.bg.surface,
     ...elevation.md,
   },
+  tituloFrecuentes: {
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.xs,
+  },
   resultado: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -277,4 +388,26 @@ const estilos = StyleSheet.create({
     gap: spacing.md,
   },
   controles: { alignSelf: 'flex-end', gap: spacing.sm },
+  botonControl: {
+    width: 48,
+    height: 48,
+  },
+  textoVista: {
+    color: colors.brand.primary,
+    letterSpacing: 0.3,
+  },
+  tiraFiltrados: {
+    gap: spacing.sm,
+    paddingVertical: spacing.xs,
+  },
+  chipFiltrado: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    minHeight: touchTarget.min,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.pill,
+    backgroundColor: colors.bg.surface,
+    ...elevation.md,
+  },
 });

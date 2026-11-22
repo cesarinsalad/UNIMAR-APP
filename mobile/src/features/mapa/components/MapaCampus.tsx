@@ -1,20 +1,20 @@
 import { memo, useCallback, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react';
-import { Image, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
+import { StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   runOnJS,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
+  withDecay,
   withTiming,
   type SharedValue,
 } from 'react-native-reanimated';
-import Svg, { Polygon, Rect } from 'react-native-svg';
+import Svg, { G, Polygon, Rect } from 'react-native-svg';
 import { MapPinIcon } from 'phosphor-react-native';
 
-import { elevation, fontFamily, radius } from '@/shared/ui';
+import { colors, elevation, fontFamily, radius } from '@/shared/ui';
 
-import MapaCampusIso from '../../../../assets/images/mapa-campus-iso.png';
 import {
   camaraCompleta,
   camaraInicial,
@@ -30,37 +30,49 @@ import {
 } from '../camara';
 import { lugarPorId } from '../catalogo';
 import { LUGARES } from '../datos/campus';
+import { COLOR_EDIFICIO_3D, COLOR_SELECCION_3D, etiquetaMapaDe } from '../geojson';
 import { aPuntosSvg } from '../geometria';
 import {
   ALTO_ISO,
   ANCHO_ISO,
+  alturaDe,
   cajaIsoDe,
+  carasVisiblesIso,
   centroTechoIso,
   lugarEnPuntoIso,
+  ordenPintor,
+  proyectarIso,
   techoIso,
 } from '../isometrica';
-import { COLORES_PLANO, PALETA_LUGAR } from '../paleta';
+import { COLORES_PLANO } from '../paleta';
 import { rotulosVisiblesIso, type RotuloIso } from '../rotulos';
-import type { Lugar, TipoLugar } from '../types';
+import type { Lugar, Punto, TipoLugar } from '../types';
 
 export interface MapaCampusHandle {
-  /** Centra y acerca la cámara sobre el lugar. */
   enfocar: (lugar: Lugar) => void;
   acercar: () => void;
   alejar: () => void;
-  /** Vuelve a la vista completa del campus. */
   recentrar: () => void;
+  alternarVista3D: () => boolean;
 }
 
 const DURACION = 320;
+const PIEZAS_WEB = ordenPintor(LUGARES);
+
+function isoRectPuntos(x1: number, y1: number, x2: number, y2: number, z = 0): string {
+  const pts: Punto[] = [
+    proyectarIso(x1, y1, z),
+    proyectarIso(x2, y1, z),
+    proyectarIso(x2, y2, z),
+    proyectarIso(x1, y2, z),
+  ];
+  return aPuntosSvg(pts);
+}
 
 /**
- * Mapa isométrico interactivo del campus (fase 2), en 3 capas para
- * eliminar la pixelación en Android y mantener fluidez de 60 fps:
- * 1. PNG isométrico de alta resolución (2400×1300) sin downsampleo (`scale`).
- * 2. `<Svg>` de selección y filtro con `viewBox` re-horneado al soltar
- *    cada gesto (y transform delta en hilo UI durante el movimiento).
- * 3. Rótulos y marcador como vistas nativas a escala 1× siempre nítidas.
+ * Variante Web del mapa (fallback vectorial puro en SVG): sin dependencias
+ * nativas para que Cloudflare Pages compile sin MapLibre, con `viewBox`
+ * re-horneado al soltar cada gesto para nitidez vectorial a cualquier zoom.
  */
 export function MapaCampus({
   ref,
@@ -70,7 +82,6 @@ export function MapaCampus({
 }: {
   ref?: Ref<MapaCampusHandle>;
   seleccionadoId: string | null;
-  /** null = todos. Los demás tipos quedan tras el velo del filtro. */
   tiposVisibles: ReadonlySet<TipoLugar> | null;
   onTocarLugar: (lugar: Lugar | null) => void;
 }) {
@@ -81,12 +92,11 @@ export function MapaCampus({
   const escala = useSharedValue(1);
   const tx = useSharedValue(0);
   const ty = useSharedValue(0);
-  const inicio = useSharedValue<Camara>({ escala: 1, tx: 0, ty: 0 });
+  const inicioPan = useSharedValue<Camara>({ escala: 1, tx: 0, ty: 0 });
+  const inicioPinch = useSharedValue<Camara>({ escala: 1, tx: 0, ty: 0 });
   const focoX = useSharedValue(0);
   const focoY = useSharedValue(0);
   const pellizcando = useSharedValue(false);
-
-  // Enfoque pedido antes de conocer el tamaño (deep-link en frío).
   const enfoquePendiente = useRef<Lugar | null>(null);
 
   const asentarVista = useCallback((cam: Camara, v: Viewport) => {
@@ -103,7 +113,6 @@ export function MapaCampus({
         setCamBase(c);
         return;
       }
-
       const dE = Math.abs(c.escala - escala.value) * 100;
       const dX = Math.abs(c.tx - tx.value);
       const dY = Math.abs(c.ty - ty.value);
@@ -114,14 +123,12 @@ export function MapaCampus({
         setCamBase(c);
         return;
       }
-
       const alTerminar = (terminado?: boolean) => {
         'worklet';
         if (terminado) {
           runOnJS(asentarVista)({ escala: escala.value, tx: tx.value, ty: ty.value }, v);
         }
       };
-
       escala.value = withTiming(
         c.escala,
         { duration: DURACION },
@@ -188,6 +195,7 @@ export function MapaCampus({
         recentrar: () => {
           if (viewport) aplicar(camaraCompleta(), viewport, true);
         },
+        alternarVista3D: () => true,
       };
     },
     [viewport, aplicar, enfocarEn, escala, tx, ty],
@@ -241,14 +249,14 @@ export function MapaCampus({
     const pellizco = Gesture.Pinch()
       .onStart((e) => {
         pellizcando.value = true;
-        inicio.value = { escala: escala.value, tx: tx.value, ty: ty.value };
+        inicioPinch.value = { escala: escala.value, tx: tx.value, ty: ty.value };
         focoX.value = e.focalX;
         focoY.value = e.focalY;
       })
       .onUpdate((e) => {
         const c = zoomAnclado(
-          inicio.value,
-          inicio.value.escala * e.scale,
+          inicioPinch.value,
+          inicioPinch.value.escala * e.scale,
           focoX.value,
           focoY.value,
           e.focalX,
@@ -267,39 +275,28 @@ export function MapaCampus({
     const arrastre = Gesture.Pan()
       .maxPointers(1)
       .onStart(() => {
-        inicio.value = { escala: escala.value, tx: tx.value, ty: ty.value };
+        inicioPan.value = { escala: escala.value, tx: tx.value, ty: ty.value };
       })
       .onUpdate((e) => {
         if (pellizcando.value) return;
-        tx.value = inicio.value.tx + e.translationX;
-        ty.value = inicio.value.ty + e.translationY;
+        tx.value = inicioPan.value.tx + e.translationX;
+        ty.value = inicioPan.value.ty + e.translationY;
       })
-      .onEnd(() => {
-        if (!pellizcando.value) asentar();
-      });
-
-    const dobleToque = Gesture.Tap()
-      .numberOfTaps(2)
-      .onEnd((e, exito) => {
-        if (!exito) return;
-        const cam = { escala: escala.value, tx: tx.value, ty: ty.value };
-        const c = limitarCamara(zoomAnclado(cam, cam.escala * 2, e.x, e.y, e.x, e.y, v), v);
-        if (reducido) {
-          escala.value = c.escala;
-          tx.value = c.tx;
-          ty.value = c.ty;
-          runOnJS(asentarVista)(c, v);
+      .onEnd((e) => {
+        if (pellizcando.value) return;
+        if (reducido || (Math.abs(e.velocityX) < 120 && Math.abs(e.velocityY) < 120)) {
+          asentar();
           return;
         }
-        const alTerminar = (terminado?: boolean) => {
-          'worklet';
+        const b = escalaBase(v);
+        const maxX = Math.max(0, (v.anchoPlano * b * escala.value - v.ancho) / 2);
+        const maxY = Math.max(0, (v.altoPlano * b * escala.value - v.alto) / 2);
+        tx.value = withDecay({ velocity: e.velocityX, clamp: [-maxX, maxX] });
+        ty.value = withDecay({ velocity: e.velocityY, clamp: [-maxY, maxY] }, (terminado) => {
           if (terminado) {
             runOnJS(asentarVista)({ escala: escala.value, tx: tx.value, ty: ty.value }, v);
           }
-        };
-        escala.value = withTiming(c.escala, { duration: DURACION }, alTerminar);
-        tx.value = withTiming(c.tx, { duration: DURACION });
-        ty.value = withTiming(c.ty, { duration: DURACION });
+        });
       });
 
     const toque = Gesture.Tap()
@@ -312,31 +309,28 @@ export function MapaCampus({
           { escala: escala.value, tx: tx.value, ty: ty.value },
           v,
         );
-        onTocarLugar(lugarEnPuntoIso(puntoIso, tocables));
+        const tocado = lugarEnPuntoIso(puntoIso, tocables);
+        onTocarLugar(tocado);
+        if (tocado) enfocarEn(tocado, v, true);
       });
 
-    return Gesture.Simultaneous(
-      Gesture.Simultaneous(pellizco, arrastre),
-      Gesture.Exclusive(dobleToque, toque),
-    );
+    return Gesture.Simultaneous(Gesture.Simultaneous(pellizco, arrastre), toque);
   }, [
     viewport,
     tocables,
     onTocarLugar,
     asentarVista,
+    enfocarEn,
     reducido,
     escala,
     tx,
     ty,
-    inicio,
+    inicioPan,
+    inicioPinch,
     focoX,
     focoY,
     pellizcando,
   ]);
-
-  const estiloCamara = useAnimatedStyle(() => ({
-    transform: [{ translateX: tx.value }, { translateY: ty.value }, { scale: escala.value }],
-  }));
 
   const estiloDelta = useAnimatedStyle(() => {
     if (!camBase) return { transform: [] };
@@ -348,9 +342,6 @@ export function MapaCampus({
     };
   }, [camBase]);
 
-  const mostrarOverlay = seleccionadoId !== null || tiposVisibles !== null;
-  const baseImagen = viewport ? escalaBase(viewport) : 1;
-
   return (
     <View style={estilos.contenedor} onLayout={alMedir}>
       {viewport && camBase ? (
@@ -359,32 +350,16 @@ export function MapaCampus({
             style={estilos.escena}
             accessible
             accessibilityRole="image"
-            accessibilityLabel="Mapa isométrico del campus. Usa el buscador para ubicar un lugar.">
-            {/* Capa 1: imagen isométrica de alta resolución */}
-            <Animated.View style={[estilos.lienzo, estiloCamara]}>
-              <Image
-                source={MapaCampusIso}
-                resizeMode="stretch"
-                resizeMethod="scale"
-                fadeDuration={0}
-                style={{ width: ANCHO_ISO * baseImagen, height: ALTO_ISO * baseImagen }}
+            accessibilityLabel="Mapa vectorial del campus. Usa el buscador para ubicar un lugar.">
+            <Animated.View style={[StyleSheet.absoluteFill, estiloDelta]}>
+              <MapaVectorSvg
+                viewport={viewport}
+                camBase={camBase}
+                seleccionadoId={seleccionadoId}
+                tiposVisibles={tiposVisibles}
               />
             </Animated.View>
-
-            {/* Capa 2: resaltado vectorial nítido (viewBox asentado + delta) */}
-            {mostrarOverlay ? (
-              <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, estiloDelta]}>
-                <CapaOverlaySvg
-                  viewport={viewport}
-                  camBase={camBase}
-                  seleccionadoId={seleccionadoId}
-                  tiposVisibles={tiposVisibles}
-                />
-              </Animated.View>
-            ) : null}
-
-            {/* Capa 3: etiquetas y pin nativos a escala 1× */}
-            <CapaEtiquetas
+            <CapaEtiquetasWeb
               viewport={viewport}
               camBase={camBase}
               seleccionadoId={seleccionadoId}
@@ -400,7 +375,7 @@ export function MapaCampus({
   );
 }
 
-const CapaOverlaySvg = memo(function CapaOverlaySvg({
+const MapaVectorSvg = memo(function MapaVectorSvg({
   viewport,
   camBase,
   seleccionadoId,
@@ -412,74 +387,70 @@ const CapaOverlaySvg = memo(function CapaOverlaySvg({
   tiposVisibles: ReadonlySet<TipoLugar> | null;
 }) {
   const b = escalaBase(viewport);
-  const strokeBase = 2.5 / (b * camBase.escala);
+  const strokeBase = 1.4 / (b * camBase.escala);
   const vb = useMemo(() => viewBoxDeCamara(camBase, viewport), [camBase, viewport]);
-  const filtrados = useMemo(
-    () => (tiposVisibles ? LUGARES.filter((l) => tiposVisibles.has(l.tipo)) : []),
-    [tiposVisibles],
-  );
-  const seleccionado = seleccionadoId ? lugarPorId(seleccionadoId) : undefined;
-  const puntosSeleccionado = useMemo(
-    () => (seleccionado ? aPuntosSvg(techoIso(seleccionado)) : null),
-    [seleccionado],
-  );
 
   return (
-    <Svg
-      width={viewport.ancho}
-      height={viewport.alto}
-      viewBox={vb}
-      preserveAspectRatio="none">
-      {tiposVisibles ? (
-        <>
-          <Rect
-            x={-ANCHO_ISO}
-            y={-ALTO_ISO}
-            width={ANCHO_ISO * 3}
-            height={ALTO_ISO * 3}
-            fill="rgba(241, 244, 247, 0.56)"
-          />
-          {filtrados.map((lugar) => {
-            const pal = PALETA_LUGAR[lugar.tipo];
-            const esPlano = (lugar.pisos ?? 1) === 0;
-            return (
-              <Polygon
-                key={lugar.id}
-                points={aPuntosSvg(techoIso(lugar))}
-                fill={pal.techo}
-                fillOpacity={esPlano ? 0.35 : 0.78}
-                stroke={pal.tinta}
-                strokeWidth={strokeBase * 0.85}
-                strokeLinejoin="round"
-              />
-            );
-          })}
-        </>
-      ) : null}
-
-      {puntosSeleccionado ? (
-        <>
-          <Polygon
-            points={puntosSeleccionado}
-            fill="none"
-            stroke={COLORES_PLANO.borde}
-            strokeWidth={strokeBase * 2.2}
-            strokeLinejoin="round"
-          />
-          <Polygon
-            points={puntosSeleccionado}
-            fill="rgba(13, 77, 152, 0.34)"
-            stroke={COLORES_PLANO.seleccion}
-            strokeWidth={strokeBase}
-            strokeLinejoin="round"
-          />
-        </>
+    <Svg width={viewport.ancho} height={viewport.alto} viewBox={vb} preserveAspectRatio="none">
+      <Rect
+        x={-ANCHO_ISO}
+        y={-ALTO_ISO}
+        width={ANCHO_ISO * 3}
+        height={ALTO_ISO * 3}
+        fill="#EDF1F5"
+      />
+      <Polygon points={isoRectPuntos(92, -8, 926, 754)} fill="#DCEAD7" />
+      <Polygon points={isoRectPuntos(930, -8, 996, 754)} fill="#C8D0D8" />
+      <Polygon points={isoRectPuntos(55, -8, 92, 754)} fill="#C8D0D8" />
+      {PIEZAS_WEB.map(({ lugar, caja }, i) => {
+        const z = alturaDe(lugar);
+        const seleccionado = lugar.id === seleccionadoId;
+        const visible = !tiposVisibles || tiposVisibles.has(lugar.tipo) || seleccionado;
+        const fill = seleccionado
+          ? COLOR_SELECCION_3D
+          : visible
+            ? COLOR_EDIFICIO_3D[lugar.tipo]
+            : '#D6DDE5';
+        const ptsRect: Punto[] = [
+          [caja.minX, caja.minY],
+          [caja.maxX, caja.minY],
+          [caja.maxX, caja.maxY],
+          [caja.minX, caja.maxY],
+        ];
+        const caras = carasVisiblesIso(ptsRect, z);
+        const techoPts = ptsRect.map(([x, y]) => proyectarIso(x, y, z));
+        return (
+          <G key={`${lugar.id}-${i}`}>
+            {caras.izq.map((c, idx) => (
+              <Polygon key={`i-${idx}`} points={aPuntosSvg(c)} fill={fill} fillOpacity={0.82} />
+            ))}
+            {caras.der.map((c, idx) => (
+              <Polygon key={`d-${idx}`} points={aPuntosSvg(c)} fill={fill} fillOpacity={0.68} />
+            ))}
+            <Polygon
+              points={aPuntosSvg(techoPts)}
+              fill={fill}
+              stroke="#FFFFFF"
+              strokeWidth={strokeBase}
+              strokeLinejoin="round"
+            />
+          </G>
+        );
+      })}
+      {seleccionadoId && lugarPorId(seleccionadoId) ? (
+        <Polygon
+          points={aPuntosSvg(techoIso(lugarPorId(seleccionadoId)!))}
+          fill="none"
+          stroke={COLORES_PLANO.borde}
+          strokeWidth={strokeBase * 2}
+          strokeLinejoin="round"
+        />
       ) : null}
     </Svg>
   );
 });
 
-const CapaEtiquetas = memo(function CapaEtiquetas({
+const CapaEtiquetasWeb = memo(function CapaEtiquetasWeb({
   viewport,
   camBase,
   seleccionadoId,
@@ -505,19 +476,20 @@ const CapaEtiquetas = memo(function CapaEtiquetas({
 
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-      {rotulos.map((rotulo) => (
-        <EtiquetaIso
-          key={rotulo.id}
-          rotulo={rotulo}
-          conFiltro={conFiltro}
-          escala={escala}
-          tx={tx}
-          ty={ty}
-          viewport={viewport}
-        />
-      ))}
+      {rotulos
+        .filter((r) => !r.seleccionado && (!conFiltro || r.destacado))
+        .map((rotulo) => (
+          <EtiquetaHaloWeb
+            key={rotulo.id}
+            rotulo={rotulo}
+            escala={escala}
+            tx={tx}
+            ty={ty}
+            viewport={viewport}
+          />
+        ))}
       {seleccionado ? (
-        <PinSeleccion
+        <MarcadorWeb
           lugar={seleccionado}
           escala={escala}
           tx={tx}
@@ -529,16 +501,14 @@ const CapaEtiquetas = memo(function CapaEtiquetas({
   );
 });
 
-const EtiquetaIso = memo(function EtiquetaIso({
+const EtiquetaHaloWeb = memo(function EtiquetaHaloWeb({
   rotulo,
-  conFiltro,
   escala,
   tx,
   ty,
   viewport,
 }: {
   rotulo: RotuloIso;
-  conFiltro: boolean;
   escala: SharedValue<number>;
   tx: SharedValue<number>;
   ty: SharedValue<number>;
@@ -555,30 +525,16 @@ const EtiquetaIso = memo(function EtiquetaIso({
     return { transform: [{ translateX: sx }, { translateY: sy }] };
   }, [px, py, viewport]);
 
-  const atenuada = conFiltro && !rotulo.destacado;
-
   return (
     <Animated.View pointerEvents="none" style={[estilos.anclaEtiqueta, estiloPos]}>
-      <View
-        style={[
-          estilos.pildora,
-          rotulo.seleccionado && estilos.pildoraSeleccionada,
-          atenuada && estilos.pildoraAtenuada,
-        ]}>
-        <Text
-          numberOfLines={1}
-          style={[
-            estilos.textoPildora,
-            rotulo.seleccionado && estilos.textoPildoraSeleccionada,
-          ]}>
-          {rotulo.texto}
-        </Text>
-      </View>
+      <Text numberOfLines={1} style={estilos.textoHalo}>
+        {rotulo.texto}
+      </Text>
     </Animated.View>
   );
 });
 
-const PinSeleccion = memo(function PinSeleccion({
+const MarcadorWeb = memo(function MarcadorWeb({
   lugar,
   escala,
   tx,
@@ -591,9 +547,7 @@ const PinSeleccion = memo(function PinSeleccion({
   ty: SharedValue<number>;
   viewport: Viewport;
 }) {
-  const [cx] = centroTechoIso(lugar);
-  const cy = cajaIsoDe(lugar).minY;
-
+  const [cx, cy] = centroTechoIso(lugar);
   const estiloPos = useAnimatedStyle(() => {
     const [sx, sy] = planoAPantalla(
       cx,
@@ -606,73 +560,66 @@ const PinSeleccion = memo(function PinSeleccion({
 
   return (
     <Animated.View pointerEvents="none" style={[estilos.anclaPin, estiloPos]}>
-      <View style={estilos.pin}>
-        <MapPinIcon size={16} color={COLORES_PLANO.seleccionTinta} weight="fill" />
+      <View style={estilos.pildoraSeleccion}>
+        <MapPinIcon size={14} color={colors.white} weight="fill" />
+        <Text numberOfLines={1} style={estilos.textoSeleccion}>
+          {etiquetaMapaDe(lugar).replace(/\n/g, ' ')}
+        </Text>
       </View>
     </Animated.View>
   );
 });
 
 const estilos = StyleSheet.create({
-  contenedor: { flex: 1, overflow: 'hidden', backgroundColor: COLORES_PLANO.fondo },
+  contenedor: { flex: 1, overflow: 'hidden', backgroundColor: '#EDF1F5' },
   escena: { flex: 1 },
-  lienzo: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   anclaEtiqueta: {
     position: 'absolute',
     left: 0,
     top: 0,
     width: 240,
-    height: 28,
+    height: 24,
     marginLeft: -120,
-    marginTop: -14,
+    marginTop: -12,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  pildora: {
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: radius.pill,
-    backgroundColor: 'rgba(255, 255, 255, 0.92)',
-    borderWidth: 1,
-    borderColor: 'rgba(15, 23, 42, 0.12)',
-    ...elevation.sm,
-  },
-  pildoraSeleccionada: {
-    backgroundColor: COLORES_PLANO.seleccion,
-    borderColor: COLORES_PLANO.borde,
-  },
-  pildoraAtenuada: {
-    opacity: 0.45,
-  },
-  textoPildora: {
+  textoHalo: {
     fontFamily: fontFamily.semibold,
     fontSize: 11,
     lineHeight: 14,
-    color: '#1E293B',
-  },
-  textoPildoraSeleccionada: {
-    color: COLORES_PLANO.seleccionTinta,
+    color: '#0F172A',
+    textShadowColor: 'rgba(255, 255, 255, 0.95)',
+    textShadowOffset: { width: 0, height: 0 },
+    textShadowRadius: 4,
   },
   anclaPin: {
     position: 'absolute',
     left: 0,
     top: 0,
-    width: 32,
-    height: 32,
-    marginLeft: -16,
-    marginTop: -28,
+    width: 220,
+    height: 36,
+    marginLeft: -110,
+    marginTop: -36,
     alignItems: 'center',
-    justifyContent: 'center',
+    justifyContent: 'flex-end',
   },
-  pin: {
-    width: 28,
-    height: 28,
-    borderRadius: radius.pill,
-    backgroundColor: COLORES_PLANO.seleccion,
-    borderWidth: 2,
-    borderColor: COLORES_PLANO.borde,
+  pildoraSeleccion: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    ...elevation.sm,
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: radius.pill,
+    backgroundColor: COLOR_SELECCION_3D,
+    borderWidth: 2,
+    borderColor: colors.white,
+    ...elevation.md,
+  },
+  textoSeleccion: {
+    fontFamily: fontFamily.semibold,
+    fontSize: 12,
+    lineHeight: 15,
+    color: colors.white,
   },
 });

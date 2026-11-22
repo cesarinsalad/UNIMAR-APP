@@ -10,6 +10,8 @@ module.exports = {
     // La capa de teclado es nativa; Jest usa su mock oficial.
     '^react-native-keyboard-controller$':
       '<rootDir>/node_modules/react-native-keyboard-controller/jest',
+    // MapLibre es nativo; Jest usa mock ligero para pruebas unitarias/UI.
+    '^@maplibre/maplibre-react-native$': '<rootDir>/__mocks__/maplibre.ts',
     '^@/(.*)$': '<rootDir>/src/$1',
   },
 };

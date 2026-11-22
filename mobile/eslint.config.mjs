@@ -69,14 +69,4 @@ export default defineConfig([
       ],
     },
   })),
-  {
-    files: ['scripts/**/*.mjs'],
-    languageOptions: {
-      globals: {
-        Buffer: 'readonly',
-        console: 'readonly',
-        process: 'readonly',
-      },
-    },
-  },
 ]);
