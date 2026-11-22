@@ -168,8 +168,8 @@ enviarlo en el header `Authorization` de los demás requests.
 |--------|------|-----|-------------|
 | GET | `/admin/usuarios?q=&rol=&decanato_id=&limit=&offset=` | `ADMIN_SISTEMA` | Lista y filtra usuarios por nombre/cédula/correo (`q`), `rol` y `decanato_id`. Devuelve `{ items, total }` en camelCase (`id`, `cedula`, `nombre`, `email`, `rol`, `decanatoId`, `decanatoNombre`, `createdAt`). |
 | GET | `/admin/roles/resumen` | `ADMIN_SISTEMA` | Devuelve `{ totalUsuarios, porRol: [{ rol, total }] }`. |
-| POST | `/admin/usuarios` | `ADMIN_SISTEMA` | Pre-aprovisiona un usuario. Body (`snake_case`): `{ cedula, nombre, email, rol, decanato_id }`. `409` si la cédula o el correo ya existen. |
-| PATCH | `/admin/usuarios/:id` | `ADMIN_SISTEMA` | Actualiza `rol`, `decanato_id`, `nombre` o `email`. `email` puede omitirse, pero si se envía debe ser institucional y no puede quedar vacío. Devuelve `403` si intenta cambiar su propio rol y `409` si intenta degradar al último `ADMIN_SISTEMA` activo. |
+| POST | `/admin/usuarios` | `ADMIN_SISTEMA` | Pre-aprovisiona un usuario. Body (`snake_case`): `{ cedula, nombre, email, perfiles: [{ rol, decanato_id, es_principal }] }` (mínimo un perfil; el legacy `rol`/`decanato_id` sigue aceptándose). `409` si la cédula o el correo ya existen. |
+| PATCH | `/admin/usuarios/:id` | `ADMIN_SISTEMA` | Actualiza `nombre`, `email` y/o `perfiles` (misma forma que el POST). `email` puede omitirse, pero si se envía debe ser institucional y no puede quedar vacío. Devuelve `403` si intenta cambiar su propio rol y `409` si intenta degradar al último `ADMIN_SISTEMA` activo. |
 
 > Reglas de identidad (validadas en el BFF y en PostgreSQL):
 > - `cedula`: formato canónico `V-12345678` o `E-12345678` (prefijo V/E + 7 a 9 dígitos). Se acepta `20123456`, `v 20.123.456`, etc. y se normaliza antes de guardar.

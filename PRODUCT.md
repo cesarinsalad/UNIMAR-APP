@@ -46,9 +46,16 @@ el calendario de trimestres UNIMAR.
 - Escala de notas UNIMAR 0–20; aprobado ≥ 10. El carnet NO se emite por la
   app: todo artefacto de carnet es estético y lleva disclaimer explícito.
 - Roles decididos por la base (RBAC en el BFF + RLS/Supabase — segunda
-  barrera), no por la UI: ESTUDIANTE < COMUNICADOR < ADMIN. Regla de
-  integridad: el diseño no dibuja affordances ni datos que el backend no
-  respalda (asistentes/RSVP de eventos y feriados NO existen — no fabricarlos).
+  barrera), no por la UI: ESTUDIANTE < COMUNICADOR < ADMIN. `ADMIN_SISTEMA` es
+  ortogonal (administra cuentas, roles y adscripciones en `/admin`; no hereda
+  permisos editoriales). Regla de integridad: el diseño no dibuja affordances
+  ni datos que el backend no respalda (asistentes/RSVP de eventos y feriados
+  NO existen — no fabricarlos). El catálogo de capacidades vivido es
+  `mobile/src/features/identidad/matriz-roles.ts` y se contrasta con
+  `authorize()` + políticas RLS.
+- Léxico de la consola: **rol** = tipo del catálogo (Estudiante, Comunicador…);
+  **perfil** = asignación de un rol con su decanato y marca de principal.
+  "Alcance" no se usa: la adscripción se llama **decanato** (o "sin decanato").
 - Docs operativos: AGENTS.md / STYLE.md / docs/onboarding-frontend.md
   (contrato API + usuarios mock) / docs/e2e-notificaciones.md /
   docs/guia-expo-go.md.
@@ -97,7 +104,8 @@ el calendario de trimestres UNIMAR.
 - Mockups Figma aprobados de Clases, Agenda, Agregar Evento, Detalles de
   Evento y Perfil (provistos por el usuario en las conversaciones de trabajo).
 - Usuarios mock reales: bruno.otra@ / cgarcia.5516@ (ESTUDIANTE) /
-  flavio.rosales@ (COMUNICADOR) / ana.admin@ (ADMIN) en `@unimar.edu.ve`, todos con
+  flavio.rosales@ (COMUNICADOR) / ana.admin@ (ADMIN) /
+  sofia.sistema@ (ADMIN_SISTEMA) en `@unimar.edu.ve`, todos con
   password `unimar123` — en docs/onboarding-frontend.md.
 - Ausencias que el trabajo futuro NO debe fabricar: fotografías de
   perfil/avatares (la API no provee imágenes — iniciales en su lugar),
