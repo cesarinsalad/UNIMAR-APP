@@ -223,8 +223,14 @@ separa grupos (cards separadas por `{spacing.md}`–`{spacing.lg}` y
 `{spacing.xl}` entre secciones). **Regla de peso óptico**: en
 tarjetas/botones, el padding vertical es siempre menor que el horizontal.
 
-- **Canva:** móvil única (teléfono); sin diseño responsive de escritorio. La
-  pestaña web de Expo es preview de desarrollo, no target de diseño.
+- **Canva:** móvil (teléfono) como target principal y web de escritorio como
+  target real, no preview. Breakpoints: `movil` < 768 (tarjetas, bottom
+  sheets), `tablet` 768–1023 (tablas con chrome compacto, sin sidebar),
+  `escritorio` ≥ 1024 (sidebar, tablas con cabecera fija y tope de 1240 px).
+- **Consola `/admin`:** shell propio con sidebar ≥ 1024 y segmento debajo del
+  encabezado en móvil/tablet; secciones y formulario son rutas reales, así que
+  Back, F5 y los enlaces compartidos funcionan. La chapa institucional se
+  omite dentro de la consola: su encabezado es la única fuente de contexto.
 - **Pantalla:** padding lateral `{spacing.lg}` (16); header de contenido con
   `paddingTop: insets.top + 16` (los tabs usan `headerShown: false` y dibujan
   su propio header claro — headline + campana).
