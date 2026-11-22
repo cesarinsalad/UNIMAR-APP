@@ -49,7 +49,7 @@ import {
   CATEGORIAS_COMUNICADO,
   type CategoriaComunicado,
 } from '@/features/comunicaciones/categorias';
-import { useMisComunicados, totalDeCola } from '@/features/comunicaciones/hooks/useMisComunicados';
+import { useMisComunicados } from '@/features/comunicaciones/hooks/useMisComunicados';
 import { useTransicionComunicado } from '@/features/comunicaciones/hooks/useMutacionComunicado';
 import { accionesPermitidas } from '@/features/comunicaciones/hooks/accionesPermitidas';
 import { usePermisos } from '@/features/identidad/hooks/usePermisos';
@@ -197,10 +197,6 @@ export function ComunicadosSeccion({ estado, onEstado }: ComunicadosSeccionProps
   const chipsEstado = permisos.esAdmin
     ? CHIPS.filter((chip) => chip.clave !== 'DEVUELTO')
     : CHIPS;
-  // Total exacto del BFF (count bajo RLS); para la cola derivada la cuenta
-  // la da el filtro cliente (cotas de páginas cargadas, honesto).
-  const totalCola = soloDevueltos ? comunicados.length : totalDeCola(query);
-  const etiquetaTotal = totalCola === 1 ? '1 comunicado' : `${totalCola} comunicados`;
 
   // UNA transición compuesta para las 7 acciones (el detalle usa el mismo
   // patrón): optimistic removal por id + invalidate del prefijo al éxito.
@@ -404,11 +400,10 @@ export function ComunicadosSeccion({ estado, onEstado }: ComunicadosSeccionProps
         </View>
       </View>
 
-      {/* Los tres filtros son dropdowns: estado, categoría y decanato (solo
-          ADMIN — al comunicador su RLS ya le acota el alcance). El contador
-          de la cola cierra la fila, alineado a la derecha. */}
+      {/* Filtros dropdown: estado, categoría, decanato (solo ADMIN — al
+          comunicador su RLS ya le acota el alcance), carrera y trimestre. */}
       <View style={estilos.filaFiltrosAbajo}>
-        <View style={[estilos.selectEstado, !esDesktop && estilos.selectMovil]}>
+        <View style={esDesktop ? estilos.selectEstado : estilos.selectMovil}>
           <Select<EstadoCola>
             valor={estado}
             opciones={chipsEstado.map((chip) => ({ valor: chip.clave, etiqueta: chip.etiqueta }))}
@@ -418,7 +413,7 @@ export function ComunicadosSeccion({ estado, onEstado }: ComunicadosSeccionProps
             titulo="Estado de la publicación"
           />
         </View>
-        <View style={[estilos.selectCategoria, !esDesktop && estilos.selectMovil]}>
+        <View style={esDesktop ? estilos.selectCategoria : estilos.selectMovil}>
           <Select<CategoriaComunicado | ''>
             valor={categoria}
             opciones={CATEGORIAS_COLA.map((c) => ({ valor: c.valor, etiqueta: c.etiqueta }))}
@@ -429,7 +424,7 @@ export function ComunicadosSeccion({ estado, onEstado }: ComunicadosSeccionProps
           />
         </View>
         {permisos.esAdmin ? (
-          <View style={estilos.selectDecanato}>
+          <View style={esDesktop ? estilos.selectDecanato : estilos.selectMovilCompleto}>
             <Select<number | null>
               valor={decanatoFiltro}
               opciones={[
@@ -447,7 +442,7 @@ export function ComunicadosSeccion({ estado, onEstado }: ComunicadosSeccionProps
           </View>
         ) : null}
         {carrerasFiltroDisponibles.length > 0 ? (
-          <View style={estilos.selectCarrera}>
+          <View style={esDesktop ? estilos.selectCarrera : estilos.selectMovil}>
             <Select<number | null>
               valor={carreraFiltro}
               opciones={[
@@ -465,7 +460,7 @@ export function ComunicadosSeccion({ estado, onEstado }: ComunicadosSeccionProps
             />
           </View>
         ) : null}
-        <View style={[estilos.selectTrimestre, !esDesktop && estilos.selectMovil]}>
+        <View style={esDesktop ? estilos.selectTrimestre : estilos.selectMovil}>
           <Select<TrimestreSegmentacion | ''>
             valor={trimestreFiltro}
             opciones={TRIMESTRES_COLA}
@@ -475,11 +470,6 @@ export function ComunicadosSeccion({ estado, onEstado }: ComunicadosSeccionProps
             titulo="Trimestre"
           />
         </View>
-        {!query.isPending && !query.isError ? (
-          <ThemedText variant="caption" tone="secondary" style={estilos.totalCola}>
-            {etiquetaTotal}
-          </ThemedText>
-        ) : null}
       </View>
 
       {query.isPending ? (
@@ -892,11 +882,6 @@ const estilos = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.bg.canvas,
   },
-  totalCola: {
-    fontVariant: ['tabular-nums'],
-    marginLeft: 'auto',
-    flexShrink: 0,
-  },
   filtros: {
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.sm,
@@ -937,11 +922,17 @@ const estilos = StyleSheet.create({
   selectTrimestre: { minWidth: 160, maxWidth: 220, flexShrink: 1 },
   selectEstado: { minWidth: 170, maxWidth: 220, flexShrink: 1 },
   selectCategoria: { minWidth: 160, maxWidth: 220, flexShrink: 1 },
-  /** Estado + Categoría comparten fila en móvil; el 48% fuerza el wrap de Decanato. */
+  /** Pares en móvil (Estado+Categoría y Carrera+Trimestre) al 50 % real. */
   selectMovil: {
     flexBasis: '48%',
     flexGrow: 1,
     flexShrink: 1,
+    minWidth: 0,
+  },
+  /** Decanato (solo ADMIN) ocupa su propia fila en móvil para no desalinear Carrera+Trimestre. */
+  selectMovilCompleto: {
+    flexBasis: '100%',
+    flexGrow: 1,
     minWidth: 0,
   },
   contenido: {
