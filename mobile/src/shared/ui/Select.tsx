@@ -20,6 +20,8 @@ export type IconoOpcionSelect = ComponentType<{
 export interface OpcionSelect<T extends string | number | null> {
   valor: T;
   etiqueta: string;
+  /** Texto secundario a la derecha (p. ej. el conteo de usuarios del rol). */
+  detalle?: string;
   icono?: IconoOpcionSelect;
 }
 
@@ -182,7 +184,11 @@ export function Select<T extends string | number | null>({
                     <Pressable
                       key={String(opcion.valor)}
                       accessibilityRole="button"
-                      accessibilityLabel={opcion.etiqueta}
+                      accessibilityLabel={
+                        opcion.detalle
+                          ? `${opcion.etiqueta}, ${opcion.detalle}`
+                          : opcion.etiqueta
+                      }
                       accessibilityState={{ selected: activa }}
                       onPress={() => {
                         onChange(opcion.valor);
@@ -190,6 +196,7 @@ export function Select<T extends string | number | null>({
                       }}
                       style={({ pressed }) => [
                         estilos.opcion,
+                        opcion.detalle !== undefined && estilos.opcionConDetalle,
                         activa && estilos.opcionActiva,
                         pressed && estilos.presionada,
                       ]}>
@@ -204,9 +211,21 @@ export function Select<T extends string | number | null>({
                         variant="bodySm"
                         weight={activa ? 'semibold' : 'medium'}
                         numberOfLines={2}
-                        style={[estilos.opcionTexto, activa && estilos.opcionTextoActivo]}>
+                        style={[
+                          estilos.opcionTexto,
+                          opcion.detalle !== undefined && estilos.opcionTextoConDetalle,
+                          activa && estilos.opcionTextoActivo,
+                        ]}>
                         {opcion.etiqueta}
                       </ThemedText>
+                      {opcion.detalle !== undefined ? (
+                        <ThemedText
+                          variant="caption"
+                          tone="secondary"
+                          style={estilos.opcionDetalle}>
+                          {opcion.detalle}
+                        </ThemedText>
+                      ) : null}
                     </Pressable>
                   );
                 })}
@@ -285,7 +304,17 @@ const estilos = StyleSheet.create({
     borderColor: colors.brand.primary,
     borderWidth: 2,
   },
+  /** Con conteo: texto a la izquierda y cifra tabular a la derecha. */
+  opcionConDetalle: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
   opcionTexto: { textAlign: 'center' },
+  opcionTextoConDetalle: { flex: 1, textAlign: 'left' },
+  opcionDetalle: {
+    fontVariant: ['tabular-nums'],
+  },
   opcionTextoActivo: { color: colors.brand.primary },
   sinResultados: {
     paddingVertical: spacing.xl,
