@@ -12,11 +12,11 @@ import { volverA } from '@/shared/lib/navegacion';
 import { aplanarPaginas } from '@/shared/lib/paginar';
 import { colors, layout, spacing } from '@/shared/ui';
 import {
-  CargandoSeccion,
   EmptyState,
   HeaderTab,
   SectionHeader,
   Select,
+  SkeletonGroup,
   ThemedButton,
   ThemedText,
   ThemedView,
@@ -30,6 +30,10 @@ import {
   type CategoriaFiltro,
 } from '@/features/calendario/categorias-evento';
 import { HojaEvento } from '@/features/calendario/components/HojaEvento';
+import {
+  SkeletonListaProximos,
+  SkeletonProximoEvento,
+} from '@/features/calendario/components/SkeletonProximoEvento';
 import { TarjetaProximoEvento } from '@/features/calendario/components/TarjetaProximoEvento';
 import type { Evento } from '@/features/calendario/types';
 
@@ -109,7 +113,9 @@ export default function ListadoEventosScreen() {
       </View>
 
       {porVentana.isPending ? (
-        <CargandoSeccion />
+        <View style={estilos.contenido}>
+          <SkeletonListaProximos filas={4} />
+        </View>
       ) : porVentana.isError ? (
         <ThemedView variant="base" style={estilos.centro}>
           <ThemedText tone="secondary">No se pudo cargar la lista de eventos.</ThemedText>
@@ -168,9 +174,9 @@ export default function ListadoEventosScreen() {
           }
           ListFooterComponent={
             porVentana.isFetchingNextPage ? (
-              <ThemedText variant="caption" tone="tertiary" style={estilos.footer}>
-                Cargando más eventos...
-              </ThemedText>
+              <SkeletonGroup label="Cargando más eventos" style={estilos.pie}>
+                <SkeletonProximoEvento compacta />
+              </SkeletonGroup>
             ) : null
           }
           onEndReached={() => paginar()}
@@ -267,6 +273,9 @@ const estilos = StyleSheet.create({
   },
   footer: {
     textAlign: 'center',
+    paddingVertical: spacing.lg,
+  },
+  pie: {
     paddingVertical: spacing.lg,
   },
 });

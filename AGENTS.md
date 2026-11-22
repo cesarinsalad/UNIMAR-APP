@@ -80,6 +80,7 @@ npm run test:db             # integration RLS; se salta si Supabase no está arr
 - Comunicados vs Avisos de Decanato: el toggle vive en Detalles (solo al crear, solo `COMUNICADOR`); ambos se guardan como borrador. El comunicado normal se notifica/destaca por audiencia pero lo lee toda la comunidad y requiere revisión; el aviso solo lo leen estudiantes del decanato emisor, el autor lo publica directo desde Gestión y caduca a los 14 días. La gestión y visibilidad de avisos están reservadas al decanato emisor: `ADMIN` no los ve, ni los mide ni los gestiona. La RLS y no el cliente decide la visibilidad; el tipo/emisor son inmutables. Ambos admiten segmentación jerárquica de 3 niveles (`Decanato → Carreras → Trimestre/Egresados`, niveles 2 y 3 opcionales; `COMUNICADO` controla notificación/carrusel/alcance y `AVISO_DECANATO` restringe también lectura RLS; catálogo en `GET /api/v1/carreras`). `eventos` conserva segmentación únicamente por decanato (`SelectorAudiencia.tsx`).
 - Path alias: `@/*` → `./src/*` (tsconfig + jest moduleNameMapper ambos, order importa en jest).
 - Validación de UI en cliente: espejo de los schemas Zod del BFF (fallar antes de llegar al 400).
+- Carga inicial: skeletons reutilizables de `mobile/src/shared/ui/skeletons/` (primitivos) + siluetas por feature junto al componente que imitan. Refrescos con `RefreshControl`, mutaciones con spinner de botón y paginación con pie skeleton. Reglas en `STYLE.md` §5; no volver a introducir spinners/texto "Cargando..." para cargas de contenido.
 
 ## Quirks de herramientas
 

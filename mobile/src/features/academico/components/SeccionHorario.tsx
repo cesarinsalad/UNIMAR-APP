@@ -25,7 +25,6 @@ import Animated, {
 import { colors, radius, spacing, touchTarget } from '@/shared/ui';
 import {
   Card,
-  CargandoSeccion,
   EmptyState,
   PressableScale,
   ThemedButton,
@@ -44,6 +43,7 @@ import {
   obtenerVentanaHorarioDia,
 } from '../horario-bloques';
 import { GrillaDia } from './GrillaDia';
+import { SkeletonHorario } from './SkeletonHorario';
 import type { MateriaActualDTO } from '../types';
 
 /** Silencio tras el último evento de scroll para dar la hoja por asentada en web. */
@@ -311,9 +311,9 @@ export function SeccionHorario({
 
   if (isPending) {
     return (
-      <EstadoLocal>
-        <CargandoSeccion />
-      </EstadoLocal>
+      <ThemedView variant="base" style={estilos.esqueleto}>
+        <SkeletonHorario />
+      </ThemedView>
     );
   }
 
@@ -564,6 +564,12 @@ const estilos = StyleSheet.create({
   scroll: {
     paddingHorizontal: spacing.lg,
     gap: spacing.md,
+  },
+  esqueleto: {
+    flex: 1,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.md,
+    backgroundColor: colors.bg.canvas,
   },
   estado: {
     flex: 1,

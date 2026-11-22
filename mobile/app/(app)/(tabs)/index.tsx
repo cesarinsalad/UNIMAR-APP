@@ -11,14 +11,12 @@ import { ArrowRightIcon } from 'phosphor-react-native';
 
 import { aplanarPaginas } from '@/shared/lib/paginar';
 import { useRefrescarQueries } from '@/shared/lib/useRefrescarQueries';
-import { colors, layout, radius, spacing } from '@/shared/ui';
+import { colors, layout, spacing } from '@/shared/ui';
 import {
   EmptyState,
   HeaderTab,
   PressableScale,
   SectionHeader,
-  Skeleton,
-  SkeletonGroup,
   ThemedText,
   ThemedView,
 } from '@/shared/ui';
@@ -28,11 +26,14 @@ import { clasesDeDia, resumenSemanaClases } from '@/features/academico/clases-de
 import { ProximaClaseCard } from '@/features/academico/components/ProximaClaseCard';
 import { AgendaDia } from '@/features/academico/components/AgendaDia';
 import { AgendaLibreCard } from '@/features/academico/components/AgendaLibreCard';
+import { SkeletonAgendaDia } from '@/features/academico/components/SkeletonAgendaDia';
+import { SkeletonProximaClase } from '@/features/academico/components/SkeletonProximaClase';
 import { useMaterias } from '@/features/academico/hooks/useMaterias';
 import { claveDia, desdeClave, ventanaDias } from '@/features/calendario/calendario-calculo';
 import { TarjetaProximoEvento } from '@/features/calendario/components/TarjetaProximoEvento';
 import { useAgenda } from '@/features/calendario/hooks/useAgenda';
 import { NoticiaCard } from '@/features/comunicaciones/components/NoticiaCard';
+import { SkeletonNoticiasCarrusel } from '@/features/comunicaciones/components/SkeletonNoticiasCarrusel';
 import { useComunicadosFeed } from '@/features/comunicaciones/hooks/useComunicadosFeed';
 import { useSesionStore } from '@/features/identidad/store/sesion.store';
 
@@ -143,9 +144,7 @@ export default function HomeScreen() {
 
         {/* ── Próxima clase (tarjeta estrella) ── */}
         {materias.isPending ? (
-          <SkeletonGroup label="Cargando próxima clase">
-            <Skeleton style={estilos.skeletonHero} />
-          </SkeletonGroup>
+          <SkeletonProximaClase />
         ) : (
           <ProximaClaseCard
             clase={clase}
@@ -178,9 +177,7 @@ export default function HomeScreen() {
             }
           />
           {materias.isPending ? (
-            <SkeletonGroup label="Cargando agenda de hoy">
-              <Skeleton style={estilos.skeletonAgenda} />
-            </SkeletonGroup>
+            <SkeletonAgendaDia />
           ) : (
             <>
               {clases.length > 0 ? (
@@ -242,12 +239,7 @@ export default function HomeScreen() {
             }
           />
           {feed.isPending ? (
-            <View style={estilos.noticiasCargando}>
-              <SkeletonGroup label="Cargando noticias" style={estilos.noticias}>
-                <Skeleton style={estilos.skeletonNoticia} />
-                <Skeleton style={estilos.skeletonNoticia} />
-              </SkeletonGroup>
-            </View>
+            <SkeletonNoticiasCarrusel />
           ) : noticias.length === 0 ? (
             <EmptyState
               title="Sin noticias por ahora"
@@ -303,23 +295,9 @@ const estilos = StyleSheet.create({
   },
   seccion: { gap: spacing.md },
   listaEventos: { gap: spacing.sm },
-  noticiasCargando: { overflow: 'hidden' },
   noticias: {
     flexDirection: 'row',
     gap: spacing.md,
-  },
-  skeletonHero: {
-    height: 172,
-    borderRadius: radius.card,
-  },
-  skeletonAgenda: {
-    height: 132,
-    borderRadius: radius.card,
-  },
-  skeletonNoticia: {
-    width: 240,
-    height: 204,
-    borderRadius: radius.card,
   },
   enlace: { color: colors.brand.primary },
   enlaceFila: {

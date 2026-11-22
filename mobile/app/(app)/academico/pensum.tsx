@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { Stack } from 'expo-router';
 import { ArrowLeftIcon } from 'phosphor-react-native';
 
@@ -9,6 +9,7 @@ import {
   particionarMaterias,
 } from '@/features/academico/helpers';
 import { PensumSection } from '@/features/academico/components/PensumSection';
+import { SkeletonPensum } from '@/features/academico/components/SkeletonPensum';
 import { useMaterias } from '@/features/academico/hooks/useMaterias';
 import { usePensum } from '@/features/academico/hooks/usePensum';
 import { usePerfil } from '@/features/academico/hooks/usePerfil';
@@ -47,9 +48,9 @@ export default function PensumScreen() {
       </View>
 
       {pensum.isPending || perfil.isPending ? (
-        <EstadoCentrado>
-          <ActivityIndicator color={colors.brand.primary} />
-        </EstadoCentrado>
+        <View style={estilos.esqueleto}>
+          <SkeletonPensum />
+        </View>
       ) : pensum.isError || perfil.isError || !pensum.data ? (
         <EstadoCentrado gap>
           <ThemedText variant="subtitle" weight="semibold">
@@ -97,6 +98,11 @@ const estilos = StyleSheet.create({
   },
   cabecera: {
     gap: spacing.sm,
+  },
+  esqueleto: {
+    flex: 1,
+    paddingTop: spacing.md + 40 + spacing.sm,
+    paddingHorizontal: spacing.lg,
   },
   scroll: {
     paddingHorizontal: spacing.lg,

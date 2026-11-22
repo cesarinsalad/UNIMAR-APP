@@ -16,6 +16,7 @@ import { useMutacionEvento } from '../hooks/useMutacionEvento';
 import { useParticipacion } from '../hooks/useParticipacion';
 import type { Evento } from '../types';
 import { colorBarra, horaRango } from './TarjetaProximoEvento';
+import { SkeletonHojaEvento } from './SkeletonHojaEvento';
 import { useSesionStore } from '@/features/identidad/store/sesion.store';
 import { ApiError } from '@/shared/api/axios';
 import {
@@ -74,7 +75,7 @@ function Contenido({ eventoId, cerrar }: ContenidoProps) {
   const router = useRouter();
   const query = useEventoDetalle(eventoId);
 
-  if (query.isPending) return <Estado mensaje="Cargando evento…" />;
+  if (query.isPending) return <SkeletonHojaEvento />;
   if (query.isError || !query.data) {
     return (
       <Estado

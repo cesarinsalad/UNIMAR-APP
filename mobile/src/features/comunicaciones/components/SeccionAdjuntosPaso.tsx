@@ -11,6 +11,7 @@ import {
 } from 'phosphor-react-native';
 
 import { Card } from '@/shared/ui/Card';
+import { SkeletonAdjuntos } from './SkeletonAdjuntos';
 import { ThemedText } from '@/shared/ui/ThemedText';
 import { colors, radius, spacing } from '@/shared/ui/theme';
 import {
@@ -148,9 +149,7 @@ export function SeccionAdjuntosPaso({
       </View>
 
       {cargandoExistentes ? (
-        <ThemedText variant="caption" tone="secondary">
-          Cargando adjuntos…
-        </ThemedText>
+        <SkeletonAdjuntos filas={2} />
       ) : null}
 
       {visibles.map((adjunto) => {

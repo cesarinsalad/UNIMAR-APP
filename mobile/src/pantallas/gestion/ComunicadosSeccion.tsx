@@ -71,6 +71,8 @@ import {
   ModalConfirmacion,
   SkeletonCard,
   SkeletonGroup,
+  SkeletonLista,
+  SkeletonTabla,
   Select,
   TextoError,
   ThemedButton,
@@ -541,9 +543,11 @@ export function ComunicadosSeccion({ estado, onEstado }: ComunicadosSeccionProps
             }
             ListFooterComponent={
               query.isFetchingNextPage ? (
-                <ThemedText variant="caption" tone="tertiary" style={estilos.footer}>
-                  Cargando más...
-                </ThemedText>
+                <SkeletonGroup
+                  label="Cargando más comunicados"
+                  style={estilos.pie}>
+                  <SkeletonCard largo={2} />
+                </SkeletonGroup>
               ) : null
             }
             onEndReached={() => {
@@ -857,14 +861,20 @@ function PuntosTres() {
 
 /** Cargando marcado por estructura (~cards listado), no texto plano. */
 function EsqueletoCola({ esDesktop }: { esDesktop: boolean }) {
-  return (
-    <SkeletonGroup
+  return esDesktop ? (
+    <SkeletonTabla
+      filas={6}
+      columnas={5}
       label="Cargando cola de comunicados"
-      style={esDesktop ? estilos.contenidoTabla : estilos.contenido}>
-      {(esDesktop ? [0, 1, 2, 3, 4, 5] : [0, 1, 2]).map((f) => (
-        <SkeletonCard key={f} largo={esDesktop ? 3 : 2} />
-      ))}
-    </SkeletonGroup>
+      style={estilos.contenidoTabla}
+    />
+  ) : (
+    <SkeletonLista
+      tipo="tarjeta"
+      filas={3}
+      label="Cargando cola de comunicados"
+      style={estilos.contenido}
+    />
   );
 }
 
@@ -1021,6 +1031,9 @@ const estilos = StyleSheet.create({
   },
   footer: {
     textAlign: 'center',
+    paddingVertical: spacing.lg,
+  },
+  pie: {
     paddingVertical: spacing.lg,
   },
 });

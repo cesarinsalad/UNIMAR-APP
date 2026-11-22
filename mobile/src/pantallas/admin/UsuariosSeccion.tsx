@@ -39,6 +39,7 @@ import {
   Select,
   SkeletonCard,
   SkeletonGroup,
+  SkeletonTabla,
   TablaDatos,
   TextoError,
   ThemedButton,
@@ -327,11 +328,20 @@ export function UsuariosSeccion({
         </View>
 
         {query.isPending ? (
-          <SkeletonGroup label="Cargando usuarios" style={estilos.esqueleto}>
-            {(esDesktop ? [0, 1, 2, 3, 4] : [0, 1, 2]).map((idx) => (
-              <SkeletonCard key={idx} largo={esDesktop ? 3 : 2} />
-            ))}
-          </SkeletonGroup>
+          esDesktop ? (
+            <SkeletonTabla
+              filas={6}
+              columnas={5}
+              label="Cargando usuarios"
+              style={estilos.esqueleto}
+            />
+          ) : (
+            <SkeletonGroup label="Cargando usuarios" style={estilos.esqueleto}>
+              {[0, 1, 2].map((idx) => (
+                <SkeletonCard key={idx} largo={2} />
+              ))}
+            </SkeletonGroup>
+          )
         ) : query.isError ? (
           <EstadoCentrado gap>
             <TextoError>No pudimos cargar el listado de usuarios.</TextoError>

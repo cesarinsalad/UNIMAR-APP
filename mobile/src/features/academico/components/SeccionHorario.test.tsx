@@ -1,5 +1,5 @@
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
-import { StyleSheet } from 'react-native';
+import { ActivityIndicator, StyleSheet } from 'react-native';
 
 import { ALTO_HOJA_SIN_CLASES } from '../horario-bloques';
 import type { MateriaActualDTO } from '../types';
@@ -352,6 +352,35 @@ describe('SeccionHorario — tira semanal y jornada recortada', () => {
 
     act(() => pestanaPorDia(arbol, 'Jueves').props.onPress());
     expect(altoDeLaHoja(arbol)).toBeGreaterThan(ALTO_HOJA_SIN_CLASES);
+
+    act(() => arbol.unmount());
+  });
+});
+
+describe('SeccionHorario — carga inicial', () => {
+  it('pinta la silueta del horario y no un spinner', () => {
+    let arbol!: ReactTestRenderer;
+    act(() => {
+      arbol = create(
+        <SeccionHorario
+          actuales={[]}
+          isPending
+          isError={false}
+          isRefetching={false}
+          onRefetch={jest.fn()}
+          paddingBottom={104}
+        />,
+      );
+    });
+
+    expect(
+      arbol.root.findAll(
+        (nodo) =>
+          typeof nodo.type === 'string' &&
+          nodo.props.accessibilityLabel === 'Cargando tu horario',
+      ),
+    ).toHaveLength(1);
+    expect(arbol.root.findAllByType(ActivityIndicator)).toHaveLength(0);
 
     act(() => arbol.unmount());
   });

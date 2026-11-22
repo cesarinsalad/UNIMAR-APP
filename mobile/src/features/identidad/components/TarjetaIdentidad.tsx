@@ -1,12 +1,12 @@
 import { Fragment } from 'react';
-import { ActivityIndicator, Image, StyleSheet, View } from 'react-native';
+import { Image, StyleSheet, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { GraduationCapIcon, IdentificationBadgeIcon } from 'phosphor-react-native';
 
 import IsotipoUnimar from '../../../../assets/images/unimar/isotipo-blanco.png';
 
 import { colors, elevation, radius, spacing } from '@/shared/ui';
-import { ThemedText } from '@/shared/ui';
+import { Skeleton, ThemedText } from '@/shared/ui';
 import { aRomano, etiquetaEstatus, formatoCedula, inicialesDe } from '../carnet-helpers';
 import { etiquetaRol } from '../etiquetas-rol';
 import type { Rol } from '../types';
@@ -137,10 +137,9 @@ export function TarjetaIdentidad({
                 {carrera}
               </ThemedText>
             ) : cargando ? (
-              <ActivityIndicator
-                size="small"
-                color={colors.text.onPrimary}
-                style={estilos.cargando}
+              <Skeleton
+                color="rgba(255,255,255,0.35)"
+                style={estilos.cargandoLinea}
               />
             ) : error ? (
               <ThemedText variant="caption" tone="onPrimary" style={estilos.avisoError}>
@@ -251,8 +250,9 @@ const estilos = StyleSheet.create({
   carrera: {
     opacity: 0.86,
   },
-  cargando: {
-    alignSelf: 'flex-start',
+  cargandoLinea: {
+    width: '58%',
+    height: 12,
     marginTop: spacing.xs,
   },
   avisoError: {

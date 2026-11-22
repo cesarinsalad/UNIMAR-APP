@@ -1,0 +1,11 @@
+export { Skeleton } from './Skeleton';
+export { SkeletonCirculo } from './SkeletonCirculo';
+export { SkeletonCard } from './SkeletonCard';
+export { SkeletonDetalle } from './SkeletonDetalle';
+export { SkeletonFila, type IconoSkeletonFila } from './SkeletonFila';
+export { SkeletonFormulario } from './SkeletonFormulario';
+export { SkeletonGroup } from './SkeletonGroup';
+export { SkeletonLista } from './SkeletonLista';
+export { SkeletonMedia } from './SkeletonMedia';
+export { SkeletonTabla } from './SkeletonTabla';
+export { SkeletonTexto } from './SkeletonTexto';

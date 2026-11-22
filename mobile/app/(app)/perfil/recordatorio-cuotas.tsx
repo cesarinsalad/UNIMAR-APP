@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { ActivityIndicator, Platform, ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { Platform, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { Stack } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
@@ -26,6 +26,7 @@ import {
   BotonCircular,
   Card,
   EstadoCentrado,
+  SkeletonFormulario,
   ThemedButton,
   ThemedText,
   ThemedView,
@@ -68,9 +69,13 @@ export default function RecordatorioCuotasScreen() {
           </ThemedText>
         </EstadoCentrado>
       ) : preferencias.isPending ? (
-        <EstadoCentrado a11yLabel="Cargando recordatorios de cuotas">
-          <ActivityIndicator color={colors.brand.primary} />
-        </EstadoCentrado>
+        <View style={estilos.esqueleto}>
+          <SkeletonFormulario
+            campos={2}
+            tarjetas={2}
+            label="Cargando recordatorios de cuotas"
+          />
+        </View>
       ) : preferencias.isError ? (
         <EstadoCentrado gap>
           <ThemedText variant="subtitle" weight="semibold" style={estilos.textoCentrado}>
@@ -237,6 +242,11 @@ const estilos = StyleSheet.create({
   scroll: {
     paddingHorizontal: layout.screenPadding,
     gap: spacing.lg,
+  },
+  esqueleto: {
+    flex: 1,
+    paddingHorizontal: layout.screenPadding,
+    paddingTop: spacing.md + 40 + spacing.sm,
   },
   cabecera: {
     gap: spacing.sm,

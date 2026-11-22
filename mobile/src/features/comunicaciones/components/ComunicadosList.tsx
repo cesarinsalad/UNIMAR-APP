@@ -8,11 +8,18 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { colors, layout, spacing } from '@/shared/ui';
-import { ThemedButton, ThemedText, ThemedView } from '@/shared/ui';
+import {
+  SkeletonCard,
+  SkeletonGroup,
+  ThemedButton,
+  ThemedText,
+  ThemedView,
+} from '@/shared/ui';
 import type { Comunicado } from '../types';
 import { useComunicadosFeed } from '../hooks/useComunicadosFeed';
 import { aplanarPaginas } from '@/shared/lib/paginar';
 import { ComunicadoCard } from './ComunicadoCard';
+import { SkeletonFeed } from './SkeletonFeed';
 
 export function ComunicadosList() {
   const query = useComunicadosFeed();
@@ -21,11 +28,7 @@ export function ComunicadosList() {
   const comunicados = aplanarPaginas(query.data?.pages);
 
   if (query.isPending) {
-    return (
-      <EstadoCentrado>
-        <ThemedText tone="secondary">Cargando comunicados...</ThemedText>
-      </EstadoCentrado>
-    );
+    return <SkeletonFeed style={styles.contenido} />;
   }
 
   if (query.isError) {
@@ -106,9 +109,9 @@ function Separador() {
 
 function PieDePagina() {
   return (
-    <ThemedText variant="caption" tone="tertiary" style={styles.footer}>
-      Cargando más...
-    </ThemedText>
+    <SkeletonGroup label="Cargando más comunicados">
+      <SkeletonCard largo={2} />
+    </SkeletonGroup>
   );
 }
 

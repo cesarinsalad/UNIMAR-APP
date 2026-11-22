@@ -1,5 +1,4 @@
 import {
-  ActivityIndicator,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -11,6 +10,7 @@ import { ArrowLeftIcon } from 'phosphor-react-native';
 
 import { DetalleMateriaActual } from '@/features/academico/components/DetalleMateriaActual';
 import { DetalleMateriaHistorica } from '@/features/academico/components/DetalleMateriaHistorica';
+import { SkeletonDetalleMateria } from '@/features/academico/components/SkeletonDetalleMateria';
 import { useMateriaDetalle } from '@/features/academico/hooks/useMateriaDetalle';
 import type { MateriaDTO } from '@/features/academico/types';
 import { volverA } from '@/shared/lib/navegacion';
@@ -44,9 +44,9 @@ export default function MateriaDetalleScreen() {
       </View>
 
       {query.isPending ? (
-        <EstadoCentrado a11yLabel="Cargando la materia">
-          <ActivityIndicator color={colors.brand.primary} />
-        </EstadoCentrado>
+        <View style={estilos.esqueleto}>
+          <SkeletonDetalleMateria />
+        </View>
       ) : query.isError ? (
         <EstadoCentrado gap>
           <ThemedText variant="subtitle" weight="semibold">
@@ -140,6 +140,11 @@ const estilos = StyleSheet.create({
   scroll: {
     paddingHorizontal: spacing.lg,
     gap: spacing.md,
+  },
+  esqueleto: {
+    flex: 1,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.md + 40 + spacing.sm,
   },
   cabecera: {
     gap: spacing.sm,

@@ -24,6 +24,10 @@ import { accionesPermitidasEvento } from '@/features/calendario/hooks/eventos-pe
 import { useEventosListado } from '@/features/calendario/hooks/useEventosListado';
 import { useMutacionEvento } from '@/features/calendario/hooks/useMutacionEvento';
 import { colorBarra, horaRango } from '@/features/calendario/components/TarjetaProximoEvento';
+import {
+  SkeletonListaProximos,
+  SkeletonProximoEvento,
+} from '@/features/calendario/components/SkeletonProximoEvento';
 import { clasificarEventoVisual } from '@/features/calendario/colores-evento';
 import { PALETA_CALENDARIO_UNIMAR } from '@/shared/ui/theme';
 import { useDecanatos } from '@/features/identidad/hooks/useDecanatos';
@@ -43,7 +47,6 @@ import {
   MenuAcciones,
   ModalConfirmacion,
   Select,
-  SkeletonCard,
   SkeletonGroup,
   TextoError,
   ThemedButton,
@@ -332,9 +335,11 @@ export function EventosSeccion({ modo, onModo }: EventosSeccionProps) {
             }
             ListFooterComponent={
               porVentana.isFetchingNextPage ? (
-                <ThemedText variant="caption" tone="tertiary" style={estilos.footer}>
-                  Cargando más eventos...
-                </ThemedText>
+                <SkeletonGroup
+                  label="Cargando más eventos"
+                  style={estilos.pie}>
+                  <SkeletonProximoEvento compacta />
+                </SkeletonGroup>
               ) : null
             }
             onEndReached={paginar}
@@ -592,13 +597,11 @@ function PuntosTres() {
 /** Cargando marcado por estructura (~cards), no texto plano. */
 function EsqueletoEventos({ esDesktop }: { esDesktop: boolean }) {
   return (
-    <SkeletonGroup
+    <SkeletonListaProximos
+      filas={esDesktop ? 5 : 3}
       label="Cargando lista de eventos"
-      style={esDesktop ? estilos.contenidoTabla : estilos.contenido}>
-      {(esDesktop ? [0, 1, 2, 3, 4] : [0, 1, 2]).map((f) => (
-        <SkeletonCard key={f} />
-      ))}
-    </SkeletonGroup>
+      style={esDesktop ? estilos.contenidoTabla : estilos.contenido}
+    />
   );
 }
 
@@ -733,6 +736,9 @@ const estilos = StyleSheet.create({
   enVuelo: { opacity: 0.55 },
   footer: {
     textAlign: 'center',
+    paddingVertical: spacing.lg,
+  },
+  pie: {
     paddingVertical: spacing.lg,
   },
 });

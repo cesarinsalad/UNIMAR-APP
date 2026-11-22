@@ -14,10 +14,12 @@ import { volverA } from '@/shared/lib/navegacion';
 import { aplanarPaginas } from '@/shared/lib/paginar';
 import { colors, spacing } from '@/shared/ui';
 import {
-  CargandoSeccion,
   EmptyState,
   HeaderTab,
   Select,
+  SkeletonFila,
+  SkeletonGroup,
+  SkeletonLista,
   ThemedButton,
   ThemedText,
   ThemedView,
@@ -65,7 +67,14 @@ export default function ListadoNoticiasScreen() {
       </View>
 
       {feed.isPending ? (
-        <CargandoSeccion />
+        <SkeletonLista
+          filas={5}
+          tipo="fila"
+          icono="cuadrado"
+          lineas={2}
+          label="Cargando noticias"
+          style={[estilos.contenido, estilos.esqueleto]}
+        />
       ) : feed.isError ? (
         <ThemedView variant="base" style={estilos.centro}>
           <ThemedText tone="secondary">No se pudo cargar la lista de noticias.</ThemedText>
@@ -115,7 +124,11 @@ export default function ListadoNoticiasScreen() {
             />
           }
           ListFooterComponent={
-            feed.isFetchingNextPage ? <ThemedText variant="caption" tone="tertiary" style={estilos.footer}>Cargando más...</ThemedText> : null
+            feed.isFetchingNextPage ? (
+              <SkeletonGroup label="Cargando más noticias" style={estilos.pie}>
+                <SkeletonFila icono="ninguno" lineas={1} />
+              </SkeletonGroup>
+            ) : null
           }
           onEndReached={() => {
             if (feed.hasNextPage && !feed.isFetchingNextPage) {
@@ -167,6 +180,12 @@ const estilos = StyleSheet.create({
   },
   contenido: {
     paddingHorizontal: spacing.lg,
+  },
+  esqueleto: {
+    paddingTop: spacing.md,
+  },
+  pie: {
+    paddingVertical: spacing.lg,
   },
   centro: {
     flex: 1,

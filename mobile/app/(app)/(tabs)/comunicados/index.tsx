@@ -12,7 +12,6 @@ import { ArrowRightIcon } from 'phosphor-react-native';
 import { aplanarPaginas } from '@/shared/lib/paginar';
 import { colors, layout, spacing } from '@/shared/ui';
 import {
-  CargandoSeccion,
   EmptyState,
   HeaderTab,
   PressableScale,
@@ -25,6 +24,7 @@ import { useSesionStore } from '@/features/identidad/store/sesion.store';
 import { useComunicadosFeed } from '@/features/comunicaciones/hooks/useComunicadosFeed';
 import { seleccionarParaCarrusel } from '@/features/comunicaciones/carrusel';
 import { NoticiaCompacta } from '@/features/comunicaciones/components/NoticiaCompacta';
+import { SkeletonFeed } from '@/features/comunicaciones/components/SkeletonFeed';
 import { CarruselNoticias } from '@/features/comunicaciones/components/CarruselNoticias';
 import { EventoAgendaCard } from '@/features/calendario/components/EventoAgendaCard';
 import { DIAS_DISCOVERY, ventanaDias } from '@/features/calendario/calendario-calculo';
@@ -129,7 +129,7 @@ export default function ComunicadosScreen() {
 
         {/* ── Carrusel destacadas ── */}
         {feed.isPending ? (
-          <CargandoSeccion />
+          <SkeletonFeed tarjetas={2} />
         ) : carrusel.length > 0 ? (
           <CarruselNoticias comunicados={carrusel} />
         ) : (

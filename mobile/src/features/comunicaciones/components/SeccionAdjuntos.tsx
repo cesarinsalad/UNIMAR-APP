@@ -7,6 +7,7 @@ import { tieneErroresAdjunto, validarAdjunto } from '../hooks/formulario';
 import { useAdjuntos, useEliminarAdjunto, useSubirAdjunto } from '../hooks/useAdjuntos';
 import { ApiError } from '@/shared/api/axios';
 import { ModalConfirmacion } from '@/shared/ui/ModalConfirmacion';
+import { SkeletonAdjuntos } from './SkeletonAdjuntos';
 import { ThemedButton } from '@/shared/ui/ThemedButton';
 import { ThemedText } from '@/shared/ui/ThemedText';
 import { ThemedView } from '@/shared/ui/ThemedView';
@@ -127,9 +128,7 @@ export function SeccionAdjuntos({
       </View>
 
       {adjuntos.isPending ? (
-        <ThemedText variant="caption" tone="tertiary">
-          Cargando adjuntos...
-        </ThemedText>
+        <SkeletonAdjuntos />
       ) : lista.length === 0 ? (
         <ThemedText variant="caption" tone="tertiary">
           {puedeEditar

@@ -113,3 +113,19 @@ La aplicación prescinde de divisiones rígidas o líneas negras, generando estr
 * **Escala Tonal:** Diferenciar fondo principal (`bg/canvas #F8F9FA`) de contenedores superpuestos (`bg/surface #FFFFFF`) y superficies tintadas (`brand/surface-blue #EBF2FA`) alterando la luminosidad, en lugar de usar trazos sólidos.
 
 * **Iluminación Realista:** Las tarjetas y botones principales logran un efecto tridimensional sutil combinando el resplandor claro en el borde superior con la sombra direccional en el inferior. Las separaciones de secciones se logran mediante el contraste tonal de estos fondos.
+
+## 5. Carga y Skeletons
+
+La carga inicial se comunica con **estructura**, no con spinners ni texto "Cargando...". El sistema vive en `mobile/src/shared/ui/skeletons/` y se re-exporta desde `@/shared/ui`; las siluetas específicas acompañan al componente que imitan (`SkeletonHorario`, `SkeletonFeed`, `SkeletonProximoEvento`...).
+
+* **Primitivos compartidos:** `Skeleton` (bloque), `SkeletonTexto`, `SkeletonMedia`, `SkeletonCirculo`, `SkeletonFila`, `SkeletonCard`, `SkeletonLista`, `SkeletonDetalle`, `SkeletonFormulario` y `SkeletonTabla`.
+
+* **Regla de alcance:** el skeleton aplica solo a la **primera carga** (`isPending`) y, como pie discreto, a la **paginación** (`isFetchingNextPage`). Los refrescos (`isRefetching`) siguen con `RefreshControl`; las mutaciones y guardados usan el spinner de `ThemedButton`; las fotos/avatares que cargan dentro de una tarjeta ya visible conservan su placeholder local.
+
+* **Una región, un anuncio:** toda silueta se envuelve en `SkeletonGroup` con un `label` descriptivo ("Cargando tu horario", "Cargando noticias"...). Los placeholders individuales quedan ocultos a lectores de pantalla y comparten un único pulso de opacidad.
+
+* **Silueta = layout final:** la silueta debe replicar la forma y el alto del contenido real (mismas columnas, misma portada, mismos gaps) para que la llegada de los datos no mueva la pantalla. Cuando cambie el componente real, se actualiza su silueta en el mismo commit.
+
+* **Frontera:** los primitivos son de `shared`; las siluetas de dominio viven en `features/<modulo>/components/` y ninguna feature importa las de otra. `pantallas` puede componer ambas.
+
+* **Motion reducido:** el pulso se detiene con `useMovimientoReducido` (lectura de `AccessibilityInfo`); no hay que añadir guards por pantalla. En Jest la silueta queda estática para no dejar loops de `Animated` abiertos.

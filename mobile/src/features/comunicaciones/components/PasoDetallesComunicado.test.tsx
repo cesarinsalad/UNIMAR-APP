@@ -2,7 +2,8 @@ import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
 import { PasoDetallesComunicado } from './PasoDetallesComunicado';
 
-// Skeleton usa useReducedMotion de Reanimated: en Jest no hay worklets.
+// Los skeletons leen AccessibilityInfo (sin Reanimated), pero el paso monta
+// PressableScale: en Jest no hay worklets, así que el mock sigue siendo local.
 jest.mock('react-native-reanimated', () => ({
   __esModule: true,
   default: { View: () => null },

@@ -1,6 +1,5 @@
 import { Fragment, useMemo } from 'react';
 import {
-  ActivityIndicator,
   FlatList,
   RefreshControl,
   StyleSheet,
@@ -14,6 +13,7 @@ import {
   EmptyState,
   SeparadorFino,
   Skeleton,
+  SkeletonFila,
   SkeletonGroup,
   ThemedButton,
   ThemedText,
@@ -231,16 +231,9 @@ function SeparadorGrupo() {
 
 function PieDePagina() {
   return (
-    <View
-      accessible
-      accessibilityRole="progressbar"
-      accessibilityLabel="Cargando más novedades"
-      style={estilos.pie}>
-      <ActivityIndicator size="small" color={colors.brand.primary} />
-      <ThemedText variant="caption" tone="secondary">
-        Cargando más novedades…
-      </ThemedText>
-    </View>
+    <SkeletonGroup label="Cargando más novedades" style={estilos.pie}>
+      <SkeletonFila icono="ninguno" lineas={1} />
+    </SkeletonGroup>
   );
 }
 
@@ -282,11 +275,8 @@ const estilos = StyleSheet.create({
     paddingHorizontal: spacing.lg,
   },
   pie: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.sm,
     paddingVertical: spacing.xl,
+    paddingHorizontal: spacing.lg,
   },
   esqueletoChip: {
     width: 48,

@@ -1,6 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -35,6 +34,10 @@ import {
   type PaginadorMesesHandle,
 } from '@/features/calendario/components/PaginadorMeses';
 import { HojaEvento } from '@/features/calendario/components/HojaEvento';
+import {
+  SkeletonListaProximos,
+  SkeletonProximoEvento,
+} from '@/features/calendario/components/SkeletonProximoEvento';
 import { TarjetaProximoEvento } from '@/features/calendario/components/TarjetaProximoEvento';
 import { colors, layout, radius, spacing, type TipoEventoCalendario } from '@/shared/ui';
 import {
@@ -45,6 +48,7 @@ import {
   PALETA_CALENDARIO_UNIMAR,
   PressableScale,
   SectionHeader,
+  SkeletonGroup,
   ThemedButton,
   ThemedText,
 } from '@/shared/ui';
@@ -367,9 +371,7 @@ export default function CalendarioScreen() {
           </View>
         ) : null}
         {agenda.isPending ? (
-          <EstadoCentrado>
-            <ActivityIndicator color={colors.brand.primary} />
-          </EstadoCentrado>
+          <SkeletonListaProximos filas={3} style={estilos.listaProximos} />
         ) : agenda.isError ? (
           <EstadoCentrado gap>
             <ThemedText tone="secondary">No se pudo cargar la agenda.</ThemedText>
@@ -413,9 +415,9 @@ export default function CalendarioScreen() {
         )}
 
         {agenda.isFetchingNextPage ? (
-          <ThemedText variant="caption" tone="tertiary" style={estilos.footer}>
-            Cargando más...
-          </ThemedText>
+          <SkeletonGroup label="Cargando más eventos" style={estilos.pie}>
+            <SkeletonProximoEvento compacta />
+          </SkeletonGroup>
         ) : null}
       </ScrollView>
 
@@ -590,6 +592,9 @@ const estilos = StyleSheet.create({
   },
   footer: {
     textAlign: 'center',
+    paddingVertical: spacing.lg,
+  },
+  pie: {
     paddingVertical: spacing.lg,
   },
 });

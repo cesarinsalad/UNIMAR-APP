@@ -1,5 +1,4 @@
 import {
-  ActivityIndicator,
   Image,
   Platform,
   Pressable,
@@ -17,6 +16,7 @@ import { fuenteImagen } from '@/features/comunicaciones/api/adjuntos.api';
 import { CuerpoMarkdown } from '@/features/comunicaciones/components/CuerpoMarkdown';
 import { SeccionAdjuntos } from '@/features/comunicaciones/components/SeccionAdjuntos';
 import { SeccionInteres } from '@/features/comunicaciones/components/SeccionInteres';
+import { SkeletonComunicadoDetalle } from '@/features/comunicaciones/components/SkeletonComunicadoDetalle';
 import { estadoCargaPortada } from '@/features/comunicaciones/helpers';
 import {
   etiquetaLecturas,
@@ -60,9 +60,9 @@ export default function ComunicadoDetalleScreen() {
       <Stack.Screen options={{ headerShown: false }} />
 
       {query.isPending ? (
-        <EstadoCentrado>
-          <ActivityIndicator color={colors.brand.primary} />
-        </EstadoCentrado>
+        <View style={estilos.esqueleto}>
+          <SkeletonComunicadoDetalle />
+        </View>
       ) : query.isError ? (
         <EstadoCentrado gap>
           <ThemedText variant="subtitle" weight="semibold">
@@ -369,6 +369,11 @@ const estilos = StyleSheet.create({
     paddingTop: 64,
     paddingBottom: layout.bottomTabInset,
     gap: spacing.lg,
+  },
+  esqueleto: {
+    flex: 1,
+    paddingHorizontal: spacing.lg,
+    paddingTop: 64,
   },
   // Documento centrado en desktop (maxWidth editorial); en móvil la
   // ventana es más angosta y el estilo no cambia nada.

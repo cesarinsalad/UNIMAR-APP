@@ -1,6 +1,5 @@
 import { useEffect, useRef } from 'react';
 import {
-  ActivityIndicator,
   Animated,
   Easing,
   Modal,
@@ -19,6 +18,7 @@ import {
 } from '../hooks/estadisticas';
 import type { Comunicado } from '../types';
 import { AnilloPorcentaje } from './estadisticas/AnilloPorcentaje';
+import { SkeletonEstadisticas } from './SkeletonEstadisticas';
 import { useMovimientoReducido } from '@/shared/ui/useMovimientoReducido';
 import { ThemedButton } from '@/shared/ui/ThemedButton';
 import { ThemedText } from '@/shared/ui/ThemedText';
@@ -164,12 +164,7 @@ export function ModalEstadisticasComunicado({ comunicado, onCerrar }: Props) {
               </View>
 
               {comunicado === null ? null : estadisticas.isPending ? (
-                <View style={estilos.estado}>
-                  <ActivityIndicator color={colors.brand.primary} />
-                  <ThemedText variant="caption" tone="secondary">
-                    Cargando estadísticas...
-                  </ThemedText>
-                </View>
+                <SkeletonEstadisticas />
               ) : estadisticas.isError ? (
                 <View style={estilos.estado}>
                   <ThemedText variant="bodySm" weight="semibold">

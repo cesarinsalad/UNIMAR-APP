@@ -2,7 +2,6 @@ import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 
 import { colors, spacing } from '@/shared/ui';
 import {
-  CargandoSeccion,
   EmptyState,
   SectionHeader,
   ThemedButton,
@@ -13,6 +12,7 @@ import type { GrupoAno, MateriasParticionadas } from '../helpers';
 import { AcordeonAno } from './AcordeonAno';
 import { LeyendaActivo } from './LeyendaActivo';
 import { MateriaActualCard } from './MateriaActualCard';
+import { SkeletonNotas } from './SkeletonNotas';
 
 export interface SeccionNotasProps {
   particion: MateriasParticionadas;
@@ -39,9 +39,9 @@ export function SeccionNotas({
 }: SeccionNotasProps) {
   if (isPending) {
     return (
-      <EstadoLocal>
-        <CargandoSeccion />
-      </EstadoLocal>
+      <ThemedView variant="base" style={estilos.esqueleto}>
+        <SkeletonNotas />
+      </ThemedView>
     );
   }
 
@@ -139,6 +139,12 @@ function EstadoLocal({
 const estilos = StyleSheet.create({
   scroll: {
     paddingHorizontal: spacing.lg,
+  },
+  esqueleto: {
+    flex: 1,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.md,
+    backgroundColor: colors.bg.canvas,
   },
   bloqueAno: {
     marginTop: spacing.lg,

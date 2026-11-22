@@ -41,6 +41,7 @@ import {
   BotonCircular,
   Card,
   SelectTrigger,
+  SkeletonFormulario,
   TextField,
   ThemedButton,
   ThemedText,
@@ -190,9 +191,16 @@ export default function FormularioEventoScreen() {
 
   if (esEdicion && detalle.isPending) {
     return (
-      <ThemedView variant="base" style={estilos.centro}>
-        <ThemedText tone="secondary">Cargando evento...</ThemedText>
-      </ThemedView>
+      <View style={estilos.safe}>
+        <Stack.Screen options={{ headerShown: false }} />
+        <View style={estilos.esqueleto}>
+          <SkeletonFormulario
+            campos={4}
+            tarjetas={2}
+            label="Cargando evento"
+          />
+        </View>
+      </View>
     );
   }
 
@@ -515,6 +523,11 @@ const estilos = StyleSheet.create({
     padding: spacing.xl,
   },
   scroll: {
+    padding: spacing.lg,
+    gap: spacing.lg,
+  },
+  esqueleto: {
+    flex: 1,
     padding: spacing.lg,
     gap: spacing.lg,
   },

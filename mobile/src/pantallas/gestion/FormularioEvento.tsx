@@ -37,6 +37,7 @@ import {
   Card,
   Select,
   SelectTrigger,
+  SkeletonFormulario,
   TextField,
   ThemedButton,
   ThemedText,
@@ -221,8 +222,14 @@ export function FormularioEvento({
 
   if (esEdicion && detalle.isPending) {
     return (
-      <ThemedView variant="base" style={estilos.centro}>
-        <ThemedText tone="secondary">Cargando evento...</ThemedText>
+      <ThemedView variant="base" style={estilos.pane}>
+        <View style={estilos.esqueleto}>
+          <SkeletonFormulario
+            campos={4}
+            tarjetas={2}
+            label="Cargando evento"
+          />
+        </View>
       </ThemedView>
     );
   }
@@ -545,6 +552,13 @@ const estilos = StyleSheet.create({
   scroll: {
     padding: spacing.lg,
     gap: spacing.lg,
+    width: '100%',
+    maxWidth: layout.maxContentWidth,
+    alignSelf: 'center',
+  },
+  esqueleto: {
+    flex: 1,
+    padding: spacing.lg,
     width: '100%',
     maxWidth: layout.maxContentWidth,
     alignSelf: 'center',

@@ -5,6 +5,7 @@ import { ArrowLeftIcon } from 'phosphor-react-native';
 
 import { useComunicadoDetalle } from '@/features/comunicaciones/hooks/useComunicadoDetalle';
 import { AsistenteComunicado } from '@/features/comunicaciones/components/AsistenteComunicado';
+import { SkeletonFormulario } from '@/shared/ui';
 import { volverA } from '@/shared/lib/navegacion';
 import { BotonCircular } from '@/shared/ui/BotonCircular';
 import { ThemedButton } from '@/shared/ui/ThemedButton';
@@ -33,7 +34,13 @@ export default function FormularioComunicadoScreen() {
         </View>
         <View style={estilos.centro}>
           {detalle.isPending ? (
-            <ThemedText tone="secondary">Cargando comunicado…</ThemedText>
+            <View style={estilos.esqueleto}>
+              <SkeletonFormulario
+                campos={3}
+                tarjetas={2}
+                label="Cargando comunicado"
+              />
+            </View>
           ) : (
             <>
               <ThemedText tone="secondary" style={estilos.mensaje}>
@@ -87,6 +94,9 @@ const estilos = StyleSheet.create({
     justifyContent: 'center',
     padding: spacing.xl,
     gap: spacing.lg,
+  },
+  esqueleto: {
+    alignSelf: 'stretch',
   },
   mensaje: {
     textAlign: 'center',
