@@ -363,8 +363,8 @@ export function AlertasSeccion() {
               </View>
 
               <View style={estilos.bloqueVistaPrevia}>
-                <ThemedText variant="caption" weight="semibold" tone="secondary">
-                  VISTA PREVIA PARA LA COMUNIDAD
+                <ThemedText variant="bodySm" weight="medium">
+                  Vista previa para la comunidad
                 </ThemedText>
                 <BannerAlertaUrgente
                   alertas={[vistaPrevia]}
