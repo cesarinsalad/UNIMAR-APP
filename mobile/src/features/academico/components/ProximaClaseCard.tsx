@@ -3,11 +3,11 @@ import { Animated, Easing, Image, Pressable, StyleSheet, View } from 'react-nati
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import {
-  ArrowUpRightIcon,
   CalendarBlankIcon,
   CaretRightIcon,
   ClockIcon,
   MapPinIcon,
+  MapTrifoldIcon,
   UserIcon,
   WarningCircleIcon,
 } from 'phosphor-react-native';
@@ -257,10 +257,9 @@ export function ProximaClaseCard({
                 <ThemedText variant="caption" weight="semibold" tone="onPrimary" numberOfLines={1}>
                   {aula}
                 </ThemedText>
-                <ArrowUpRightIcon
-                  size={12}
+                <MapTrifoldIcon
+                  size={13}
                   color={colors.text.onPrimary}
-                  weight="bold"
                   style={estilos.iconoEnlace}
                 />
               </Pressable>

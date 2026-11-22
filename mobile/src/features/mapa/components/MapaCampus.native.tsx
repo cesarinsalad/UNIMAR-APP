@@ -421,99 +421,102 @@ export function MapaCampus({
 
         {/* Etiquetas vectoriales en GPU con anticolisión y halo blanco limpio */}
         <GeoJSONSource id="etiquetas-source" data={GEOJSON_ETIQUETAS}>
-          {filtroTipos ? (
-            <Layer
-              id="etiquetas-filtradas"
-              type="symbol"
-              minzoom={16}
-              filter={['all', filtroTipos, ['!=', ['get', 'id'], idOculto]]}
-              layout={{
-                'text-field': ['get', 'etiqueta'],
-                'text-font': ['NotoSans-Bold'],
-                'text-size': 11.5,
-                'text-max-width': 9,
-                'text-anchor': 'center',
-                'text-justify': 'center',
-                'text-padding': 6,
-                'text-allow-overlap': false,
-                'symbol-sort-key': ['get', 'tier'],
-              }}
-              paint={{
-                'text-color': '#0F172A',
-                'text-halo-color': 'rgba(255, 255, 255, 0.96)',
-                'text-halo-width': 2.2,
-              }}
-            />
-          ) : (
-            <>
-              <Layer
-                id="etiquetas-tier-1"
-                type="symbol"
-                minzoom={16}
-                filter={['all', ['==', ['get', 'tier'], 1], ['!=', ['get', 'id'], idOculto]]}
-                layout={{
-                  'text-field': ['get', 'etiqueta'],
-                  'text-font': ['NotoSans-Bold'],
-                  'text-size': 12,
-                  'text-max-width': 9,
-                  'text-anchor': 'center',
-                  'text-justify': 'center',
-                  'text-padding': 8,
-                  'text-allow-overlap': false,
-                  'symbol-sort-key': 1,
-                }}
-                paint={{
-                  'text-color': '#0F172A',
-                  'text-halo-color': 'rgba(255, 255, 255, 0.96)',
-                  'text-halo-width': 2.2,
-                }}
-              />
-              <Layer
-                id="etiquetas-tier-2"
-                type="symbol"
-                minzoom={17.9}
-                filter={['all', ['==', ['get', 'tier'], 2], ['!=', ['get', 'id'], idOculto]]}
-                layout={{
-                  'text-field': ['get', 'etiqueta'],
-                  'text-font': ['NotoSans-Regular'],
-                  'text-size': 11,
-                  'text-max-width': 9,
-                  'text-anchor': 'center',
-                  'text-justify': 'center',
-                  'text-padding': 6,
-                  'text-allow-overlap': false,
-                  'symbol-sort-key': 2,
-                }}
-                paint={{
-                  'text-color': '#1E293B',
-                  'text-halo-color': 'rgba(255, 255, 255, 0.94)',
-                  'text-halo-width': 2,
-                }}
-              />
-              <Layer
-                id="etiquetas-tier-3"
-                type="symbol"
-                minzoom={18.8}
-                filter={['all', ['==', ['get', 'tier'], 3], ['!=', ['get', 'id'], idOculto]]}
-                layout={{
-                  'text-field': ['get', 'etiqueta'],
-                  'text-font': ['NotoSans-Regular'],
-                  'text-size': 10.5,
-                  'text-max-width': 9,
-                  'text-anchor': 'center',
-                  'text-justify': 'center',
-                  'text-padding': 5,
-                  'text-allow-overlap': false,
-                  'symbol-sort-key': 3,
-                }}
-                paint={{
-                  'text-color': '#1E293B',
-                  'text-halo-color': 'rgba(255, 255, 255, 0.94)',
-                  'text-halo-width': 1.8,
-                }}
-              />
-            </>
-          )}
+          <Layer
+            id="etiquetas-filtradas"
+            type="symbol"
+            minzoom={16}
+            filter={
+              filtroTipos
+                ? ['all', filtroTipos, ['!=', ['get', 'id'], idOculto]]
+                : ['==', ['get', 'id'], '__none__']
+            }
+            layout={{
+              visibility: filtroTipos ? 'visible' : 'none',
+              'text-field': ['get', 'etiqueta'],
+              'text-font': ['NotoSans-Bold'],
+              'text-size': 11.5,
+              'text-max-width': 9,
+              'text-anchor': 'center',
+              'text-justify': 'center',
+              'text-padding': 6,
+              'text-allow-overlap': false,
+              'symbol-sort-key': ['get', 'tier'],
+            }}
+            paint={{
+              'text-color': '#0F172A',
+              'text-halo-color': 'rgba(255, 255, 255, 0.96)',
+              'text-halo-width': 2.2,
+            }}
+          />
+          <Layer
+            id="etiquetas-tier-1"
+            type="symbol"
+            minzoom={16}
+            filter={['all', ['==', ['get', 'tier'], 1], ['!=', ['get', 'id'], idOculto]]}
+            layout={{
+              visibility: filtroTipos ? 'none' : 'visible',
+              'text-field': ['get', 'etiqueta'],
+              'text-font': ['NotoSans-Bold'],
+              'text-size': 12,
+              'text-max-width': 9,
+              'text-anchor': 'center',
+              'text-justify': 'center',
+              'text-padding': 8,
+              'text-allow-overlap': false,
+              'symbol-sort-key': 1,
+            }}
+            paint={{
+              'text-color': '#0F172A',
+              'text-halo-color': 'rgba(255, 255, 255, 0.96)',
+              'text-halo-width': 2.2,
+            }}
+          />
+          <Layer
+            id="etiquetas-tier-2"
+            type="symbol"
+            minzoom={17.9}
+            filter={['all', ['==', ['get', 'tier'], 2], ['!=', ['get', 'id'], idOculto]]}
+            layout={{
+              visibility: filtroTipos ? 'none' : 'visible',
+              'text-field': ['get', 'etiqueta'],
+              'text-font': ['NotoSans-Regular'],
+              'text-size': 11,
+              'text-max-width': 9,
+              'text-anchor': 'center',
+              'text-justify': 'center',
+              'text-padding': 6,
+              'text-allow-overlap': false,
+              'symbol-sort-key': 2,
+            }}
+            paint={{
+              'text-color': '#1E293B',
+              'text-halo-color': 'rgba(255, 255, 255, 0.94)',
+              'text-halo-width': 2,
+            }}
+          />
+          <Layer
+            id="etiquetas-tier-3"
+            type="symbol"
+            minzoom={18.8}
+            filter={['all', ['==', ['get', 'tier'], 3], ['!=', ['get', 'id'], idOculto]]}
+            layout={{
+              visibility: filtroTipos ? 'none' : 'visible',
+              'text-field': ['get', 'etiqueta'],
+              'text-font': ['NotoSans-Regular'],
+              'text-size': 10.5,
+              'text-max-width': 9,
+              'text-anchor': 'center',
+              'text-justify': 'center',
+              'text-padding': 5,
+              'text-allow-overlap': false,
+              'symbol-sort-key': 3,
+            }}
+            paint={{
+              'text-color': '#1E293B',
+              'text-halo-color': 'rgba(255, 255, 255, 0.94)',
+              'text-halo-width': 1.8,
+            }}
+          />
         </GeoJSONSource>
 
         {/* Único marcador destacado para el lugar seleccionado */}

@@ -71,7 +71,7 @@ export function DetalleMateriaActual({ materia }: { materia: MateriaActualDTO })
               key={`${franja.dia_semana}-${franja.hora_inicio}`}
               icono={CalendarBlankIcon}
               etiqueta={nombreDia(franja.dia_semana)}
-              valor={`${franja.aula} · ${franja.hora_inicio}–${franja.hora_fin}`}
+              valor={`${franja.hora_inicio}–${franja.hora_fin}`}
               aulaEnMapa={franja.aula}
             />
           ))
@@ -85,7 +85,7 @@ export function DetalleMateriaActual({ materia }: { materia: MateriaActualDTO })
             <FilaInfo
               icono={MapPinIcon}
               etiqueta="Aula"
-              valor={materia.aula}
+              valor=""
               aulaEnMapa={materia.aula}
             />
           </>
@@ -196,7 +196,7 @@ function FilaInfo({
   icono: React.ComponentType<{ size: number; color: string }>;
   etiqueta: string;
   valor: string;
-  /** Código de aula: añade el enlace "Ver en mapa" al final de la fila. */
+  /** Código de aula: convierte el aula en un enlace directo al mapa. */
   aulaEnMapa?: string;
 }) {
   return (
@@ -205,22 +205,33 @@ function FilaInfo({
       <ThemedText variant="caption" tone="secondary" style={estilos.etiquetaInfo}>
         {etiqueta}
       </ThemedText>
-      <ThemedText variant="bodySm" weight="medium" numberOfLines={1} style={estilos.valorInfo}>
-        {valor}
-      </ThemedText>
       {aulaEnMapa ? (
-        <Pressable
-          accessibilityRole="link"
-          accessibilityLabel={`Ver aula ${aulaEnMapa} en el mapa`}
-          onPress={() => router.push(hrefMapa({ aula: aulaEnMapa }))}
-          hitSlop={8}
-          style={estilos.enlaceMapa}>
-          <MapTrifoldIcon size={16} color={colors.brand.primary} />
-          <ThemedText variant="caption" weight="semibold" style={estilos.textoEnlaceMapa}>
-            Mapa
-          </ThemedText>
-        </Pressable>
-      ) : null}
+        <View style={estilos.valorEnlaceContenedor}>
+          <Pressable
+            accessibilityRole="link"
+            accessibilityLabel={`Ver aula ${aulaEnMapa} en el mapa`}
+            onPress={() => router.push(hrefMapa({ aula: aulaEnMapa }))}
+            hitSlop={8}
+            style={({ pressed }) => [
+              estilos.enlaceAula,
+              pressed && estilos.enlaceAulaPresionado,
+            ]}>
+            <ThemedText variant="bodySm" weight="semibold" style={estilos.textoEnlaceAula}>
+              {aulaEnMapa}
+            </ThemedText>
+            <MapTrifoldIcon size={15} color={colors.brand.primary} />
+          </Pressable>
+          {valor ? (
+            <ThemedText variant="bodySm" weight="medium" numberOfLines={1} style={estilos.valorSufijo}>
+              {` · ${valor}`}
+            </ThemedText>
+          ) : null}
+        </View>
+      ) : (
+        <ThemedText variant="bodySm" weight="medium" numberOfLines={1} style={estilos.valorInfo}>
+          {valor}
+        </ThemedText>
+      )}
     </View>
   );
 }
@@ -317,11 +328,25 @@ const estilos = StyleSheet.create({
   valorInfo: {
     flex: 1,
   },
-  enlaceMapa: {
+  valorEnlaceContenedor: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.xs,
-    paddingVertical: spacing.xs,
   },
-  textoEnlaceMapa: { color: colors.brand.primary },
+  enlaceAula: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingVertical: 2,
+  },
+  enlaceAulaPresionado: {
+    opacity: 0.65,
+  },
+  textoEnlaceAula: {
+    color: colors.brand.primary,
+    textDecorationLine: 'underline',
+  },
+  valorSufijo: {
+    flexShrink: 1,
+  },
 });
