@@ -17,6 +17,7 @@ function notificacion(id: string, fecha: Date): Notificacion {
     titulo: `Título ${id}`,
     cuerpo: 'Cuerpo',
     referenciaId: 'ref-1',
+    rolDestino: null,
     leida: false,
     createdAt: fecha.toISOString(),
   };

@@ -1,21 +1,32 @@
-import { useEffect } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Redirect, Stack, router, usePathname } from 'expo-router';
 
-import { useSesionStore } from '@/features/identidad/store/sesion.store';
+import { etiquetaRol } from '@/features/identidad/etiquetas-rol';
 import { usePermisos } from '@/features/identidad/hooks/usePermisos';
+import { useSesionStore } from '@/features/identidad/store/sesion.store';
+import { esRolWeb, type PerfilUsuario } from '@/features/identidad/types';
 import { RegistrarDispositivoBoot } from '@/features/notificaciones/components/RegistrarDispositivoBoot';
 import { CampanaConBadge } from '@/features/notificaciones/components/CampanaConBadge';
 import { useNoLeidas } from '@/features/notificaciones/hooks/useNoLeidas';
 import { EnDesarrollo } from '@/pantallas/EnDesarrollo';
-import { tomarRutaPendiente } from '@/shared/notifications/pendingLink';
+import { rutaInicioAutenticado } from '@/shared/lib/accesoWeb';
+import {
+  suscribirTapNotificacion,
+  tomarDestinoPendiente,
+  type DestinoPendiente,
+} from '@/shared/notifications/pendingLink';
 import { BarraInstitucional } from '@/shared/ui/BarraInstitucional';
-import { colors, radius, spacing } from '@/shared/ui';
+import { ModalConfirmacion, colors, radius, spacing } from '@/shared/ui';
 import { ThemedText } from '@/shared/ui/ThemedText';
 
 export default function AppLayout() {
   const token = useSesionStore((s) => s.token);
   const usuario = useSesionStore((s) => s.usuario);
+  const perfiles = useSesionStore((s) => s.perfiles);
+  const cargarPerfiles = useSesionStore((s) => s.cargarPerfiles);
+  const cambiarPerfil = useSesionStore((s) => s.cambiarPerfil);
+  const cambiandoPerfil = useSesionStore((s) => s.cambiandoPerfil);
   const permisos = usePermisos();
   const enDesarrollo = permisos.estaEnDesarrollo;
   const esAdminSistema = permisos.esAdminSistema;
@@ -35,17 +46,93 @@ export default function AppLayout() {
   // En la propia bandeja la campana se apuntaría a sí misma: se retira.
   const enNotificaciones = pathname.startsWith('/notificaciones');
 
+  const [cambioNotif, setCambioNotif] = useState<{
+    ruta: string;
+    perfilDestino: PerfilUsuario;
+  } | null>(null);
+
+  const estadoRef = useRef({
+    usuario,
+    perfiles,
+    enDesarrollo,
+    esAdminSistema,
+  });
+  estadoRef.current = { usuario, perfiles, enDesarrollo, esAdminSistema };
+
   useEffect(() => {
-    // Este layout solo está montado si hay sesión, así que al consumir la
-    // cola sabemos que la hidratación y el router ya están listos.
-    const ruta = tomarRutaPendiente();
-    // Los roles en desarrollo y ADMIN_SISTEMA no navegan a vistas de la app.
-    if (!ruta || enDesarrollo || esAdminSistema) return;
-    const t = setTimeout(() => {
-      router.push(ruta as Parameters<typeof router.push>[0]);
-    }, 0);
-    return () => clearTimeout(t);
-  }, [enDesarrollo, esAdminSistema]);
+    if (token && perfiles.length === 0) {
+      void cargarPerfiles();
+    }
+  }, [token, perfiles.length, cargarPerfiles]);
+
+  const procesarDestino = useCallback(
+    async (destino: DestinoPendiente) => {
+      const actual = estadoRef.current;
+      if (destino.rolDestino && destino.rolDestino !== actual.usuario?.rol) {
+        if (Platform.OS === 'web' && !esRolWeb(destino.rolDestino)) {
+          return;
+        }
+        const lista =
+          actual.perfiles.length > 0 ? actual.perfiles : await cargarPerfiles();
+        const perfilDestino = lista.find((p) => p.rol === destino.rolDestino);
+        if (
+          perfilDestino &&
+          (Platform.OS !== 'web' || esRolWeb(perfilDestino.rol))
+        ) {
+          setCambioNotif({ ruta: destino.ruta, perfilDestino });
+          return;
+        }
+      }
+      if (actual.enDesarrollo || actual.esAdminSistema) return;
+      setTimeout(() => {
+        router.push(destino.ruta as Parameters<typeof router.push>[0]);
+      }, 0);
+    },
+    [cargarPerfiles],
+  );
+
+  useEffect(() => {
+    const destino = tomarDestinoPendiente();
+    if (destino) {
+      void procesarDestino(destino);
+    }
+    return suscribirTapNotificacion((tap) => {
+      void procesarDestino(tap);
+    });
+  }, [procesarDestino]);
+
+  async function confirmarCambioPorNotificacion() {
+    if (!cambioNotif || cambiandoPerfil) return;
+    const { ruta, perfilDestino } = cambioNotif;
+    try {
+      await cambiarPerfil(perfilDestino.id);
+      setCambioNotif(null);
+      router.replace(
+        rutaInicioAutenticado(perfilDestino.rol, Platform.OS === 'web') as never,
+      );
+      setTimeout(() => {
+        router.push(ruta as Parameters<typeof router.push>[0]);
+      }, 0);
+    } catch {
+      setCambioNotif(null);
+    }
+  }
+
+  const modalCambioPerfil = (
+    <ModalConfirmacion
+      visible={cambioNotif !== null}
+      titulo={`Cambiar a perfil ${etiquetaRol(cambioNotif?.perfilDestino.rol)}`}
+      mensaje={`Esta notificación pertenece a tu perfil de ${etiquetaRol(cambioNotif?.perfilDestino.rol)}. ¿Cambiar ahora?`}
+      textoConfirmar="Cambiar"
+      cargando={cambiandoPerfil}
+      onConfirmar={() => {
+        void confirmarCambioPorNotificacion();
+      }}
+      onCancelar={() => {
+        if (!cambiandoPerfil) setCambioNotif(null);
+      }}
+    />
+  );
 
   if (!token) {
     return <Redirect href="/login" />;
@@ -53,7 +140,10 @@ export default function AppLayout() {
 
   if (enDesarrollo) {
     return usuario ? (
-      <EnDesarrollo rol={usuario.rol} nombre={usuario.nombre} />
+      <>
+        <EnDesarrollo rol={usuario.rol} nombre={usuario.nombre} />
+        {modalCambioPerfil}
+      </>
     ) : (
       <Redirect href="/login" />
     );
@@ -119,6 +209,7 @@ export default function AppLayout() {
           />
         </Stack>
       </View>
+      {modalCambioPerfil}
     </>
   );
 }

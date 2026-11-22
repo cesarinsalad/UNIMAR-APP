@@ -43,9 +43,9 @@ const ESTILOS_ROL: Record<Rol, { bg: string; border: string; texto: string }> = 
     texto: PALETA_ESTADO_PUBLICACION.ARCHIVADO.color,
   },
   ESTUDIANTE: {
-    bg: colors.bg.sunken,
-    border: colors.border.subtle,
-    texto: colors.text.primary,
+    bg: '#FFEDD5',
+    border: '#FDBA74',
+    texto: '#C2410C',
   },
 };
 

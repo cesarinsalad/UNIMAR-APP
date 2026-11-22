@@ -3,6 +3,7 @@ import {
   Image,
   KeyboardAvoidingView,
   Linking,
+  Platform,
   Pressable,
   StyleSheet,
   View,
@@ -13,7 +14,10 @@ import { Eye, EyeSlash } from 'phosphor-react-native';
 import { Card, TextField, ThemedButton, ThemedText } from '@/shared/ui';
 import { colors, radius, spacing } from '@/shared/ui';
 import { login as loginApi } from '@/features/identidad/api/auth.api';
-import { useSesionStore } from '@/features/identidad/store/sesion.store';
+import {
+  leerUltimoPerfil,
+  useSesionStore,
+} from '@/features/identidad/store/sesion.store';
 import { ApiError } from '@/shared/api/axios';
 import LoginLogo from '../../assets/images/unimar/logo-vertical-color.png';
 
@@ -36,8 +40,13 @@ export default function LoginScreen() {
     setCargando(true);
     setError(null);
     try {
-      const sesion = await loginApi(email.trim(), password);
-      await setSesion(sesion.token);
+      const emailLimpio = email.trim();
+      const ultimoPerfilId = await leerUltimoPerfil(emailLimpio);
+      const sesion = await loginApi(emailLimpio, password, {
+        perfilId: ultimoPerfilId ?? undefined,
+        soloWeb: Platform.OS === 'web',
+      });
+      await setSesion(sesion.token, null, sesion.perfiles, emailLimpio);
     } catch (e) {
       if (e instanceof ApiError) {
         if (e.status === 401) {

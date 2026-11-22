@@ -1,11 +1,12 @@
 import {
   CATALOGO_ROLES_INFO,
+  perfilesDesdeUsuarioAdmin,
   puedeCambiarRolDe,
   tieneErroresUsuarioAdmin,
   validarCrearUsuario,
   validarEditarUsuario,
 } from './admin-reglas';
-import { ROLES } from './types';
+import { ROLES, type UsuarioAdmin } from './types';
 
 describe('puedeCambiarRolDe', () => {
   it('impide cambiarse el rol a sí mismo pero permite editar a otros usuarios', () => {
@@ -15,16 +16,53 @@ describe('puedeCambiarRolDe', () => {
   });
 });
 
+describe('perfilesDesdeUsuarioAdmin', () => {
+  it('devuelve perfiles existentes o fallback desde rol principal', () => {
+    const conPerfiles: Pick<UsuarioAdmin, 'rol' | 'decanatoId' | 'perfiles'> = {
+      rol: 'COMUNICADOR',
+      decanatoId: 5,
+      perfiles: [
+        {
+          id: 'p1',
+          rol: 'COMUNICADOR',
+          decanatoId: 5,
+          decanatoNombre: 'Ingeniería y Afines',
+          carreraId: null,
+          trimestre: null,
+          esEgresado: false,
+          esPrincipal: true,
+        },
+        {
+          id: 'p2',
+          rol: 'ESTUDIANTE',
+          decanatoId: 6,
+          decanatoNombre: 'Postgrado',
+          carreraId: null,
+          trimestre: 2,
+          esEgresado: false,
+          esPrincipal: false,
+        },
+      ],
+    };
+    expect(perfilesDesdeUsuarioAdmin(conPerfiles)).toEqual([
+      { rol: 'COMUNICADOR', decanatoId: 5, esPrincipal: true },
+      { rol: 'ESTUDIANTE', decanatoId: 6, esPrincipal: false },
+    ]);
+  });
+});
+
 describe('validarCrearUsuario', () => {
-  it('acepta datos válidos con y sin decanato según el rol', () => {
+  it('acepta datos válidos con perfiles únicos y combinados', () => {
     expect(
       tieneErroresUsuarioAdmin(
         validarCrearUsuario({
           cedula: 'V-19000111',
           nombre: 'María Docente',
           email: 'maria@unimar.edu.ve',
-          rol: 'PROFESOR',
-          decanatoId: 5,
+          perfiles: [
+            { rol: 'PROFESOR', decanatoId: 5, esPrincipal: true },
+            { rol: 'ESTUDIANTE', decanatoId: 6, esPrincipal: false },
+          ],
         }),
       ),
     ).toBe(false);
@@ -35,38 +73,43 @@ describe('validarCrearUsuario', () => {
           cedula: '18765432',
           nombre: 'Luis Personal',
           email: '',
-          rol: 'PERSONAL',
-          decanatoId: null,
+          perfiles: [{ rol: 'PERSONAL', decanatoId: null, esPrincipal: true }],
         }),
       ),
     ).toBe(false);
   });
 
-  it('valida cédula, nombre, email y coherencia rol/decanato', () => {
+  it('valida cédula, nombre, email y coherencia decanal por cada rol', () => {
     const err = validarCrearUsuario({
       cedula: '12$',
       nombre: 'A',
       email: 'correo-malo',
-      rol: 'COMUNICADOR',
-      decanatoId: null,
+      perfiles: [
+        { rol: 'COMUNICADOR', decanatoId: null, esPrincipal: true },
+        { rol: 'PROFESOR', decanatoId: 5, esPrincipal: false },
+      ],
     });
 
     expect(err.cedula).toBeTruthy();
     expect(err.nombre).toBeTruthy();
     expect(err.email).toBeTruthy();
-    expect(err.decanatoId).toBeTruthy();
+    expect(err.decanatosPorRol?.COMUNICADOR).toBeTruthy();
+    expect(err.decanatosPorRol?.PROFESOR).toBeUndefined();
     expect(tieneErroresUsuarioAdmin(err)).toBe(true);
   });
 
-  it('rechaza decanato asignado a roles globales y barras en correo', () => {
+  it('rechaza combinar ADMIN_SISTEMA y decanato en roles globales', () => {
     const err = validarCrearUsuario({
       cedula: '20123456',
       nombre: 'Ana Admin',
       email: 'ana\\x@unimar.edu.ve',
-      rol: 'ADMIN',
-      decanatoId: 5,
+      perfiles: [
+        { rol: 'ADMIN', decanatoId: 5, esPrincipal: true },
+        { rol: 'ADMIN_SISTEMA', decanatoId: null, esPrincipal: false },
+      ],
     });
-    expect(err.decanatoId).toBeTruthy();
+    expect(err.decanatosPorRol?.ADMIN).toBeTruthy();
+    expect(err.perfiles).toBeTruthy();
     expect(err.email).toBeTruthy();
   });
 });
@@ -76,8 +119,7 @@ describe('validarEditarUsuario', () => {
     const err = validarEditarUsuario({
       nombre: 'Sofía Sistema',
       email: 'sofia.sistema@unimar.edu.ve',
-      rol: 'ADMIN_SISTEMA',
-      decanatoId: null,
+      perfiles: [{ rol: 'ADMIN_SISTEMA', decanatoId: null, esPrincipal: true }],
     });
     expect(tieneErroresUsuarioAdmin(err)).toBe(false);
   });

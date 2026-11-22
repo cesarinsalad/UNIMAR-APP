@@ -3,6 +3,7 @@ import { ActivityIndicator, Platform, ScrollView, StyleSheet, Switch, View } fro
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
+  ArrowsLeftRightIcon,
   BellIcon,
   BookBookmarkIcon,
   CaretRightIcon,
@@ -15,6 +16,8 @@ import {
 
 import { api } from '@/shared/api/axios';
 import { aRomano, etiquetaEstatus, formatoCedula } from '@/features/identidad/carnet-helpers';
+import { SelectorPerfilSheet } from '@/features/identidad/components/SelectorPerfilSheet';
+import { etiquetaRol } from '@/features/identidad/etiquetas-rol';
 import { usePermisos } from '@/features/identidad/hooks/usePermisos';
 import { usePreferencias } from '@/features/identidad/hooks/usePreferencias';
 import { descripcionRecordatorioCuotas } from '@/features/identidad/recordatorio-cuotas';
@@ -168,14 +171,24 @@ function TarjetaIdentidad({
   );
 }
 
-/** Accesos según rol: pénsum y recordatorios para estudiantes, consola para el staff. */
+/** Accesos según rol: pénsum, recordatorios, consola para staff y cambio de perfil. */
 function TarjetaAccesos() {
   const usuario = useSesionStore((s) => s.usuario);
+  const perfiles = useSesionStore((s) => s.perfiles);
   const permisos = usePermisos();
   const esEstudiante = usuario?.rol === 'ESTUDIANTE';
+  const tieneVariosPerfiles = perfiles.length > 1;
   const preferencias = usePreferencias(esEstudiante);
+  const [selectorAbierto, setSelectorAbierto] = useState(false);
 
-  if (!esEstudiante && !permisos.puedeCrearComunicado) return null;
+  if (!esEstudiante && !permisos.puedeCrearComunicado && !tieneVariosPerfiles) {
+    return null;
+  }
+
+  const perfilActivo = perfiles.find((p) =>
+    usuario?.perfil_id ? p.id === usuario.perfil_id : p.rol === usuario?.rol,
+  );
+  const descripcionPerfil = etiquetaRol(perfilActivo?.rol ?? usuario?.rol);
 
   return (
     <View style={estilos.seccion}>
@@ -207,7 +220,24 @@ function TarjetaAccesos() {
             onPress={() => router.push('/gestion' as never)}
           />
         ) : null}
+        {(esEstudiante || permisos.puedeCrearComunicado) && tieneVariosPerfiles ? (
+          <SeparadorFino />
+        ) : null}
+        {tieneVariosPerfiles ? (
+          <FilaIcono
+            titulo="Cambiar perfil"
+            descripcion={descripcionPerfil}
+            icono={<ArrowsLeftRightIcon size={20} color={colors.brand.primary} weight="duotone" />}
+            onPress={() => setSelectorAbierto(true)}
+          />
+        ) : null}
       </Card>
+      {tieneVariosPerfiles ? (
+        <SelectorPerfilSheet
+          abierto={selectorAbierto}
+          onCerrar={() => setSelectorAbierto(false)}
+        />
+      ) : null}
     </View>
   );
 }

@@ -1,10 +1,9 @@
 import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
-import { router } from 'expo-router';
 
 import { invalidarNotificaciones } from '@/features/notificaciones/api/notificaciones.api';
 import type { PushDataPayload } from '@/features/identidad/types';
-import { guardarRutaPendiente } from './pendingLink';
+import { emitirTapNotificacion, guardarRutaPendiente } from './pendingLink';
 import { rutaParaNotificacion } from './rutas';
 
 Notifications.setNotificationHandler({
@@ -23,13 +22,6 @@ export { rutaParaNotificacion } from './rutas';
 // del usuario. El primero que actúa fija la bandera.
 let rutaInicialConsumida = false;
 
-function navegarAPayload(payload: PushDataPayload | undefined): void {
-  const ruta = rutaParaNotificacion(payload?.tipo, payload?.referencia_id);
-  if (ruta) {
-    router.push(ruta as Parameters<typeof router.push>[0]);
-  }
-}
-
 export function registrarListenersPush(): () => void {
   // En web no hay push nativo: los listeners JS jamás dispararían.
   if (Platform.OS === 'web') return () => undefined;
@@ -43,11 +35,14 @@ export function registrarListenersPush(): () => void {
 
   const respondida = Notifications.addNotificationResponseReceivedListener((response) => {
     const data = response.notification.request.content.data as PushDataPayload | undefined;
-    const tieneRuta = rutaParaNotificacion(data?.tipo, data?.referencia_id) !== null;
-    if (tieneRuta) {
+    const ruta = rutaParaNotificacion(data?.tipo, data?.referencia_id);
+    if (ruta) {
       rutaInicialConsumida = true;
+      emitirTapNotificacion({
+        ruta,
+        rolDestino: data?.rol_destino ?? null,
+      });
     }
-    navegarAPayload(data);
     invalidarNotificaciones();
   });
 
@@ -77,7 +72,7 @@ export async function prepararRutaInicial(): Promise<void> {
   const ruta = rutaParaNotificacion(data?.tipo, data?.referencia_id);
   if (ruta) {
     rutaInicialConsumida = true;
-    guardarRutaPendiente(ruta);
+    guardarRutaPendiente(ruta, data?.rol_destino ?? null);
   }
 }
 

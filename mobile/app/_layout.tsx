@@ -8,7 +8,8 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { QueryClientProvider } from '@tanstack/react-query';
 
 import { useFonts } from 'expo-font';
-import { evaluarAccesoWeb } from '@/shared/lib/accesoWeb';
+import { evaluarAccesoWeb, primerPerfilWeb } from '@/shared/lib/accesoWeb';
+import { esRolWeb } from '@/features/identidad/types';
 import {
   estaOperacionBiometricaEnCurso,
   useSesionStore,
@@ -37,11 +38,18 @@ import {
 /** Resultado de la compuerta: qué renderiza el root en web. */
 type VistaWeb = 'normal' | 'soloMovil' | 'irGestion' | 'irAdmin';
 
-function usarPuertaWeb(): VistaWeb {
+function usarPuertaWeb(webVerificado: boolean): VistaWeb {
   const usuario = useSesionStore((s) => s.usuario);
+  const perfiles = useSesionStore((s) => s.perfiles);
+  const cambiandoPerfil = useSesionStore((s) => s.cambiandoPerfil);
   const rutaActual = usePathname();
   if (Platform.OS !== 'web') return 'normal';
-  switch (evaluarAccesoWeb(rutaActual, usuario?.rol ?? null)) {
+  if (cambiandoPerfil) return 'normal';
+  const rolActivo = usuario?.rol ?? null;
+  if (!webVerificado && rolActivo && !esRolWeb(rolActivo) && primerPerfilWeb(perfiles)) {
+    return 'normal';
+  }
+  switch (evaluarAccesoWeb(rutaActual, rolActivo)) {
     case 'bloquear':
       return 'soloMovil';
     case 'irGestion':
@@ -57,6 +65,7 @@ export default function RootLayout() {
   const hidratado = useSesionStore((s) => s.hidratado);
   const hydrate = useSesionStore((s) => s.hydrate);
   const [listenersActivos, setListenersActivos] = useState(false);
+  const [webVerificado, setWebVerificado] = useState(false);
   const [fuenteCargada] = useFonts({
     // TTFs locales (equivalentes a las variantes de @expo-google-fonts;
     // mismas keys para el theme). Viven en assets/ (no node_modules) para
@@ -104,11 +113,58 @@ export default function RootLayout() {
   // (useSesionStore + usePathname) y su orden de hooks debe ser estable en
   // todos los renders — abajo del return crasheaba con React #310 ("Rendered
   // more hooks than during the previous render") en cuanto hidrataba.
-  const puerta = usarPuertaWeb();
+  const puerta = usarPuertaWeb(webVerificado);
   const rutaActual = usePathname();
+  const token = useSesionStore((s) => s.token);
+  const usuario = useSesionStore((s) => s.usuario);
+  const cargarPerfiles = useSesionStore((s) => s.cargarPerfiles);
+  const cambiarPerfil = useSesionStore((s) => s.cambiarPerfil);
   const bloqueadoPorBiometria = useSesionStore((s) => s.bloqueadoPorBiometria);
   const rutaActualRef = useRef(rutaActual);
   rutaActualRef.current = rutaActual;
+
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    if (!token) {
+      setWebVerificado(false);
+      return;
+    }
+    if (!hidratado || !usuario) return;
+
+    if (esRolWeb(usuario.rol)) {
+      if (useSesionStore.getState().perfiles.length === 0 && !webVerificado) {
+        void cargarPerfiles();
+      }
+      if (!webVerificado) {
+        setWebVerificado(true);
+      }
+      return;
+    }
+
+    if (webVerificado) return;
+
+    let cancelado = false;
+    void (async () => {
+      try {
+        const actuales = useSesionStore.getState().perfiles;
+        const lista = actuales.length > 0 ? actuales : await cargarPerfiles();
+        const perfilWeb = primerPerfilWeb(lista);
+        if (perfilWeb && !cancelado) {
+          await cambiarPerfil(perfilWeb.id);
+        }
+      } catch {
+        // Ante error de red o cambio, cae a VistaSoloMovil sin reintentar en bucle.
+      } finally {
+        if (!cancelado) {
+          setWebVerificado(true);
+        }
+      }
+    })();
+
+    return () => {
+      cancelado = true;
+    };
+  }, [hidratado, token, usuario, webVerificado, cargarPerfiles, cambiarPerfil]);
 
   useEffect(() => {
     if (!hidratado || !fuenteCargada || bloqueadoPorBiometria) return;
@@ -147,7 +203,15 @@ export default function RootLayout() {
   const editorEnfocado =
     Platform.OS !== 'web' && !bloqueadoPorBiometria && rutaActual === '/comunicados/nuevo';
 
-  if (!hidratado || !fuenteCargada) {
+  // No mostrar "Solo móvil" en web mientras aún cargamos o activamos un perfil web.
+  const verificandoWeb =
+    Platform.OS === 'web' &&
+    Boolean(token) &&
+    Boolean(usuario) &&
+    !esRolWeb(usuario!.rol) &&
+    !webVerificado;
+
+  if (!hidratado || !fuenteCargada || verificandoWeb) {
     // Réplica del splash nativo (Expo Go no permite boot splash custom):
     // fondo azul corporativo + logo vertical blanco centrado.
     return (

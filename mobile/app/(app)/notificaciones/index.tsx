@@ -15,8 +15,12 @@ import {
   typography,
 } from '@/shared/ui';
 import { ApiError } from '@/shared/api/axios';
+import { rutaInicioAutenticado } from '@/shared/lib/accesoWeb';
 import { rutaParaNotificacion } from '@/shared/notifications';
 import { volverA } from '@/shared/lib/navegacion';
+import { etiquetaRol } from '@/features/identidad/etiquetas-rol';
+import { useSesionStore } from '@/features/identidad/store/sesion.store';
+import { esRolWeb, type PerfilUsuario } from '@/features/identidad/types';
 import { useNoLeidas } from '@/features/notificaciones/hooks/useNoLeidas';
 import { useMarcarLeida } from '@/features/notificaciones/hooks/useMarcarLeida';
 import { useMarcarTodasLeidas } from '@/features/notificaciones/hooks/useMarcarTodasLeidas';
@@ -48,10 +52,20 @@ export default function NotificacionesScreen() {
   const eliminar = useEliminarNotificaciones();
   const total = noLeidas.data?.total ?? 0;
 
+  const usuario = useSesionStore((s) => s.usuario);
+  const perfiles = useSesionStore((s) => s.perfiles);
+  const cargarPerfiles = useSesionStore((s) => s.cargarPerfiles);
+  const cambiarPerfil = useSesionStore((s) => s.cambiarPerfil);
+  const cambiandoPerfil = useSesionStore((s) => s.cambiandoPerfil);
+
   const [modoSeleccion, setModoSeleccion] = useState(false);
   const [seleccionadas, setSeleccionadas] = useState<Set<string>>(() => new Set());
   const [confirmarBorrado, setConfirmarBorrado] = useState(false);
   const [errorEliminacion, setErrorEliminacion] = useState<string | null>(null);
+  const [cambioPendiente, setCambioPendiente] = useState<{
+    ruta: string;
+    perfilDestino: PerfilUsuario;
+  } | null>(null);
 
   const notificaciones = useMemo(
     () => aplanarPaginas(bandeja.data?.pages),
@@ -96,13 +110,45 @@ export default function NotificacionesScreen() {
     volverA(ORIGEN_BANDEJA);
   }
 
-  function abrir(notificacion: Notificacion) {
+  async function abrir(notificacion: Notificacion) {
     if (!notificacion.leida) {
       marcarLeida.mutate(notificacion.id);
     }
     const ruta = rutaParaNotificacion(notificacion.tipo, notificacion.referenciaId);
-    if (ruta) {
-      router.push(ruta as Parameters<typeof router.push>[0]);
+    if (!ruta) return;
+
+    if (notificacion.rolDestino && notificacion.rolDestino !== usuario?.rol) {
+      if (Platform.OS === 'web' && !esRolWeb(notificacion.rolDestino)) {
+        return;
+      }
+      const lista = perfiles.length > 0 ? perfiles : await cargarPerfiles();
+      const perfilDestino = lista.find((p) => p.rol === notificacion.rolDestino);
+      if (
+        perfilDestino &&
+        (Platform.OS !== 'web' || esRolWeb(perfilDestino.rol))
+      ) {
+        setCambioPendiente({ ruta, perfilDestino });
+        return;
+      }
+    }
+
+    router.push(ruta as Parameters<typeof router.push>[0]);
+  }
+
+  async function confirmarCambioPerfil() {
+    if (!cambioPendiente || cambiandoPerfil) return;
+    const { ruta, perfilDestino } = cambioPendiente;
+    try {
+      await cambiarPerfil(perfilDestino.id);
+      setCambioPendiente(null);
+      router.replace(
+        rutaInicioAutenticado(perfilDestino.rol, Platform.OS === 'web') as never,
+      );
+      setTimeout(() => {
+        router.push(ruta as Parameters<typeof router.push>[0]);
+      }, 0);
+    } catch {
+      setCambioPendiente(null);
     }
   }
 
@@ -250,7 +296,9 @@ export default function NotificacionesScreen() {
       </View>
 
       <NotificacionesList
-        onAbrir={abrir}
+        onAbrir={(notif) => {
+          void abrir(notif);
+        }}
         modoSeleccion={modoSeleccion}
         seleccionadas={seleccionadas}
         onAlternarSeleccion={alternarSeleccion}
@@ -284,6 +332,18 @@ export default function NotificacionesScreen() {
         onConfirmar={() => void ejecutarEliminacion()}
         onCancelar={() => {
           if (!eliminar.isPending) setConfirmarBorrado(false);
+        }}
+      />
+
+      <ModalConfirmacion
+        visible={cambioPendiente !== null}
+        titulo={`Cambiar a perfil ${etiquetaRol(cambioPendiente?.perfilDestino.rol)}`}
+        mensaje={`Esta notificación pertenece a tu perfil de ${etiquetaRol(cambioPendiente?.perfilDestino.rol)}. ¿Cambiar ahora?`}
+        textoConfirmar="Cambiar"
+        cargando={cambiandoPerfil}
+        onConfirmar={() => void confirmarCambioPerfil()}
+        onCancelar={() => {
+          if (!cambiandoPerfil) setCambioPendiente(null);
         }}
       />
     </ThemedView>

@@ -6,6 +6,7 @@ import { FormularioUsuarioAdmin, type ModoFormularioUsuario } from './Formulario
 const mockDecanatos = [
   { id: 1, nombre: 'Estudios Generales' },
   { id: 5, nombre: 'Ingeniería y Afines' },
+  { id: 6, nombre: 'Postgrado' },
 ];
 
 const ACTOR_SYS: Usuario = {
@@ -24,6 +25,18 @@ const OBJETIVO_OTRO: UsuarioAdmin = {
   rol: 'ESTUDIANTE',
   decanatoId: 5,
   decanatoNombre: 'Ingeniería y Afines',
+  perfiles: [
+    {
+      id: 'perf-otro-est',
+      rol: 'ESTUDIANTE',
+      decanatoId: 5,
+      decanatoNombre: 'Ingeniería y Afines',
+      carreraId: 10,
+      trimestre: 12,
+      esEgresado: false,
+      esPrincipal: true,
+    },
+  ],
   createdAt: '2026-11-21T12:00:00.000Z',
 };
 
@@ -35,6 +48,18 @@ const OBJETIVO_PROPIO: UsuarioAdmin = {
   rol: 'ADMIN_SISTEMA',
   decanatoId: null,
   decanatoNombre: null,
+  perfiles: [
+    {
+      id: 'perf-sys',
+      rol: 'ADMIN_SISTEMA',
+      decanatoId: null,
+      decanatoNombre: null,
+      carreraId: null,
+      trimestre: null,
+      esEgresado: false,
+      esPrincipal: true,
+    },
+  ],
   createdAt: '2026-11-21T12:00:00.000Z',
 };
 
@@ -110,11 +135,16 @@ function boton(arbol: ReactTestRenderer, etiqueta: string) {
   });
 }
 
-/**
- * Campo de texto por su label visible. No se busca por placeholder: los
- * placeholders son textos de ayuda que cambian sin tocar el contrato del
- * formulario (ver `e43ab12`), mientras que el label sí es parte de la UI.
- */
+function botones(arbol: ReactTestRenderer, etiqueta: string) {
+  return arbol.root.findAllByProps(
+    {
+      accessibilityRole: 'button',
+      accessibilityLabel: etiqueta,
+    },
+    { deep: false },
+  );
+}
+
 function campo(arbol: ReactTestRenderer, label: string) {
   return arbol.root.find(
     (nodo) => nodo.props.label === label && typeof nodo.props.onChangeText === 'function',
@@ -143,23 +173,24 @@ describe('FormularioUsuarioAdmin', () => {
     mockActualizarMutateAsync.mockReset();
   });
 
-  it('muestra selector de decanato para COMUNICADOR y lo oculta al cambiar a ADMIN', () => {
+  it('permite combinar roles con su decanato y mantiene ADMIN_SISTEMA exclusivo', () => {
     const { arbol } = montar({ vista: 'crear' });
 
+    // Inicialmente ESTUDIANTE está activo y requiere decanato.
+    expect(botones(arbol, 'Selecciona un decanato')).toHaveLength(1);
+
+    // Agregar Comunicador suma un segundo selector de decanato.
     act(() => {
       boton(arbol, 'Rol Comunicador').props.onPress();
     });
-    expect(boton(arbol, 'Selecciona un decanato')).toBeDefined();
-    expect(contieneTexto(arbol, 'Este rol no pertenece a un decanato específico.')).toBe(false);
+    expect(botones(arbol, 'Selecciona un decanato')).toHaveLength(2);
+    expect(boton(arbol, 'Marcar Comunicador como principal')).toBeDefined();
 
+    // Seleccionar ADMIN_SISTEMA reemplaza los demás roles por ser exclusivo.
     act(() => {
-      boton(arbol, 'Rol Dirección').props.onPress();
+      boton(arbol, 'Rol Administrador del sistema').props.onPress();
     });
-    expect(
-      arbol.root.findAll(
-        (nodo) => nodo.props.accessibilityLabel === 'Selecciona un decanato',
-      ),
-    ).toHaveLength(0);
+    expect(botones(arbol, 'Selecciona un decanato')).toHaveLength(0);
     expect(contieneTexto(arbol, 'Este rol no pertenece a un decanato específico.')).toBe(true);
 
     act(() => arbol.unmount());
@@ -177,7 +208,7 @@ describe('FormularioUsuarioAdmin', () => {
     act(() => arbol.unmount());
   });
 
-  it('envía creación con payload snake_case cuando los campos son válidos', async () => {
+  it('envía creación multi-perfil con payload snake_case cuando los campos son válidos', async () => {
     const creado: UsuarioAdmin = {
       id: 'uuid-nuevo',
       cedula: 'V-19000111',
@@ -186,6 +217,28 @@ describe('FormularioUsuarioAdmin', () => {
       rol: 'COMUNICADOR',
       decanatoId: 5,
       decanatoNombre: 'Ingeniería y Afines',
+      perfiles: [
+        {
+          id: 'p-com',
+          rol: 'COMUNICADOR',
+          decanatoId: 5,
+          decanatoNombre: 'Ingeniería y Afines',
+          carreraId: null,
+          trimestre: null,
+          esEgresado: false,
+          esPrincipal: true,
+        },
+        {
+          id: 'p-est',
+          rol: 'ESTUDIANTE',
+          decanatoId: 6,
+          decanatoNombre: 'Postgrado',
+          carreraId: null,
+          trimestre: null,
+          esEgresado: false,
+          esPrincipal: false,
+        },
+      ],
       createdAt: '2026-11-21T12:00:00.000Z',
     };
     mockCrearMutateAsync.mockResolvedValueOnce(creado);
@@ -201,11 +254,23 @@ describe('FormularioUsuarioAdmin', () => {
       boton(arbol, 'Rol Comunicador').props.onPress();
     });
 
+    // Seleccionar decanato 6 para ESTUDIANTE (primer select) y decanato 5 para COMUNICADOR (segundo select).
+    act(() => {
+      botones(arbol, 'Selecciona un decanato')[0]!.props.onPress();
+    });
+    act(() => {
+      boton(arbol, 'Postgrado').props.onPress();
+    });
+
     act(() => {
       boton(arbol, 'Selecciona un decanato').props.onPress();
     });
     act(() => {
       boton(arbol, 'Ingeniería y Afines').props.onPress();
+    });
+
+    act(() => {
+      boton(arbol, 'Marcar Comunicador como principal').props.onPress();
     });
 
     await act(async () => {
@@ -216,8 +281,10 @@ describe('FormularioUsuarioAdmin', () => {
       cedula: 'V-19000111',
       nombre: 'Laura Gómez',
       email: 'laura@unimar.edu.ve',
-      rol: 'COMUNICADOR',
-      decanato_id: 5,
+      perfiles: [
+        { rol: 'ESTUDIANTE', decanato_id: 6, es_principal: false },
+        { rol: 'COMUNICADOR', decanato_id: 5, es_principal: true },
+      ],
     });
     expect(onGuardado).toHaveBeenCalledWith({
       usuario: creado,
@@ -228,19 +295,29 @@ describe('FormularioUsuarioAdmin', () => {
     act(() => arbol.unmount());
   });
 
-  it('envía edición con payload snake_case y marca cambioPermisos al cambiar rol', async () => {
+  it('envía edición con payload snake_case y marca cambioPermisos al modificar perfiles', async () => {
     const actualizado: UsuarioAdmin = {
       ...OBJETIVO_OTRO,
-      rol: 'ADMIN',
-      decanatoId: null,
-      decanatoNombre: null,
+      perfiles: [
+        ...OBJETIVO_OTRO.perfiles,
+        {
+          id: 'p-pers',
+          rol: 'PERSONAL',
+          decanatoId: null,
+          decanatoNombre: null,
+          carreraId: null,
+          trimestre: null,
+          esEgresado: false,
+          esPrincipal: false,
+        },
+      ],
     };
     mockActualizarMutateAsync.mockResolvedValueOnce(actualizado);
 
     const { arbol, onGuardado } = montar({ vista: 'editar', usuario: OBJETIVO_OTRO });
 
     act(() => {
-      boton(arbol, 'Rol Dirección').props.onPress();
+      boton(arbol, 'Rol Personal').props.onPress();
     });
 
     await act(async () => {
@@ -252,8 +329,10 @@ describe('FormularioUsuarioAdmin', () => {
       body: {
         nombre: OBJETIVO_OTRO.nombre,
         email: OBJETIVO_OTRO.email,
-        decanato_id: null,
-        rol: 'ADMIN',
+        perfiles: [
+          { rol: 'ESTUDIANTE', decanato_id: 5, es_principal: true },
+          { rol: 'PERSONAL', decanato_id: null, es_principal: false },
+        ],
       },
     });
     expect(onGuardado).toHaveBeenCalledWith({

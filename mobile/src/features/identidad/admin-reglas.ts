@@ -1,4 +1,4 @@
-import { requiereDecanato, type Rol, type UsuarioAdmin } from './types';
+import { requiereDecanato, type PerfilUsuario, type Rol, type UsuarioAdmin } from './types';
 
 export type GrupoRol = 'Sistema' | 'Editorial' | 'Lectores';
 
@@ -16,11 +16,11 @@ export const CATALOGO_ROLES_INFO: readonly InfoRolCatalogo[] = [
     grupo: 'Sistema',
     requiereDecanato: false,
     descripcion:
-      'Administración técnica de identidades y permisos desde la consola /admin. Es ortogonal al flujo editorial y no publica ni aprueba comunicados.',
+      'Administración técnica de identidades y permisos desde la consola /admin. Es exclusivo (no combinable con otros roles) y no publica ni aprueba comunicados.',
     capacidades: [
       'Listar, buscar y filtrar usuarios por rol y decanato',
       'Pre-aprovisionar cuentas antes de su primer inicio de sesión',
-      'Asignar roles y adscripción decanal (salvo autodegradación)',
+      'Asignar roles mixtos y adscripción decanal (salvo autodegradación)',
     ],
   },
   {
@@ -85,11 +85,18 @@ export const CATALOGO_ROLES_INFO: readonly InfoRolCatalogo[] = [
   },
 ] as const;
 
+export interface PerfilFormulario {
+  rol: Rol;
+  decanatoId: number | null;
+  esPrincipal: boolean;
+}
+
 export interface ErroresUsuarioAdmin {
   cedula?: string;
   nombre?: string;
   email?: string;
-  decanatoId?: string;
+  perfiles?: string;
+  decanatosPorRol?: Partial<Record<Rol, string>>;
 }
 
 const REGEX_CEDULA = /^[A-Za-z0-9-]+$/;
@@ -103,11 +110,23 @@ export function puedeCambiarRolDe(
   return Boolean(actorId) && actorId !== objetivo.id;
 }
 
-function validarNombreYCorreo(
+export function perfilesDesdeUsuarioAdmin(
+  usuario: Pick<UsuarioAdmin, 'rol' | 'decanatoId' | 'perfiles'>,
+): PerfilFormulario[] {
+  if (usuario.perfiles.length > 0) {
+    return usuario.perfiles.map((p: PerfilUsuario) => ({
+      rol: p.rol,
+      decanatoId: p.decanatoId,
+      esPrincipal: p.esPrincipal,
+    }));
+  }
+  return [{ rol: usuario.rol, decanatoId: usuario.decanatoId, esPrincipal: true }];
+}
+
+function validarNombreCorreoYPerfiles(
   nombre: string,
   email: string,
-  rol: Rol,
-  decanatoId: number | null,
+  perfiles: readonly PerfilFormulario[],
 ): Omit<ErroresUsuarioAdmin, 'cedula'> {
   const errores: Omit<ErroresUsuarioAdmin, 'cedula'> = {};
 
@@ -127,10 +146,42 @@ function validarNombreYCorreo(
     }
   }
 
-  if (requiereDecanato(rol) && decanatoId === null) {
-    errores.decanatoId = 'Selecciona un decanato para este rol.';
-  } else if (!requiereDecanato(rol) && decanatoId !== null) {
-    errores.decanatoId = 'Este rol no pertenece a un decanato específico.';
+  if (perfiles.length === 0) {
+    errores.perfiles = 'Selecciona al menos un rol para el usuario.';
+    return errores;
+  }
+
+  const rolesVistos = new Set<Rol>();
+  let principales = 0;
+  let tieneAdminSistema = false;
+  const decanatosPorRol: Partial<Record<Rol, string>> = {};
+
+  for (const perfil of perfiles) {
+    if (rolesVistos.has(perfil.rol)) {
+      errores.perfiles = 'No se puede asignar el mismo rol más de una vez.';
+    }
+    rolesVistos.add(perfil.rol);
+    if (perfil.rol === 'ADMIN_SISTEMA') {
+      tieneAdminSistema = true;
+    }
+    if (perfil.esPrincipal) {
+      principales += 1;
+    }
+    if (requiereDecanato(perfil.rol) && perfil.decanatoId === null) {
+      decanatosPorRol[perfil.rol] = 'Selecciona un decanato para este rol.';
+    } else if (!requiereDecanato(perfil.rol) && perfil.decanatoId !== null) {
+      decanatosPorRol[perfil.rol] = 'Este rol no pertenece a un decanato específico.';
+    }
+  }
+
+  if (tieneAdminSistema && perfiles.length > 1) {
+    errores.perfiles = 'El rol Administrador del sistema es exclusivo y no puede combinarse.';
+  } else if (principales !== 1) {
+    errores.perfiles = 'Elige exactamente un perfil principal.';
+  }
+
+  if (Object.keys(decanatosPorRol).length > 0) {
+    errores.decanatosPorRol = decanatosPorRol;
   }
 
   return errores;
@@ -140,10 +191,9 @@ export function validarCrearUsuario(input: {
   cedula: string;
   nombre: string;
   email: string;
-  rol: Rol;
-  decanatoId: number | null;
+  perfiles: readonly PerfilFormulario[];
 }): ErroresUsuarioAdmin {
-  const errores = validarNombreYCorreo(input.nombre, input.email, input.rol, input.decanatoId);
+  const errores = validarNombreCorreoYPerfiles(input.nombre, input.email, input.perfiles);
   const cedulaLimpia = input.cedula.trim();
 
   if (cedulaLimpia.length < 4) {
@@ -162,12 +212,18 @@ export function validarCrearUsuario(input: {
 export function validarEditarUsuario(input: {
   nombre: string;
   email: string;
-  rol: Rol;
-  decanatoId: number | null;
+  perfiles: readonly PerfilFormulario[];
 }): ErroresUsuarioAdmin {
-  return validarNombreYCorreo(input.nombre, input.email, input.rol, input.decanatoId);
+  return validarNombreCorreoYPerfiles(input.nombre, input.email, input.perfiles);
 }
 
 export function tieneErroresUsuarioAdmin(errores: ErroresUsuarioAdmin): boolean {
-  return Boolean(errores.cedula || errores.nombre || errores.email || errores.decanatoId);
+  const hayErrorDecanato = Object.values(errores.decanatosPorRol ?? {}).some(Boolean);
+  return Boolean(
+    errores.cedula ||
+      errores.nombre ||
+      errores.email ||
+      errores.perfiles ||
+      hayErrorDecanato,
+  );
 }

@@ -16,6 +16,7 @@ function notificacion(overrides: Partial<Notificacion> = {}): Notificacion {
     titulo: 't',
     cuerpo: 'c',
     referenciaId: null,
+    rolDestino: null,
     leida: false,
     createdAt: new Date().toISOString(),
     ...overrides,

@@ -1,14 +1,16 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ArrowLeftIcon, InfoIcon } from 'phosphor-react-native';
+import { ArrowLeftIcon, CheckIcon, InfoIcon, StarIcon } from 'phosphor-react-native';
 
 import {
   CATALOGO_ROLES_INFO,
+  perfilesDesdeUsuarioAdmin,
   puedeCambiarRolDe,
   tieneErroresUsuarioAdmin,
   validarCrearUsuario,
   validarEditarUsuario,
+  type PerfilFormulario,
 } from '@/features/identidad/admin-reglas';
 import { etiquetaRol } from '@/features/identidad/etiquetas-rol';
 import {
@@ -36,6 +38,7 @@ import {
   spacing,
   type OpcionSelect,
 } from '@/shared/ui';
+import { BadgeRol } from './BadgeRol';
 
 export type ModoFormularioUsuario =
   | { vista: 'crear' }
@@ -49,6 +52,27 @@ export interface FormularioUsuarioAdminProps {
     accion: 'creado' | 'actualizado';
     cambioPermisos: boolean;
   }) => void;
+}
+
+const PERFIL_DEFAULT: PerfilFormulario[] = [
+  { rol: 'ESTUDIANTE', decanatoId: null, esPrincipal: true },
+];
+
+function mismosPerfilesFormulario(
+  a: readonly PerfilFormulario[],
+  b: readonly PerfilFormulario[],
+): boolean {
+  if (a.length !== b.length) return false;
+  const mapa = new Map(a.map((p) => [p.rol, p]));
+  for (const item of b) {
+    const prev = mapa.get(item.rol);
+    const decA = prev ? (requiereDecanato(prev.rol) ? prev.decanatoId : null) : null;
+    const decB = requiereDecanato(item.rol) ? item.decanatoId : null;
+    if (!prev || decA !== decB || prev.esPrincipal !== item.esPrincipal) {
+      return false;
+    }
+  }
+  return true;
 }
 
 export function FormularioUsuarioAdmin({
@@ -69,9 +93,8 @@ export function FormularioUsuarioAdmin({
   const [cedula, setCedula] = useState(objetivo ? objetivo.cedula : '');
   const [nombre, setNombre] = useState(objetivo ? objetivo.nombre : '');
   const [email, setEmail] = useState(objetivo?.email ?? '');
-  const [rol, setRol] = useState<Rol>(objetivo ? objetivo.rol : 'ESTUDIANTE');
-  const [decanatoId, setDecanatoId] = useState<number | null>(
-    objetivo ? objetivo.decanatoId : null,
+  const [perfiles, setPerfiles] = useState<PerfilFormulario[]>(() =>
+    objetivo ? perfilesDesdeUsuarioAdmin(objetivo) : PERFIL_DEFAULT,
   );
   const [tocado, setTocado] = useState(false);
   const [errorServidor, setErrorServidor] = useState<string | null>(null);
@@ -81,14 +104,12 @@ export function FormularioUsuarioAdmin({
       setCedula(modo.usuario.cedula);
       setNombre(modo.usuario.nombre);
       setEmail(modo.usuario.email ?? '');
-      setRol(modo.usuario.rol);
-      setDecanatoId(modo.usuario.decanatoId);
+      setPerfiles(perfilesDesdeUsuarioAdmin(modo.usuario));
     } else {
       setCedula('');
       setNombre('');
       setEmail('');
-      setRol('ESTUDIANTE');
-      setDecanatoId(null);
+      setPerfiles(PERFIL_DEFAULT);
     }
     setTocado(false);
     setErrorServidor(null);
@@ -99,38 +120,81 @@ export function FormularioUsuarioAdmin({
     [decanatos.data],
   );
 
-  const necesitaDecanato = requiereDecanato(rol);
-  const decanatoEfectivo = necesitaDecanato ? decanatoId : null;
+  const perfilesNormalizados: PerfilFormulario[] = useMemo(
+    () =>
+      perfiles.map((p) => ({
+        rol: p.rol,
+        decanatoId: requiereDecanato(p.rol) ? p.decanatoId : null,
+        esPrincipal: p.esPrincipal,
+      })),
+    [perfiles],
+  );
 
   const errores = esEdicion
     ? validarEditarUsuario({
         nombre,
         email,
-        rol,
-        decanatoId: decanatoEfectivo,
+        perfiles: perfilesNormalizados,
       })
     : validarCrearUsuario({
         cedula,
         nombre,
         email,
-        rol,
-        decanatoId: decanatoEfectivo,
+        perfiles: perfilesNormalizados,
       });
 
   const cambioPermisos = Boolean(
     esEdicion &&
       objetivo &&
-      (rol !== objetivo.rol || decanatoEfectivo !== objetivo.decanatoId),
+      !mismosPerfilesFormulario(perfilesNormalizados, perfilesDesdeUsuarioAdmin(objetivo)),
   );
 
   const pendiente = crear.isPending || actualizar.isPending;
+  const tieneAdminSistema = perfiles.some((p) => p.rol === 'ADMIN_SISTEMA');
 
-  function seleccionarRol(nuevoRol: Rol) {
+  function alternarRol(rolElegido: Rol) {
     if (!puedeEditarRol || pendiente) return;
-    setRol(nuevoRol);
-    if (!requiereDecanato(nuevoRol)) {
-      setDecanatoId(null);
-    }
+
+    setPerfiles((actual) => {
+      if (rolElegido === 'ADMIN_SISTEMA') {
+        return [{ rol: 'ADMIN_SISTEMA', decanatoId: null, esPrincipal: true }];
+      }
+
+      const sinAdminSistema = actual.filter((p) => p.rol !== 'ADMIN_SISTEMA');
+      const yaExiste = sinAdminSistema.some((p) => p.rol === rolElegido);
+
+      if (yaExiste) {
+        if (sinAdminSistema.length <= 1) return actual;
+        const restantes = sinAdminSistema.filter((p) => p.rol !== rolElegido);
+        if (!restantes.some((p) => p.esPrincipal) && restantes[0]) {
+          restantes[0] = { ...restantes[0], esPrincipal: true };
+        }
+        return restantes;
+      }
+
+      return [
+        ...sinAdminSistema,
+        {
+          rol: rolElegido,
+          decanatoId: null,
+          esPrincipal: sinAdminSistema.length === 0,
+        },
+      ];
+    });
+  }
+
+  function actualizarDecanato(rolObjetivo: Rol, decanatoId: number) {
+    if (!puedeEditarRol || pendiente) return;
+    setPerfiles((actual) =>
+      actual.map((p) => (p.rol === rolObjetivo ? { ...p, decanatoId } : p)),
+    );
+  }
+
+  function marcarPrincipal(rolObjetivo: Rol) {
+    if (!puedeEditarRol || pendiente) return;
+    setPerfiles((actual) =>
+      actual.map((p) => ({ ...p, esPrincipal: p.rol === rolObjetivo })),
+    );
   }
 
   async function guardar() {
@@ -139,15 +203,20 @@ export function FormularioUsuarioAdmin({
     if (tieneErroresUsuarioAdmin(errores)) return;
 
     const emailLimpio = email.trim();
+    const perfilesPayload = perfilesNormalizados.map((p) => ({
+      rol: p.rol,
+      decanato_id: p.decanatoId,
+      es_principal: p.esPrincipal,
+    }));
+
     try {
       if (esEdicion && objetivo) {
         const body: ActualizarUsuarioAdminBody = {
           nombre: nombre.trim(),
           email: emailLimpio.length > 0 ? emailLimpio : null,
-          decanato_id: decanatoEfectivo,
         };
         if (puedeEditarRol) {
-          body.rol = rol;
+          body.perfiles = perfilesPayload;
         }
         const guardado = await actualizar.mutateAsync({ id: objetivo.id, body });
         onGuardado({
@@ -160,8 +229,7 @@ export function FormularioUsuarioAdmin({
           cedula: cedula.trim(),
           nombre: nombre.trim(),
           email: emailLimpio.length > 0 ? emailLimpio : null,
-          rol,
-          decanato_id: decanatoEfectivo,
+          perfiles: perfilesPayload,
         });
         onGuardado({
           usuario: guardado,
@@ -205,8 +273,8 @@ export function FormularioUsuarioAdmin({
             </ThemedText>
             <ThemedText variant="bodySm" tone="secondary">
               {esEdicion
-                ? 'Actualiza la identidad, rol o decanato asignado.'
-                : 'Pre-aprovisiona una cuenta antes de su primer inicio de sesión.'}
+                ? 'Actualiza la identidad, perfiles combinados o decanatos asignados.'
+                : 'Pre-aprovisiona una cuenta con uno o varios perfiles antes de su primer inicio de sesión.'}
             </ThemedText>
           </View>
 
@@ -261,11 +329,14 @@ export function FormularioUsuarioAdmin({
 
             <View style={estilos.grupo}>
               <ThemedText variant="bodySm" weight="medium">
-                Rol en la plataforma
+                Roles en la plataforma
+              </ThemedText>
+              <ThemedText variant="caption" tone="secondary">
+                Selecciona uno o varios roles combinables. Administrador del sistema es exclusivo.
               </ThemedText>
               <View style={estilos.grillaRoles}>
                 {CATALOGO_ROLES_INFO.map((info) => {
-                  const activo = rol === info.rol;
+                  const activo = perfiles.some((p) => p.rol === info.rol);
                   const deshabilitado = !puedeEditarRol || pendiente;
                   return (
                     <Pressable
@@ -274,25 +345,47 @@ export function FormularioUsuarioAdmin({
                       accessibilityLabel={`Rol ${etiquetaRol(info.rol)}`}
                       accessibilityState={{ selected: activo, disabled: deshabilitado }}
                       disabled={deshabilitado}
-                      onPress={() => seleccionarRol(info.rol)}
+                      onPress={() => alternarRol(info.rol)}
                       style={[
                         estilos.opcionRol,
                         activo && estilos.opcionRolActiva,
                         deshabilitado && estilos.opcionRolDeshabilitada,
                       ]}>
-                      <ThemedText
-                        variant="bodySm"
-                        weight="semibold"
-                        style={activo ? estilos.textoRolActivo : undefined}>
-                        {etiquetaRol(info.rol)}
-                      </ThemedText>
+                      <View style={estilos.opcionRolCabe}>
+                        <ThemedText
+                          variant="bodySm"
+                          weight="semibold"
+                          style={activo ? estilos.textoRolActivo : undefined}>
+                          {etiquetaRol(info.rol)}
+                        </ThemedText>
+                        {activo ? (
+                          <CheckIcon size={15} color={colors.brand.primary} weight="bold" />
+                        ) : null}
+                      </View>
                       <ThemedText variant="caption" tone="secondary">
-                        {info.requiereDecanato ? 'Con decanato' : 'Alcance institucional'}
+                        {info.rol === 'ADMIN_SISTEMA'
+                          ? 'Rol exclusivo'
+                          : info.requiereDecanato
+                            ? 'Con decanato'
+                            : 'Alcance institucional'}
                       </ThemedText>
                     </Pressable>
                   );
                 })}
               </View>
+              {tieneAdminSistema ? (
+                <View style={estilos.avisoInline}>
+                  <InfoIcon size={16} color={colors.brand.primary} />
+                  <ThemedText variant="caption" style={estilos.avisoTexto}>
+                    Administrador del sistema es exclusivo y no se puede combinar con otros roles.
+                  </ThemedText>
+                </View>
+              ) : null}
+              {tocado && errores.perfiles ? (
+                <ThemedText variant="caption" style={estilos.errorCampo}>
+                  {errores.perfiles}
+                </ThemedText>
+              ) : null}
               {esEdicion && !puedeEditarRol ? (
                 <View style={estilos.avisoInline}>
                   <InfoIcon size={16} color={colors.brand.primary} />
@@ -305,38 +398,85 @@ export function FormularioUsuarioAdmin({
 
             <View style={estilos.grupo}>
               <ThemedText variant="bodySm" weight="medium">
-                Decanato
+                Perfiles asignados
               </ThemedText>
-              {necesitaDecanato ? (
-                <>
-                  <Select<number>
-                    valor={decanatoId ?? undefined}
-                    opciones={opcionesDecanato}
-                    onChange={(v) => setDecanatoId(v)}
-                    placeholder="Selecciona un decanato"
-                    titulo="Seleccionar decanato"
-                    disabled={pendiente}
-                  />
-                  {tocado && errores.decanatoId ? (
-                    <ThemedText variant="caption" style={estilos.errorCampo}>
-                      {errores.decanatoId}
-                    </ThemedText>
-                  ) : null}
-                </>
-              ) : (
-                <View style={estilos.cajaGlobal}>
-                  <ThemedText variant="bodySm" tone="secondary">
-                    Este rol no pertenece a un decanato específico.
-                  </ThemedText>
-                </View>
-              )}
+              <View style={estilos.listaPerfiles}>
+                {perfiles.map((perfil) => {
+                  const necesitaDecanato = requiereDecanato(perfil.rol);
+                  const errorDec = tocado ? errores.decanatosPorRol?.[perfil.rol] : undefined;
+                  return (
+                    <View key={perfil.rol} style={estilos.tarjetaPerfil}>
+                      <View style={estilos.perfilCabe}>
+                        <BadgeRol rol={perfil.rol} />
+                        {perfiles.length > 1 ? (
+                          <Pressable
+                            accessibilityRole="button"
+                            accessibilityLabel={`Marcar ${etiquetaRol(perfil.rol)} como principal`}
+                            accessibilityState={{
+                              selected: perfil.esPrincipal,
+                              disabled: !puedeEditarRol || pendiente,
+                            }}
+                            disabled={!puedeEditarRol || pendiente}
+                            onPress={() => marcarPrincipal(perfil.rol)}
+                            style={[
+                              estilos.pillPrincipal,
+                              perfil.esPrincipal && estilos.pillPrincipalActiva,
+                            ]}>
+                            <StarIcon
+                              size={13}
+                              color={
+                                perfil.esPrincipal
+                                  ? colors.brand.primary
+                                  : colors.text.secondary
+                              }
+                              weight={perfil.esPrincipal ? 'fill' : 'regular'}
+                            />
+                            <ThemedText
+                              variant="caption"
+                              weight="semibold"
+                              style={
+                                perfil.esPrincipal ? estilos.textoRolActivo : undefined
+                              }>
+                              {perfil.esPrincipal ? 'Principal' : 'Hacer principal'}
+                            </ThemedText>
+                          </Pressable>
+                        ) : null}
+                      </View>
+
+                      {necesitaDecanato ? (
+                        <>
+                          <Select<number>
+                            valor={perfil.decanatoId ?? undefined}
+                            opciones={opcionesDecanato}
+                            onChange={(v) => actualizarDecanato(perfil.rol, v)}
+                            placeholder="Selecciona un decanato"
+                            titulo={`Decanato · ${etiquetaRol(perfil.rol)}`}
+                            disabled={pendiente || !puedeEditarRol}
+                          />
+                          {errorDec ? (
+                            <ThemedText variant="caption" style={estilos.errorCampo}>
+                              {errorDec}
+                            </ThemedText>
+                          ) : null}
+                        </>
+                      ) : (
+                        <View style={estilos.cajaGlobal}>
+                          <ThemedText variant="bodySm" tone="secondary">
+                            Este rol no pertenece a un decanato específico.
+                          </ThemedText>
+                        </View>
+                      )}
+                    </View>
+                  );
+                })}
+              </View>
             </View>
 
             {cambioPermisos ? (
               <View style={estilos.avisoInline}>
                 <InfoIcon size={16} color={colors.brand.primary} />
                 <ThemedText variant="caption" style={estilos.avisoTexto}>
-                  El cambio de rol o decanato se aplicará en el próximo inicio de sesión del usuario.
+                  Los cambios de perfiles o decanatos se reflejarán al recargar o iniciar sesión nuevamente.
                 </ThemedText>
               </View>
             ) : null}
@@ -435,6 +575,12 @@ const estilos = StyleSheet.create({
     backgroundColor: colors.bg.surface,
     gap: 2,
   },
+  opcionRolCabe: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.xs,
+  },
   opcionRolActiva: {
     borderColor: colors.brand.primary,
     backgroundColor: colors.brand.surfaceBlue,
@@ -444,6 +590,38 @@ const estilos = StyleSheet.create({
   },
   textoRolActivo: {
     color: colors.brand.primary,
+  },
+  listaPerfiles: {
+    gap: spacing.sm,
+  },
+  tarjetaPerfil: {
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border.subtle,
+    backgroundColor: colors.bg.surface,
+    padding: spacing.md,
+    gap: spacing.sm,
+  },
+  perfilCabe: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  pillPrincipal: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.border.subtle,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+    backgroundColor: colors.bg.canvas,
+  },
+  pillPrincipalActiva: {
+    borderColor: colors.brand.primary,
+    backgroundColor: colors.brand.surfaceBlue,
   },
   cajaGlobal: {
     backgroundColor: colors.bg.canvas,

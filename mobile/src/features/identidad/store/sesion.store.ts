@@ -7,11 +7,16 @@ import {
   BIOMETRIA_STORAGE_KEY,
   BIOMETRIA_TOKEN_KEY,
   TOKEN_STORAGE_KEY,
+  ULTIMO_PERFIL_STORAGE_KEY,
 } from '@/shared/lib/constants';
 import { decodeJwt, expiresWithin, isExpired, type JwtClaims } from '@/shared/lib/jwt';
 import { limpiarRutaPendiente } from '@/shared/notifications/pendingLink';
 import { queryClient } from '@/shared/api/queryClient';
-import type { Rol, Usuario } from '../types';
+import {
+  cambiarPerfil as cambiarPerfilApi,
+  listarMisPerfiles,
+} from '../api/auth.api';
+import type { PerfilUsuario, Rol, SesionActiva, Usuario } from '../types';
 
 export type MotivoErrorBiometria = 'no_disponible' | 'cancelado' | 'error';
 
@@ -25,6 +30,8 @@ const PROMPT_ACTIVAR_BIOMETRIA =
   'Confirma tu identidad para activar el ingreso biométrico';
 const PROMPT_DESBLOQUEAR_BIOMETRIA =
   'Verifica tu identidad para ingresar a UNIMARapp';
+const PROMPT_CAMBIO_PERFIL_BIOMETRIA =
+  'Confirma tu identidad para guardar el cambio de perfil';
 
 // Evita que el diálogo biométrico del propio SO dispare el bloqueo al volver a 'active'.
 let operacionBiometricaEnCurso = false;
@@ -36,17 +43,27 @@ export function estaOperacionBiometricaEnCurso(): boolean {
 interface SesionState {
   token: string | null;
   usuario: Usuario | null;
+  perfiles: PerfilUsuario[];
+  emailSesion: string | null;
   dispositivoId: string | null;
   pushDeshabilitado: boolean;
   biometriaActiva: boolean;
   bloqueadoPorBiometria: boolean;
+  cambiandoPerfil: boolean;
   hidratado: boolean;
   loggingOut: boolean;
 }
 
 interface SesionActions {
   hydrate: () => Promise<void>;
-  setSesion: (token: string, dispositivoId?: string | null) => Promise<void>;
+  setSesion: (
+    token: string,
+    dispositivoId?: string | null,
+    perfiles?: PerfilUsuario[],
+    emailClave?: string,
+  ) => Promise<void>;
+  cargarPerfiles: () => Promise<PerfilUsuario[]>;
+  cambiarPerfil: (perfilId: string) => Promise<SesionActiva>;
   setDispositivo: (id: string | null) => void;
   setPushDeshabilitado: (v: boolean) => void;
   activarBiometria: () => Promise<ResultadoActivarBiometria>;
@@ -61,6 +78,7 @@ type SesionStore = SesionState & SesionActions;
 function usuarioFromClaims(claims: JwtClaims): Usuario {
   return {
     id: claims.sub,
+    perfil_id: claims.perfil_id,
     cedula: '',
     nombre: claims.nombre,
     rol: claims.role,
@@ -69,6 +87,67 @@ function usuarioFromClaims(claims: JwtClaims): Usuario {
     trimestre: claims.trimestre ?? null,
     es_egresado: claims.es_egresado ?? false,
   };
+}
+
+async function readUltimoPerfilMapa(): Promise<Record<string, string>> {
+  try {
+    const raw =
+      Platform.OS === 'web'
+        ? localStorage.getItem(ULTIMO_PERFIL_STORAGE_KEY)
+        : await SecureStore.getItemAsync(ULTIMO_PERFIL_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+    const mapa: Record<string, string> = {};
+    for (const [k, v] of Object.entries(parsed)) {
+      if (typeof v === 'string' && v.length > 0) {
+        mapa[k] = v;
+      }
+    }
+    return mapa;
+  } catch {
+    return {};
+  }
+}
+
+async function writeUltimoPerfilMapa(mapa: Record<string, string>): Promise<void> {
+  const json = JSON.stringify(mapa);
+  if (Platform.OS === 'web') {
+    try {
+      localStorage.setItem(ULTIMO_PERFIL_STORAGE_KEY, json);
+    } catch {
+      // Sin persistencia en modos restringidos.
+    }
+    return;
+  }
+  try {
+    await SecureStore.setItemAsync(ULTIMO_PERFIL_STORAGE_KEY, json);
+  } catch {
+    // Best-effort: no debe bloquear el flujo principal.
+  }
+}
+
+export async function leerUltimoPerfil(clave: string): Promise<string | null> {
+  const key = clave.trim().toLowerCase();
+  if (!key) return null;
+  const mapa = await readUltimoPerfilMapa();
+  return mapa[key] ?? null;
+}
+
+async function guardarUltimoPerfil(
+  claves: (string | null | undefined)[],
+  perfilId: string | undefined,
+): Promise<void> {
+  if (!perfilId) return;
+  const keys = claves
+    .map((c) => c?.trim().toLowerCase() ?? '')
+    .filter((c) => c.length > 0);
+  if (keys.length === 0) return;
+  const mapa = await readUltimoPerfilMapa();
+  for (const k of keys) {
+    mapa[k] = perfilId;
+  }
+  await writeUltimoPerfilMapa(mapa);
 }
 
 // SecureStore no existe en web (su build exporta un objeto vacío): en web
@@ -171,10 +250,13 @@ async function unregisterDeviceBestEffort(dispositivoId: string | null): Promise
 export const useSesionStore = create<SesionStore>((set, get) => ({
   token: null,
   usuario: null,
+  perfiles: [],
+  emailSesion: null,
   dispositivoId: null,
   pushDeshabilitado: false,
   biometriaActiva: false,
   bloqueadoPorBiometria: false,
+  cambiandoPerfil: false,
   hidratado: false,
   loggingOut: false,
 
@@ -191,6 +273,7 @@ export const useSesionStore = create<SesionStore>((set, get) => ({
         set({
           token: null,
           usuario: null,
+          perfiles: [],
           biometriaActiva: true,
           bloqueadoPorBiometria: true,
           hidratado: true,
@@ -230,7 +313,12 @@ export const useSesionStore = create<SesionStore>((set, get) => ({
     }
   },
 
-  setSesion: async (token: string, dispositivoId: string | null = null) => {
+  setSesion: async (
+    token: string,
+    dispositivoId: string | null = null,
+    perfiles?: PerfilUsuario[],
+    emailClave?: string,
+  ) => {
     const claims = decodeJwt(token);
     if (!claims) {
       throw new Error('Token inválido: claims no decodificables');
@@ -242,6 +330,8 @@ export const useSesionStore = create<SesionStore>((set, get) => ({
     set({
       token,
       usuario: usuarioFromClaims(claims),
+      ...(perfiles !== undefined ? { perfiles } : {}),
+      ...(emailClave !== undefined ? { emailSesion: emailClave.trim().toLowerCase() } : {}),
       dispositivoId,
       pushDeshabilitado: false,
       biometriaActiva: false,
@@ -250,6 +340,54 @@ export const useSesionStore = create<SesionStore>((set, get) => ({
     });
     await clearBiometriaStorage();
     await persistToken(token);
+    await guardarUltimoPerfil([claims.sub, emailClave], claims.perfil_id);
+  },
+
+  cargarPerfiles: async () => {
+    try {
+      const perfiles = await listarMisPerfiles();
+      set({ perfiles });
+      return perfiles;
+    } catch {
+      return get().perfiles;
+    }
+  },
+
+  cambiarPerfil: async (perfilId: string) => {
+    set({ cambiandoPerfil: true });
+    try {
+      const res = await cambiarPerfilApi(perfilId);
+      const claims = decodeJwt(res.token);
+      if (!claims) {
+        throw new Error('Token inválido al cambiar de perfil');
+      }
+      const { biometriaActiva, emailSesion } = get();
+      set({
+        token: res.token,
+        usuario: usuarioFromClaims(claims),
+        perfiles: res.perfiles,
+      });
+      if (biometriaActiva && Platform.OS !== 'web') {
+        operacionBiometricaEnCurso = true;
+        try {
+          await SecureStore.setItemAsync(BIOMETRIA_TOKEN_KEY, res.token, {
+            requireAuthentication: true,
+            authenticationPrompt: PROMPT_CAMBIO_PERFIL_BIOMETRIA,
+          });
+        } catch {
+          // Best-effort: el usuario puede reintentar si canceló el prompt.
+        } finally {
+          operacionBiometricaEnCurso = false;
+        }
+      } else {
+        await persistToken(res.token);
+      }
+      await guardarUltimoPerfil([claims.sub, emailSesion], claims.perfil_id ?? perfilId);
+      queryClient.clear();
+      return res;
+    } finally {
+      set({ cambiandoPerfil: false });
+    }
   },
 
   setDispositivo: (id: string | null) => {
@@ -316,6 +454,7 @@ export const useSesionStore = create<SesionStore>((set, get) => ({
         set({
           token: null,
           usuario: null,
+          perfiles: [],
           biometriaActiva: false,
           bloqueadoPorBiometria: false,
         });
@@ -328,6 +467,7 @@ export const useSesionStore = create<SesionStore>((set, get) => ({
         set({
           token: null,
           usuario: null,
+          perfiles: [],
           biometriaActiva: false,
           bloqueadoPorBiometria: false,
         });
@@ -370,10 +510,13 @@ export const useSesionStore = create<SesionStore>((set, get) => ({
       set({
         token: null,
         usuario: null,
+        perfiles: [],
+        emailSesion: null,
         dispositivoId: null,
         pushDeshabilitado: false,
         biometriaActiva: false,
         bloqueadoPorBiometria: false,
+        cambiandoPerfil: false,
         loggingOut: false,
       });
     } catch {

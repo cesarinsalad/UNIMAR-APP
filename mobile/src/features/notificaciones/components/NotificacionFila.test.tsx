@@ -25,6 +25,7 @@ function makeNotificacion(overrides: Partial<Notificacion> = {}): Notificacion {
     titulo: 'Nuevo comunicado',
     cuerpo: 'Resumen del comunicado',
     referenciaId: 'com-1',
+    rolDestino: null,
     leida: false,
     createdAt: '2026-11-20T12:00:00.000Z',
     ...overrides,

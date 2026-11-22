@@ -1,7 +1,14 @@
-import type { Rol } from '@/features/identidad/types';
+import { esRolWeb, type PerfilUsuario, type Rol } from '@/features/identidad/types';
 
 /** Resultado de evaluar un acceso desde el navegador (web gate). */
 export type ResultadoAccesoWeb = 'pasar' | 'irGestion' | 'irAdmin' | 'bloquear';
+
+/** Selecciona el perfil web más adecuado (principal si es web, o el primero web). */
+export function primerPerfilWeb(perfiles: readonly PerfilUsuario[]): PerfilUsuario | null {
+  const principalWeb = perfiles.find((p) => p.esPrincipal && esRolWeb(p.rol));
+  if (principalWeb) return principalWeb;
+  return perfiles.find((p) => esRolWeb(p.rol)) ?? null;
+}
 
 /**
  * La web es la plataforma de staff: consola de Gestión + flujo editorial

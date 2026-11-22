@@ -1,16 +1,19 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import {
   ArrowLeftIcon,
+  ArrowsLeftRightIcon,
   CalendarBlankIcon,
   ClipboardTextIcon,
   SignOutIcon,
   SquaresFourIcon,
 } from 'phosphor-react-native';
 
+import { SelectorPerfilSheet } from '@/features/identidad/components/SelectorPerfilSheet';
 import { usePermisos } from '@/features/identidad/hooks/usePermisos';
 import { useSesionStore } from '@/features/identidad/store/sesion.store';
+import { esRolWeb } from '@/features/identidad/types';
 import { colors, radius, spacing, touchTarget } from '@/shared/ui';
 import { BotonCircular, ThemedText, ThemedView, useBreakpoint } from '@/shared/ui';
 import { useDecanatos } from '@/features/identidad/hooks/useDecanatos';
@@ -57,11 +60,18 @@ function seccionDeParam(accion: string | undefined): Seccion {
 export default function ConsolaGestionScreen() {
   const permisos = usePermisos();
   const usuario = useSesionStore((s) => s.usuario);
+  const perfiles = useSesionStore((s) => s.perfiles);
   const breakpoint = useBreakpoint();
   const esEscritorio = breakpoint === 'escritorio';
   // En web no existe "la app": el link "Volver a la app" sería muerto
   // (la compuerta del root rebota `/` de vuelta a la consola).
   const esWeb = Platform.OS === 'web';
+  const perfilesWeb = useMemo(
+    () => perfiles.filter((p) => esRolWeb(p.rol)),
+    [perfiles],
+  );
+  const puedeAlternarWeb = esWeb && perfilesWeb.length > 1;
+  const [selectorAbierto, setSelectorAbierto] = useState(false);
   const { seccion: seccionParam, estado: estadoParam } = useLocalSearchParams<{
     seccion?: string;
     estado?: string;
@@ -169,9 +179,21 @@ export default function ConsolaGestionScreen() {
             })}
           </View>
 
-          {/* Cerrar sesión: acción del staff en la barra; el store limpia
-              sesión y el guard del (app) rebota a /login. */}
+          {/* Cerrar sesión / cambiar perfil en web */}
           <View style={estilos.accionesSidebar}>
+            {puedeAlternarWeb ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Cambiar perfil"
+                onPress={() => setSelectorAbierto(true)}>
+                <View style={estilos.volverFila}>
+                  <ArrowsLeftRightIcon size={16} color={colors.brand.primary} />
+                  <ThemedText variant="bodySm" weight="medium" style={estilos.cambiarTexto}>
+                    Cambiar perfil
+                  </ThemedText>
+                </View>
+              </Pressable>
+            ) : null}
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Cerrar sesión"
@@ -204,6 +226,13 @@ export default function ConsolaGestionScreen() {
         </ThemedView>
 
         <View style={estilos.contenido}>{seccionActiva}</View>
+        {puedeAlternarWeb ? (
+          <SelectorPerfilSheet
+            abierto={selectorAbierto}
+            onCerrar={() => setSelectorAbierto(false)}
+            soloWeb
+          />
+        ) : null}
       </View>
     );
   }
@@ -227,11 +256,30 @@ export default function ConsolaGestionScreen() {
               Gestión
             </ThemedText>
           </View>
+          {puedeAlternarWeb ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Cambiar perfil"
+              onPress={() => setSelectorAbierto(true)}
+              style={estilos.botonCambiarMovil}>
+              <ArrowsLeftRightIcon size={15} color={colors.brand.primary} weight="bold" />
+              <ThemedText variant="caption" weight="semibold" style={estilos.cambiarTexto}>
+                Cambiar perfil
+              </ThemedText>
+            </Pressable>
+          ) : null}
         </View>
 
         <SegmentoNavegacion seccion={seccion} onSelect={irSeccion} />
       </View>
       <View style={estilos.contenido}>{seccionActiva}</View>
+      {puedeAlternarWeb ? (
+        <SelectorPerfilSheet
+          abierto={selectorAbierto}
+          onCerrar={() => setSelectorAbierto(false)}
+          soloWeb
+        />
+      ) : null}
     </View>
   );
 }
@@ -336,6 +384,18 @@ const estilos = StyleSheet.create({
   },
   volverSidebar: { marginTop: spacing.sm },
   salirTexto: { color: colors.status.danger },
+  cambiarTexto: { color: colors.brand.primary },
+  botonCambiarMovil: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    borderWidth: 1,
+    borderColor: colors.border.subtle,
+    borderRadius: radius.pill,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+    backgroundColor: colors.brand.surfaceBlue,
+  },
   volverFila: {
     flexDirection: 'row',
     alignItems: 'center',

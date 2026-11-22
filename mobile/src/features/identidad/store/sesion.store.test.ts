@@ -5,11 +5,20 @@ import {
   BIOMETRIA_STORAGE_KEY,
   BIOMETRIA_TOKEN_KEY,
   TOKEN_STORAGE_KEY,
+  ULTIMO_PERFIL_STORAGE_KEY,
 } from '@/shared/lib/constants';
 import { queryClient } from '@/shared/api/queryClient';
+import type { PerfilUsuario } from '../types';
+
+const mockApiGet = jest.fn<(...args: unknown[]) => Promise<unknown>>();
+const mockApiPost = jest.fn<(...args: unknown[]) => Promise<unknown>>();
 
 jest.mock('@/shared/api/axios', () => ({
-  api: { delete: jest.fn(async () => undefined) },
+  api: {
+    delete: jest.fn(async () => undefined),
+    get: (...args: unknown[]) => mockApiGet(...args),
+    post: (...args: unknown[]) => mockApiPost(...args),
+  },
 }));
 
 jest.mock('@/shared/api/queryClient', () => ({
@@ -35,7 +44,7 @@ jest.mock('expo-secure-store', () => {
   };
 });
 
-import { useSesionStore } from './sesion.store';
+import { leerUltimoPerfil, useSesionStore } from './sesion.store';
 
 type MockedSecureStore = typeof SecureStore & {
   __store: Map<string, string>;
@@ -80,6 +89,8 @@ function crearTokenJwt(
 
 beforeEach(() => {
   mockedStore.__store.clear();
+  mockApiGet.mockReset();
+  mockApiPost.mockReset();
   jest.clearAllMocks();
 
   jest.mocked(SecureStore.getItemAsync).mockImplementation(
@@ -98,10 +109,13 @@ beforeEach(() => {
   useSesionStore.setState({
     token: null,
     usuario: null,
+    perfiles: [],
+    emailSesion: null,
     dispositivoId: null,
     pushDeshabilitado: false,
     biometriaActiva: false,
     bloqueadoPorBiometria: false,
+    cambiandoPerfil: false,
     hidratado: false,
     loggingOut: false,
   });
@@ -277,5 +291,65 @@ describe('useSesionStore — seguridad biométrica', () => {
       trimestre: null,
       es_egresado: false,
     });
+  });
+
+  it('cambiarPerfil actualiza JWT, guarda último perfil (preservado en logout) y limpia caché', async () => {
+    const perfiles: PerfilUsuario[] = [
+      {
+        id: 'perf-com',
+        rol: 'COMUNICADOR',
+        decanatoId: 5,
+        decanatoNombre: 'Ingeniería y Afines',
+        carreraId: null,
+        trimestre: null,
+        esEgresado: false,
+        esPrincipal: true,
+      },
+      {
+        id: 'perf-est',
+        rol: 'ESTUDIANTE',
+        decanatoId: 6,
+        decanatoNombre: 'Postgrado',
+        carreraId: null,
+        trimestre: 2,
+        esEgresado: false,
+        esPrincipal: false,
+      },
+    ];
+    const tokenInicial = crearTokenJwt(3600, 'COMUNICADOR', {
+      perfil_id: 'perf-com',
+      decanato_id: 5,
+    });
+    await useSesionStore
+      .getState()
+      .setSesion(tokenInicial, null, perfiles, 'Flavio.Rosales@unimar.edu.ve');
+
+    expect(await leerUltimoPerfil('flavio.rosales@unimar.edu.ve')).toBe('perf-com');
+
+    const tokenNuevo = crearTokenJwt(3600, 'ESTUDIANTE', {
+      perfil_id: 'perf-est',
+      decanato_id: 6,
+      trimestre: 2,
+    });
+    mockApiPost.mockResolvedValueOnce({
+      data: {
+        token: tokenNuevo,
+        usuario: { id: 'user-123', rol: 'ESTUDIANTE', decanato_id: 6 },
+        perfiles,
+      },
+    });
+
+    await useSesionStore.getState().cambiarPerfil('perf-est');
+
+    expect(mockApiPost).toHaveBeenCalledWith('/auth/cambiar-perfil', { perfil_id: 'perf-est' });
+    expect(useSesionStore.getState().usuario?.rol).toBe('ESTUDIANTE');
+    expect(useSesionStore.getState().usuario?.perfil_id).toBe('perf-est');
+    expect(mockedStore.__store.get(TOKEN_STORAGE_KEY)).toBe(tokenNuevo);
+    expect(queryClient.clear).toHaveBeenCalledTimes(1);
+
+    await useSesionStore.getState().logout();
+    expect(useSesionStore.getState().perfiles).toEqual([]);
+    expect(mockedStore.__store.has(ULTIMO_PERFIL_STORAGE_KEY)).toBe(true);
+    expect(await leerUltimoPerfil('flavio.rosales@unimar.edu.ve')).toBe('perf-est');
   });
 });

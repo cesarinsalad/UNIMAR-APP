@@ -1,7 +1,13 @@
+import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { HourglassMediumIcon, SignOutIcon } from 'phosphor-react-native';
+import {
+  ArrowsLeftRightIcon,
+  HourglassMediumIcon,
+  SignOutIcon,
+} from 'phosphor-react-native';
 
+import { SelectorPerfilSheet } from '@/features/identidad/components/SelectorPerfilSheet';
 import { etiquetaRol } from '@/features/identidad/etiquetas-rol';
 import { useSesionStore } from '@/features/identidad/store/sesion.store';
 import type { Rol } from '@/features/identidad/types';
@@ -22,11 +28,16 @@ function copyPorRol(rol: Rol): string {
 /**
  * Pantalla única para roles cuyas funciones todavía no existen (PROFESOR y
  * PERSONAL). Reemplaza por completo a las tabs para no montar pantallas ni
- * disparar consultas académicas que no aplican.
+ * disparar consultas académicas que no aplican, conservando el selector de
+ * perfil cuando la persona tiene otros roles asignados.
  */
 export function EnDesarrollo({ rol, nombre }: { rol: Rol; nombre: string }) {
   const insets = useSafeAreaInsets();
   const logout = useSesionStore((s) => s.logout);
+  const perfiles = useSesionStore((s) => s.perfiles);
+  const [selectorAbierto, setSelectorAbierto] = useState(false);
+
+  const tieneVariosPerfiles = perfiles.length > 1;
 
   return (
     <ThemedView
@@ -59,14 +70,31 @@ export function EnDesarrollo({ rol, nombre }: { rol: Rol; nombre: string }) {
           </ThemedText>
         </View>
 
+        {tieneVariosPerfiles ? (
+          <ThemedButton
+            title="Cambiar perfil"
+            variant="primary"
+            icon={<ArrowsLeftRightIcon size={18} color={colors.text.onPrimary} weight="bold" />}
+            onPress={() => setSelectorAbierto(true)}
+            style={estilos.botonPrincipal}
+          />
+        ) : null}
+
         <ThemedButton
           title="Cerrar sesión"
           variant="secondary"
           icon={<SignOutIcon size={18} color={colors.brand.primary} weight="bold" />}
           onPress={() => void logout()}
-          style={estilos.boton}
+          style={tieneVariosPerfiles ? estilos.botonSecundario : estilos.botonPrincipal}
         />
       </View>
+
+      {tieneVariosPerfiles ? (
+        <SelectorPerfilSheet
+          abierto={selectorAbierto}
+          onCerrar={() => setSelectorAbierto(false)}
+        />
+      ) : null}
     </ThemedView>
   );
 }
@@ -101,5 +129,6 @@ const estilos = StyleSheet.create({
     backgroundColor: colors.bg.surface,
     gap: spacing.xs,
   },
-  boton: { marginTop: spacing.xl, alignSelf: 'stretch' },
+  botonPrincipal: { marginTop: spacing.xl, alignSelf: 'stretch' },
+  botonSecundario: { alignSelf: 'stretch' },
 });

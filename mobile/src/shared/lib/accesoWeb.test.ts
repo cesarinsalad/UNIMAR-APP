@@ -1,5 +1,7 @@
+import type { PerfilUsuario } from '@/features/identidad/types';
 import {
   evaluarAccesoWeb,
+  primerPerfilWeb,
   rutaInicioAutenticado,
   rutaPermitidaAdminSistemaWeb,
   rutaPermitidaStaffWeb,
@@ -137,5 +139,30 @@ describe('rutaInicioAutenticado', () => {
       expect(rutaInicioAutenticado(rol, false)).toBe('/');
     }
     expect(rutaInicioAutenticado(null, false)).toBe('/');
+  });
+});
+
+describe('primerPerfilWeb', () => {
+  const base = {
+    decanatoId: 5,
+    decanatoNombre: 'Ingeniería y Afines',
+    carreraId: null,
+    trimestre: null,
+    esEgresado: false,
+  };
+
+  it('elige el perfil principal si es web; si no, el primer perfil web disponible', () => {
+    const perfiles: PerfilUsuario[] = [
+      { id: '1', rol: 'ESTUDIANTE', ...base, esPrincipal: true },
+      { id: '2', rol: 'COMUNICADOR', ...base, esPrincipal: false },
+      { id: '3', rol: 'ADMIN', ...base, decanatoId: null, decanatoNombre: null, esPrincipal: false },
+    ];
+    expect(primerPerfilWeb(perfiles)?.id).toBe('2');
+
+    const soloLectores: PerfilUsuario[] = [
+      { id: '1', rol: 'ESTUDIANTE', ...base, esPrincipal: true },
+      { id: '2', rol: 'PROFESOR', ...base, esPrincipal: false },
+    ];
+    expect(primerPerfilWeb(soloLectores)).toBeNull();
   });
 });

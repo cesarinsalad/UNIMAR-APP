@@ -67,12 +67,30 @@ export interface UsuariosSeccionProps {
   onModo: (modo: ModoUsuarios) => void;
 }
 
-const COL_USUARIO: ColumnaTabla = { titulo: 'Usuario', flex: 2.2 };
-const COL_CEDULA: ColumnaTabla = { titulo: 'Cédula', width: 120 };
-const COL_ROL: ColumnaTabla = { titulo: 'Rol', width: 205 };
+const COL_USUARIO: ColumnaTabla = { titulo: 'Usuario', flex: 2.0 };
+const COL_CEDULA: ColumnaTabla = { titulo: 'Cédula', width: 115 };
+const COL_ROL: ColumnaTabla = { titulo: 'Perfiles', flex: 1.5 };
 const COL_DECANATO: ColumnaTabla = { titulo: 'Decanato', flex: 1.3 };
-const COL_REGISTRO: ColumnaTabla = { titulo: 'Registro', width: 120 };
+const COL_REGISTRO: ColumnaTabla = { titulo: 'Registro', width: 115 };
 const COL_ACCION: ColumnaTabla = { titulo: '', width: 92, align: 'right' };
+
+function perfilesOrdenados(item: UsuarioAdmin): { rol: Rol }[] {
+  if (item.perfiles.length === 0) return [{ rol: item.rol }];
+  return [...item.perfiles].sort((a, b) => Number(b.esPrincipal) - Number(a.esPrincipal));
+}
+
+function resumenDecanatos(item: UsuarioAdmin): string {
+  const nombres: string[] = [];
+  for (const p of item.perfiles) {
+    if (p.decanatoNombre && !nombres.includes(p.decanatoNombre)) {
+      nombres.push(p.decanatoNombre);
+    }
+  }
+  if (nombres.length === 0 && item.decanatoNombre) {
+    return item.decanatoNombre;
+  }
+  return nombres.length > 0 ? nombres.join(' · ') : '—';
+}
 
 const COLUMNAS: ColumnaTabla[] = [
   COL_USUARIO,
@@ -142,12 +160,15 @@ export function UsuariosSeccion({
         modo={modo}
         onCancelar={() => onModo({ vista: 'lista' })}
         onGuardado={({ usuario, accion, cambioPermisos }) => {
+          const rolesTxt = perfilesOrdenados(usuario)
+            .map((p) => etiquetaRol(p.rol))
+            .join(' + ');
           const base =
             accion === 'creado'
-              ? `Usuario "${usuario.nombre}" pre-aprovisionado como ${etiquetaRol(usuario.rol)}.`
+              ? `Usuario "${usuario.nombre}" pre-aprovisionado (${rolesTxt}).`
               : `Cambios guardados para "${usuario.nombre}".`;
           const nota = cambioPermisos
-            ? ' El nuevo rol o decanato aplicará en su próximo inicio de sesión.'
+            ? ' Los nuevos perfiles o decanatos aplicarán en su próximo inicio de sesión.'
             : '';
           setBannerExito(`${base}${nota}`);
           onModo({ vista: 'lista' });
@@ -330,7 +351,7 @@ export function UsuariosSeccion({
                 hayFiltros ? (
                   <ThemedButton
                     title="Limpiar filtros"
-                    variant="secondary"
+                    variant="tonal"
                     size="sm"
                     onPress={limpiarFiltros}
                   />
@@ -384,11 +405,15 @@ export function UsuariosSeccion({
                       </ThemedText>
                     </Celda>
                     <Celda columna={COL_ROL}>
-                      <BadgeRol rol={item.rol} />
+                      <View style={estilos.badgesLista}>
+                        {perfilesOrdenados(item).map((p) => (
+                          <BadgeRol key={p.rol} rol={p.rol} />
+                        ))}
+                      </View>
                     </Celda>
                     <Celda columna={COL_DECANATO}>
-                      <ThemedText variant="bodySm" tone="secondary" numberOfLines={1}>
-                        {item.decanatoNombre ?? '—'}
+                      <ThemedText variant="bodySm" tone="secondary" numberOfLines={2}>
+                        {resumenDecanatos(item)}
                       </ThemedText>
                     </Celda>
                     <Celda columna={COL_REGISTRO}>
@@ -437,7 +462,11 @@ export function UsuariosSeccion({
                         {item.email ?? 'Sin correo registrado'}
                       </ThemedText>
                     </View>
-                    <BadgeRol rol={item.rol} />
+                    <View style={estilos.badgesLista}>
+                      {perfilesOrdenados(item).map((p) => (
+                        <BadgeRol key={p.rol} rol={p.rol} />
+                      ))}
+                    </View>
                   </View>
 
                   <View style={estilos.tarjetaMeta}>
@@ -445,7 +474,9 @@ export function UsuariosSeccion({
                       {`Cédula: ${item.cedula}`}
                     </ThemedText>
                     <ThemedText variant="caption" tone="secondary">
-                      {item.decanatoNombre ? `Decanato: ${item.decanatoNombre}` : 'Alcance institucional'}
+                      {resumenDecanatos(item) !== '—'
+                        ? `Decanatos: ${resumenDecanatos(item)}`
+                        : 'Alcance institucional'}
                     </ThemedText>
                     <ThemedText variant="caption" tone="tertiary">
                       {`Registro: ${formatearFecha(item.createdAt)}`}
@@ -455,7 +486,7 @@ export function UsuariosSeccion({
                   <View style={estilos.tarjetaAccion}>
                     <ThemedButton
                       title="Editar"
-                      variant="secondary"
+                      variant="tonal"
                       size="sm"
                       icon={<PencilSimpleIcon size={15} color={colors.brand.primary} weight="bold" />}
                       onPress={() => onModo({ vista: 'editar', usuario: item })}
@@ -592,6 +623,11 @@ const estilos = StyleSheet.create({
   filaNombre: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: spacing.xs,
+  },
+  badgesLista: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: spacing.xs,
   },
   pillTu: {

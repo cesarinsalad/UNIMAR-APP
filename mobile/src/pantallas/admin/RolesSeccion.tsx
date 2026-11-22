@@ -59,8 +59,8 @@ export function RolesSeccion({ onVerUsuarios }: RolesSeccionProps) {
             Catálogo de roles
           </ThemedText>
           <ThemedText variant="bodySm" tone="secondary">
-            Matriz de permisos del sistema (solo lectura). Dirección de Comunicación (ADMIN) gestiona
-            publicaciones; Administrador del sistema gestiona identidades y roles.
+            Matriz de permisos del sistema (solo lectura). Los roles excepto Administrador del sistema
+            pueden combinarse; las personas con perfiles mixtos se contabilizan en cada rol que poseen.
           </ThemedText>
         </View>
 

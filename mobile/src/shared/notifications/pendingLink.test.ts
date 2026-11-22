@@ -1,6 +1,9 @@
 import {
+  emitirTapNotificacion,
   guardarRutaPendiente,
   limpiarRutaPendiente,
+  suscribirTapNotificacion,
+  tomarDestinoPendiente,
   tomarRutaPendiente,
 } from './pendingLink';
 
@@ -34,5 +37,21 @@ describe('cola de ruta pendiente', () => {
     guardarRutaPendiente('/comunicados/a');
     limpiarRutaPendiente();
     expect(tomarRutaPendiente()).toBeNull();
+  });
+
+  it('conserva rolDestino y notifica a suscriptor en vivo', () => {
+    guardarRutaPendiente('/comunicados/aviso-1', 'ESTUDIANTE');
+    expect(tomarDestinoPendiente()).toEqual({
+      ruta: '/comunicados/aviso-1',
+      rolDestino: 'ESTUDIANTE',
+    });
+
+    const recibido: unknown[] = [];
+    const desuscribir = suscribirTapNotificacion((d) => recibido.push(d));
+    expect(emitirTapNotificacion({ ruta: '/academico/materias/1', rolDestino: 'ESTUDIANTE' })).toBe(
+      true,
+    );
+    expect(recibido).toEqual([{ ruta: '/academico/materias/1', rolDestino: 'ESTUDIANTE' }]);
+    desuscribir();
   });
 });
