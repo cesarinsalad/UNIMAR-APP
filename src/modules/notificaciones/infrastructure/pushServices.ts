@@ -66,6 +66,9 @@ export class ExpoPushService implements IPushService {
       body: m.body,
       sound: m.sound ?? 'default',
       data: m.data ?? {},
+      ...(m.priority ? { priority: m.priority } : {}),
+      ...(m.channelId ? { channelId: m.channelId } : {}),
+      ...(m.interruptionLevel ? { interruptionLevel: m.interruptionLevel } : {}),
     }));
 
     let res: Response;

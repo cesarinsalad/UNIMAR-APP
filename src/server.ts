@@ -97,6 +97,9 @@ bus.suscribir('EVENTO_OFICIAL_CREADO', (e) =>
 bus.suscribir('NOTA_PUBLICADA', (e) =>
   notificacionesModule.fanOutNotaPublicada.manejar(e),
 );
+bus.suscribir('ALERTA_URGENTE_PUBLICADA', (e) =>
+  notificacionesModule.fanOutAlertaUrgente.manejar(e),
+);
 
 const comunicacionesModule = createComunicacionesModule({
   uow,

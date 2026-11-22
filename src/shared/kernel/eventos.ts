@@ -73,11 +73,21 @@ export interface EventoNotaPublicada {
   periodo: string;
 }
 
+export interface EventoAlertaUrgentePublicada {
+  tipo: 'ALERTA_URGENTE_PUBLICADA';
+  tx: DbTx;
+  alertaId: string;
+  titulo: string;
+  mensaje: string;
+  autorId: string;
+}
+
 export type Evento =
   | EventoComunicadoPublicado
   | EventoComunicadoRechazado
   | EventoOficialCreado
-  | EventoNotaPublicada;
+  | EventoNotaPublicada
+  | EventoAlertaUrgentePublicada;
 export type EventoTipo = Evento['tipo'];
 
 /** Job best-effort que se ejecuta DESPUÉS del COMMIT. Errores: el job los traga y loguea. */

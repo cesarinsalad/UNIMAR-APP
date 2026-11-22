@@ -78,6 +78,37 @@ describe('ExpoPushService', () => {
       sound: 'default',
       data: { tipo: 'COMUNICADO_PUBLICADO' },
     });
+    expect(arr[0]).not.toHaveProperty('priority');
+    expect(arr[0]).not.toHaveProperty('channelId');
+    expect(arr[0]).not.toHaveProperty('interruptionLevel');
+  });
+
+  it('serializa priority, channelId e interruptionLevel cuando vienen definidos', async () => {
+    let body: unknown;
+    const fetchImpl: FakeFetch = async (_input, init) => {
+      body = JSON.parse(init!.body as string);
+      return jsonResponse({ data: [] });
+    };
+    const svc = new ExpoPushService({ fetchImpl, chunkSize: 10 });
+    await svc.enviar([
+      {
+        to: 'tok-alerta',
+        title: 'Alerta urgente',
+        body: 'Sin electricidad',
+        priority: 'high',
+        channelId: 'alertas-urgentes',
+        interruptionLevel: 'time-sensitive',
+        data: { tipo: 'ALERTA_URGENTE', referencia_id: 'al-1' },
+      },
+    ]);
+
+    const arr = body as Array<Record<string, unknown>>;
+    expect(arr[0]).toMatchObject({
+      to: 'tok-alerta',
+      priority: 'high',
+      channelId: 'alertas-urgentes',
+      interruptionLevel: 'time-sensitive',
+    });
   });
 
   it('fallo de red no lanza (best-effort)', async () => {

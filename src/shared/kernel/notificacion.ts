@@ -54,6 +54,9 @@ export interface PushMensaje {
   body: string;
   data?: Record<string, unknown>;
   sound?: 'default' | null;
+  priority?: 'default' | 'normal' | 'high';
+  channelId?: string;
+  interruptionLevel?: 'passive' | 'active' | 'time-sensitive' | 'critical';
 }
 
 /** Puerto del proveedor push (best-effort, swallow + log de errores). */

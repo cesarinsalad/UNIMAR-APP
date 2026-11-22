@@ -30,6 +30,7 @@ import { FanOutComunicadoPublicado } from './application/fanOutComunicadoPublica
 import { FanOutComunicadoRechazado } from './application/fanOutComunicadoRechazado';
 import { FanOutEventoOficialCreado } from './application/fanOutEventoOficialCreado';
 import { FanOutNotaPublicada } from './application/fanOutNotaPublicada';
+import { FanOutAlertaUrgente } from './application/fanOutAlertaUrgente';
 import { RecordatorioCuotasJob } from './application/recordatorioCuotasJob';
 import { PostgresNotificacionRepository } from './infrastructure/postgresNotificacionRepository';
 import { PostgresDispositivoRepository } from './infrastructure/postgresDispositivoRepository';
@@ -67,6 +68,7 @@ export interface NotificacionesModule {
   fanOutRechazado: FanOutComunicadoRechazado;
   fanOutEventoOficialCreado: FanOutEventoOficialCreado;
   fanOutNotaPublicada: FanOutNotaPublicada;
+  fanOutAlertaUrgente: FanOutAlertaUrgente;
   recordatorioCuotasJob: RecordatorioCuotasJob;
 }
 
@@ -124,6 +126,12 @@ export function createNotificacionesModule(
     deps.pushService,
     deps.uow,
   );
+  const fanOutAlertaUrgente = new FanOutAlertaUrgente(
+    notificacionRepo,
+    dispositivoRepo,
+    deps.pushService,
+    deps.uow,
+  );
 
   const router = Router();
   router.use(
@@ -162,6 +170,7 @@ export function createNotificacionesModule(
     fanOutRechazado,
     fanOutEventoOficialCreado,
     fanOutNotaPublicada,
+    fanOutAlertaUrgente,
     recordatorioCuotasJob,
   };
 }

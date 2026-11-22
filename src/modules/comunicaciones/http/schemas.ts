@@ -1,5 +1,11 @@
 import { z } from 'zod';
 import {
+  MAX_MENSAJE_ALERTA,
+  MAX_TITULO_ALERTA,
+  MIN_MENSAJE_ALERTA,
+  MIN_TITULO_ALERTA,
+} from '../domain/alerta';
+import {
   CATEGORIAS,
   ESTADOS,
   TIPOS_COMUNICADO,
@@ -87,3 +93,42 @@ export const listarComunicadosQuerySchema = z.object({
 });
 
 export const uuidParamSchema = z.string().uuid('ID inválido');
+
+export const crearAlertaSchema = z.object({
+  titulo: z
+    .string()
+    .trim()
+    .min(MIN_TITULO_ALERTA, `El título debe tener al menos ${MIN_TITULO_ALERTA} caracteres`)
+    .max(MAX_TITULO_ALERTA, `Máximo ${MAX_TITULO_ALERTA} caracteres`),
+  mensaje: z
+    .string()
+    .trim()
+    .min(MIN_MENSAJE_ALERTA, `El mensaje debe tener al menos ${MIN_MENSAJE_ALERTA} caracteres`)
+    .max(MAX_MENSAJE_ALERTA, `Máximo ${MAX_MENSAJE_ALERTA} caracteres`),
+  expira_at: isoDateTime,
+});
+
+export const editarAlertaSchema = z
+  .object({
+    titulo: z
+      .string()
+      .trim()
+      .min(MIN_TITULO_ALERTA, `El título debe tener al menos ${MIN_TITULO_ALERTA} caracteres`)
+      .max(MAX_TITULO_ALERTA, `Máximo ${MAX_TITULO_ALERTA} caracteres`)
+      .optional(),
+    mensaje: z
+      .string()
+      .trim()
+      .min(MIN_MENSAJE_ALERTA, `El mensaje debe tener al menos ${MIN_MENSAJE_ALERTA} caracteres`)
+      .max(MAX_MENSAJE_ALERTA, `Máximo ${MAX_MENSAJE_ALERTA} caracteres`)
+      .optional(),
+    expira_at: isoDateTime.optional(),
+  })
+  .refine((d) => Object.values(d).some((v) => v !== undefined), {
+    message: 'Se requiere al menos un campo para editar',
+  });
+
+export const listarAlertasQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+  offset: z.coerce.number().int().min(0).default(0),
+});

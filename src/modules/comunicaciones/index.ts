@@ -42,11 +42,19 @@ import { RegistrarAdjunto } from './application/registrarAdjunto';
 import { ListarAdjuntos } from './application/listarAdjuntos';
 import { UrlDescargaAdjunto } from './application/urlDescargaAdjunto';
 import { EliminarAdjunto } from './application/eliminarAdjunto';
+import { CrearAlerta } from './application/crearAlerta';
+import { ListarAlertasActivas } from './application/listarAlertasActivas';
+import { ListarAlertasHistorial } from './application/listarAlertasHistorial';
+import { EditarAlerta } from './application/editarAlerta';
+import { ResolverAlerta } from './application/resolverAlerta';
+import { ConfirmarAlerta } from './application/confirmarAlerta';
 import { PostgresComunicadoRepository } from './infrastructure/postgresComunicadoRepository';
 import { PostgresAdjuntoRepository } from './infrastructure/postgresAdjuntoRepository';
+import { PostgresAlertaRepository } from './infrastructure/postgresAlertaRepository';
 import { SupabaseStorageService } from './infrastructure/supabaseStorageService';
 import { comunicadosRoutes } from './http/comunicadosRoutes';
 import { adjuntosRouter } from './http/adjuntosRoutes';
+import { alertasRoutes } from './http/alertasRoutes';
 import { BUCKET_ADJUNTOS } from './domain/adjunto';
 import type { IStorageService } from './domain/ports';
 
@@ -71,6 +79,7 @@ export interface ComunicacionesModule {
 export function createComunicacionesModule(deps: ComunicacionesModuleDeps): ComunicacionesModule {
   const comunicadoRepo = new PostgresComunicadoRepository();
   const adjuntoRepo = new PostgresAdjuntoRepository();
+  const alertaRepo = new PostgresAlertaRepository();
 
   const crear = new CrearComunicado(comunicadoRepo, deps.uow);
   const editar = new EditarComunicado(comunicadoRepo, deps.uow);
@@ -111,6 +120,13 @@ export function createComunicacionesModule(deps: ComunicacionesModuleDeps): Comu
     deps.uow,
   );
 
+  const crearAlerta = new CrearAlerta(alertaRepo, deps.uow, deps.eventos);
+  const listarAlertasActivas = new ListarAlertasActivas(alertaRepo, deps.uow);
+  const listarAlertasHistorial = new ListarAlertasHistorial(alertaRepo, deps.uow);
+  const editarAlerta = new EditarAlerta(alertaRepo, deps.uow);
+  const resolverAlerta = new ResolverAlerta(alertaRepo, deps.uow);
+  const confirmarAlerta = new ConfirmarAlerta(alertaRepo, deps.uow);
+
   const router = Router();
   router.use(
     '/comunicados',
@@ -133,6 +149,18 @@ export function createComunicacionesModule(deps: ComunicacionesModuleDeps): Comu
       retirarInteres,
       asignarPortada,
       urlPortada,
+    }),
+  );
+  router.use(
+    '/alertas',
+    alertasRoutes({
+      jwtService: deps.jwtService,
+      crear: crearAlerta,
+      listarActivas: listarAlertasActivas,
+      listarHistorial: listarAlertasHistorial,
+      editar: editarAlerta,
+      resolver: resolverAlerta,
+      confirmar: confirmarAlerta,
     }),
   );
   router.use(

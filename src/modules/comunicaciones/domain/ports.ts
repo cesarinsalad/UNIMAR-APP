@@ -1,5 +1,6 @@
 import type { DbTx } from '../../../shared/kernel/db';
 import type { Adjunto, CrearAdjuntoInput } from './adjunto';
+import type { Alerta } from './alerta';
 import type {
   AlcanceComunicado,
   Categoria,
@@ -205,4 +206,42 @@ export interface IAdjuntoRepository {
   listarPorComunicado(tx: DbTx, comunicadoId: string): Promise<Adjunto[]>;
   buscarPorId(tx: DbTx, id: string): Promise<Adjunto | null>;
   eliminar(tx: DbTx, id: string): Promise<boolean>;
+}
+
+/**
+ * Puerto de repositorio para Alertas Urgentes.
+ *
+ * Toda operación recibe la transacción `DbTx` abierta por el `UnitOfWork`,
+ * donde PostgreSQL evalúa las políticas RLS según los claims activos.
+ */
+export interface IAlertaRepository {
+  crear(
+    tx: DbTx,
+    input: {
+      titulo: string;
+      mensaje: string;
+      autorId: string;
+      expiraAt: Date;
+    },
+  ): Promise<Alerta>;
+
+  obtenerPorId(tx: DbTx, id: string): Promise<Alerta | null>;
+
+  listarActivas(tx: DbTx, usuarioId: string): Promise<Alerta[]>;
+
+  listarHistorial(
+    tx: DbTx,
+    filtro: { limit: number; offset: number },
+  ): Promise<{ items: Alerta[]; total: number; audienciaTotal: number }>;
+
+  editar(
+    tx: DbTx,
+    id: string,
+    input: { titulo?: string; mensaje?: string; expiraAt?: Date },
+  ): Promise<Alerta | null>;
+
+  resolver(tx: DbTx, id: string, resueltaPor: string): Promise<Alerta | null>;
+
+  /** Registra confirmación idempotente; false si la alerta no existe o ya no está activa. */
+  confirmar(tx: DbTx, alertaId: string, usuarioId: string): Promise<boolean>;
 }
