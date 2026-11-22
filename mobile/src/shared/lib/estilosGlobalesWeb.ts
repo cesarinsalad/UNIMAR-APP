@@ -11,6 +11,11 @@ const ID_ESTILO = 'unimar-foco-visible';
  * que la decisión original de `sinAnilloNativo` quería evitar. El `!important`
  * es necesario porque los inputs declaran `outline-width: 0` en línea.
  *
+ * Los campos de texto (`input`, `textarea`, `select`) quedan fuera: el ring
+ * nativo es cuadrado y no sigue el radio del contenedor; `TextField` ya
+ * comunica el foco con su borde azul redondeado (`filaFocus`). Así el teclado
+ * conserva el anillo en botones, chips, enlaces y demás controles.
+ *
  * Se inyecta en runtime (no en `+html.tsx`) porque la web se exporta como SPA
  * (`web.output: "single"`), donde Expo Router no procesa ese archivo.
  */
@@ -22,7 +27,7 @@ export function useEstilosGlobalesWeb() {
     const estilo = document.createElement('style');
     estilo.id = ID_ESTILO;
     estilo.textContent = `
-      :focus-visible {
+      :focus-visible:not(input):not(textarea):not(select) {
         outline: 2px solid #0D4D98 !important;
         outline-offset: 2px !important;
       }
