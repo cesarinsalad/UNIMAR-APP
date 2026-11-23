@@ -42,8 +42,22 @@ import {
 export default function PerfilScreen() {
   const insets = useSafeAreaInsets();
   const usuario = useSesionStore((s) => s.usuario);
+  const perfiles = useSesionStore((s) => s.perfiles);
   const emailSesion = useSesionStore((s) => s.emailSesion);
   const perfil = usePerfil();
+
+  // Adscripción del perfil activo: el decanato del comunicador o la unidad
+  // de la Dirección. Sale de los perfiles ya cargados por el layout (sin
+  // llamada extra); el ADMIN no tiene decanato porque su alcance es global.
+  const perfilActivo = perfiles.find((p) =>
+    usuario?.perfil_id ? p.id === usuario.perfil_id : p.rol === usuario?.rol,
+  );
+  const dependencia =
+    usuario?.rol === 'ADMIN'
+      ? 'Dirección de Comunicación'
+      : usuario?.rol === 'ADMIN_SISTEMA'
+        ? 'Administración del sistema'
+        : (perfilActivo?.decanatoNombre ?? null);
 
   return (
     <ThemedView variant="base" style={estilos.pantalla}>
@@ -59,9 +73,10 @@ export default function PerfilScreen() {
         <HeaderTab titulo="Perfil" />
 
         <TarjetaIdentidad
-          nombre={perfil.data?.nombre ?? usuario?.nombre ?? 'Sin sesión'}
+          nombre={usuario?.nombre ?? perfil.data?.nombre ?? 'Sin sesión'}
           rol={usuario?.rol}
           carrera={perfil.data?.carrera}
+          dependencia={dependencia}
           cedula={perfil.data?.cedula}
           semestre={perfil.data?.semestre}
           promedio={perfil.data?.promedio}

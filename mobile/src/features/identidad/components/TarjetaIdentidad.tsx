@@ -15,6 +15,11 @@ export interface TarjetaIdentidadProps {
   nombre: string;
   rol?: Rol | null;
   carrera?: string | null;
+  /**
+   * Adscripción del perfil staff: decanato del COMUNICADOR/PROFESOR/PERSONAL
+   * o unidad del ADMIN. Para estudiantes se ignora (manda `carrera`).
+   */
+  dependencia?: string | null;
   cedula?: string | null;
   semestre?: number | null;
   promedio?: number | null;
@@ -38,12 +43,14 @@ interface DatoIdentidad {
  *
  * La pill firma el perfil activo: rol para staff ("Comunicador", "Dirección")
  * y estatus académico para estudiantes ("Estudiante Regular"). Carrera,
- * trimestre y promedio solo se pintan si el rol activo es ESTUDIANTE.
+ * trimestre y promedio solo se pintan si el rol activo es ESTUDIANTE; bajo
+ * el nombre, el staff muestra su adscripción (decanato o unidad).
  */
 export function TarjetaIdentidad({
   nombre,
   rol,
   carrera,
+  dependencia,
   cedula,
   semestre,
   promedio,
@@ -63,7 +70,11 @@ export function TarjetaIdentidad({
       : etiquetaRol(rol)
     : etiquetaRol(rol);
   const esAcademico = esEstudiante;
-  const carreraVisible = esEstudiante ? carrera : null;
+  /**
+   * Línea bajo el nombre: para estudiantes es la carrera; para staff, su
+   * adscripción (decanato del comunicador, unidad del admin).
+   */
+  const lineaSecundaria = esEstudiante ? carrera : dependencia;
   const iniciales = inicialesDe(nombre);
 
   const datos: DatoIdentidad[] = [];
@@ -142,13 +153,13 @@ export function TarjetaIdentidad({
             <ThemedText variant="title" weight="bold" tone="onPrimary" numberOfLines={2}>
               {nombre}
             </ThemedText>
-            {carreraVisible ? (
+            {lineaSecundaria ? (
               <ThemedText
                 variant="bodySm"
                 tone="onPrimary"
                 numberOfLines={2}
                 style={estilos.carrera}>
-                {carreraVisible}
+                {lineaSecundaria}
               </ThemedText>
             ) : esEstudiante && cargando ? (
               <Skeleton

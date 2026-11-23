@@ -96,6 +96,7 @@ describe('TarjetaIdentidad', () => {
           nombre="Flavio Rosales"
           rol="COMUNICADOR"
           carrera="Ingeniería de Sistemas"
+          dependencia="Decanato de Ingeniería y Afines"
           cedula="17420667"
           semestre={12}
           promedio={15.2}
@@ -106,6 +107,7 @@ describe('TarjetaIdentidad', () => {
 
     const texto = textoCompleto(arbol);
     expect(texto).toContain('Comunicador');
+    expect(texto).toContain('Decanato de Ingeniería y Afines');
     expect(texto).toContain('V-17.420.667');
     expect(texto).not.toContain('Estudiante Regular');
     expect(texto).not.toContain('Ingeniería de Sistemas');
@@ -123,6 +125,7 @@ describe('TarjetaIdentidad', () => {
           nombre="Ana Administradora"
           rol="ADMIN"
           carrera="Ingeniería de Sistemas"
+          dependencia="Dirección de Comunicación"
           cedula="20123456"
           semestre={12}
           promedio={15.2}
@@ -134,6 +137,7 @@ describe('TarjetaIdentidad', () => {
 
     const texto = textoCompleto(arbol);
     expect(texto).toContain('Dirección');
+    expect(texto).toContain('Dirección de Comunicación');
     expect(texto).toContain('V-20.123.456');
     expect(texto).not.toContain('Trimestre');
     expect(texto).not.toContain('Promedio');
