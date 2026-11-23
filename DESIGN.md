@@ -418,8 +418,13 @@ el mismo orden de lectura.
 
 - **Tab bar flotante (firmas):** pill blanca absoluta (alto 72,
   `{rounded.pill}`, `elevation.md`, márgenes 8–24 según plataforma) con 5
-  items: icono Phosphor duotone 26 + caption Montserrat; activo = azul sello
-  + semibold, inactivo = `{colors.neutral-text-primary}`.
+  items para ESTUDIANTE (Inicio · Noticias · Clases · Agenda · Perfil) y 4
+  para COMUNICADOR/ADMIN (Inicio · Noticias · Agenda · Perfil): icono Phosphor
+  duotone 26 + caption Montserrat; activo = azul sello + semibold, inactivo =
+  `{colors.neutral-text-primary}`. El Inicio editorial es una portada de
+  bienvenida: saludo, card de impacto de la última publicación y noticias de la
+  audiencia; los eventos tienen su propia sección y los controles operativos
+  viven en `/gestion`.
 - **Headers de tab:** en contenido; `headline` 600 "Papel Bond" + campana
   `CampanaConBadge` (bell Phosphor, punto naranja `{colors.accent.urgent}`
   con unread > 0). **Detalles:** el título vive EN CONTENIDO — nunca en

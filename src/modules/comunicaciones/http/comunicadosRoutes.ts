@@ -112,6 +112,7 @@ export function comunicadosRoutes(deps: ComunicadosRoutesDeps): Router {
         decanatoId: query.decanato_id,
         carreraId: query.carrera_id,
         trimestre: query.trimestre,
+        autorId: query.autor_id,
         gestion: query.gestion,
         limit: query.limit,
         offset: query.offset,

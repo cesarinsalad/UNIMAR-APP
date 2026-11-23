@@ -38,9 +38,21 @@ import { NoticiaCard } from '@/features/comunicaciones/components/NoticiaCard';
 import { SkeletonNoticiasCarrusel } from '@/features/comunicaciones/components/SkeletonNoticiasCarrusel';
 import { useAlertasActivas } from '@/features/comunicaciones/hooks/useAlertasActivas';
 import { useComunicadosFeed } from '@/features/comunicaciones/hooks/useComunicadosFeed';
+import { usePermisos } from '@/features/identidad/hooks/usePermisos';
 import type { Alerta } from '@/features/comunicaciones/types';
+import { InicioEditorial } from '@/pantallas/inicio/InicioEditorial';
 
+/**
+ * Los perfiles editoriales no tienen vida académica en la app. Separar ambas
+ * variantes en componentes evita montar useMaterias (y sus cálculos) para
+ * staff cuando el rol activo cambia.
+ */
 export default function HomeScreen() {
+  const permisos = usePermisos();
+  return permisos.puedeCrearComunicado ? <InicioEditorial /> : <InicioEstudiante />;
+}
+
+function InicioEstudiante() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { refrescando, refrescar } = useRefrescarQueries();

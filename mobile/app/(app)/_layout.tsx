@@ -17,6 +17,7 @@ import {
 import { useConfirmarAlerta } from '@/features/comunicaciones/hooks/useConfirmarAlerta';
 import { BotonMapa } from '@/features/mapa/components/BotonMapa';
 import { EnDesarrollo } from '@/pantallas/EnDesarrollo';
+import { debeRedirigirAcademicoAInicio } from '@/shared/lib/accesoAcademico';
 import { rutaInicioAutenticado } from '@/shared/lib/accesoWeb';
 import {
   suscribirTapNotificacion,
@@ -39,6 +40,14 @@ export default function AppLayout() {
   const totalNoLeidas = useNoLeidas(!enDesarrollo && !esAdminSistema);
   const pathname = usePathname();
   const enAdmin = pathname === '/admin' || pathname.startsWith('/admin/');
+  // Última barrera nativa: ni deep links, ni URLs externas, ni una selección
+  // de tab obsoleta deben montar una pantalla académica para staff editorial.
+  // En web esto ya lo decide accesoWeb (y debe rebotar directo a /gestion).
+  const redirigirAcademico = debeRedirigirAcademicoAInicio(
+    pathname,
+    permisos.puedeCrearComunicado,
+    Platform.OS === 'web',
+  );
   // Dentro de la consola la alerta se gestiona en su propia sección: el
   // modal global no debe superponerse.
   const enGestion = pathname.startsWith('/gestion');
@@ -203,6 +212,10 @@ export default function AppLayout() {
 
   if (esAdminSistema && !enAdmin) {
     return <Redirect href={'/admin' as never} />;
+  }
+
+  if (redirigirAcademico) {
+    return <Redirect href="/" />;
   }
 
   return (

@@ -94,8 +94,12 @@ el calendario de trimestres UNIMAR.
 - Azul corporativo `#0D4D98` = acción primaria e identidad;
   `accent/urgent` `#FF7A00` reservado a puntos de notificación/estado
   (nunca tipografía ni rellenos decorativos).
-- Navegación: tab bar flotante tipo pill, 5 tabs fijas — Inicio · Noticias ·
-  Clases · Agenda · Perfil.
+- Navegación: tab bar flotante tipo pill. ESTUDIANTE conserva cinco tabs —
+  Inicio · Noticias · Clases · Agenda · Perfil; COMUNICADOR y ADMIN tienen
+  cuatro — Inicio · Noticias · Agenda · Perfil — porque la vida académica no
+  forma parte de su experiencia. Su Inicio es una portada de bienvenida con el
+  impacto real de su última publicación y noticias de su audiencia; los eventos
+  viven en su propia sección y la consola operativa sigue en Gestión.
 - Los mocks Figma del usuario (Clases, Agenda, Agregar Evento, Detalles,
   Perfil) son contratos de diseño aprobados.
 

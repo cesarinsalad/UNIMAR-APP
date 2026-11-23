@@ -1,5 +1,12 @@
 import type { ReactNode } from 'react';
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import {
+  Platform,
+  Pressable,
+  StyleSheet,
+  View,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native';
 import { Tabs } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
@@ -10,6 +17,8 @@ import {
   UserCircleIcon,
 } from 'phosphor-react-native';
 
+import { usePermisos } from '@/features/identidad/hooks/usePermisos';
+import { esTabVisiblePorRol } from '@/features/identidad/tabs-por-rol';
 import { colors, elevation, radius, spacing } from '@/shared/ui/theme';
 import { ThemedText } from '@/shared/ui/ThemedText';
 
@@ -22,6 +31,8 @@ interface TabBarProps {
       options: {
         title?: string;
         tabBarIcon?: (props: { focused: boolean; color: string; size: number }) => ReactNode;
+        /** `href: null` se traduce aquí en display none (bar propio). */
+        tabBarItemStyle?: StyleProp<ViewStyle>;
       };
     }
   >;
@@ -35,6 +46,17 @@ interface TabBarProps {
  *  `title`, de modo que el bar no depende del naming de rutas anidadas. */
 function TabBarFlotante({ state, descriptors, navigation }: TabBarProps) {
   const insets = useSafeAreaInsets();
+  const permisos = usePermisos();
+  // El tab bar es propio: `href: null` termina en tabBarItemStyle display:none.
+  // Usamos esa señal y, como segunda barrera, el nombre normalizado de la ruta
+  // (Expo Router puede entregar `academico/index` en vez de `academico`).
+  const rutasVisibles = state.routes.filter((route) => {
+    const opciones = descriptors[route.key]?.options;
+    const ocultaPorHref =
+      StyleSheet.flatten(opciones?.tabBarItemStyle)?.display === 'none';
+    return !ocultaPorHref && esTabVisiblePorRol(route.name, permisos.esEstudiante);
+  });
+  const rutaActiva = state.routes[state.index]?.key;
   // Posición vertical: iOS conserva su aire aprobado (24px fijos; el
   // home-indicator ya vive con su aire). Android consume el inset REAL:
   // gesture-nav ≈ 24px de aire, 3-button nav ≈ 48px — la pill SIEMPRE
@@ -45,9 +67,9 @@ function TabBarFlotante({ state, descriptors, navigation }: TabBarProps) {
 
   return (
     <View style={[styles.tabBar, { bottom }]}>
-      {state.routes.map((route, index) => {
+      {rutasVisibles.map((route) => {
         const { options } = descriptors[route.key] ?? {};
-        const activo = index === state.index;
+        const activo = route.key === rutaActiva;
         const color = activo ? colors.brand.primary : colors.text.primary;
         const titulo = options?.title ?? route.name;
         return (
@@ -76,6 +98,7 @@ function TabBarFlotante({ state, descriptors, navigation }: TabBarProps) {
 }
 
 export default function TabsLayout() {
+  const permisos = usePermisos();
   return (
     <Tabs
       tabBar={(props) => <TabBarFlotante {...props} />}
@@ -116,6 +139,9 @@ export default function TabsLayout() {
         name="academico"
         options={{
           title: 'Clases',
+          // Lo académico es exclusivo del perfil ESTUDIANTE. `href: null`
+          // conserva la ruta file-based pero la retira de la tab bar.
+          href: permisos.esEstudiante ? '/academico' : null,
           headerShown: false,
           tabBarIcon: ({ focused }) => (
             <GraduationCapIcon

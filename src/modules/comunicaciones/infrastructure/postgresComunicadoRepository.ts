@@ -181,6 +181,10 @@ function construirWhere(filtro: FiltroComunicados): {
       )`,
     );
   }
+  if (filtro.autorId) {
+    params.push(filtro.autorId);
+    where.push(`c.autor_id = $${params.length}`);
+  }
   if (filtro.excluirAvisos) {
     where.push(`c.tipo = 'COMUNICADO'`);
   }

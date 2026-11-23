@@ -7,6 +7,8 @@ export const CLAVES_COMUNICADOS = {
   adjuntos: (id: string) => ['comunicados', 'adjuntos', id] as const,
   portada: (id: string) => ['comunicados', 'portada', id] as const,
   conteos: ['comunicados', 'conteos'] as const,
+  ultimoPublicado: (autorId: string) =>
+    ['comunicados', 'ultimo-publicado', autorId] as const,
   prefijo: ['comunicados'] as const,
 };
 

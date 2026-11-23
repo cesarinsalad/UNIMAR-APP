@@ -86,6 +86,8 @@ export const listarComunicadosQuerySchema = z.object({
   carrera_id: z.coerce.number().int().positive('ID de carrera inválido').optional(),
   /** Nivel 3: filtro opcional por trimestre (1-12) o egresados en gestión. */
   trimestre: z.enum(TRIMESTRES_SEGMENTACION).optional(),
+  /** Recorte exacto por autor (Home editorial). */
+  autor_id: z.string().uuid('ID de autor inválido').optional(),
   /** Cola de gestión: un COMUNICADOR solo ve autores de su decanato. */
   gestion: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   limit: z.coerce.number().int().min(1).max(100).default(20),

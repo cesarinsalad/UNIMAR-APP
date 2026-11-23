@@ -31,6 +31,8 @@ export interface FiltroListadoComunicados {
   carreraId?: number;
   /** Nivel 3: coincidencia estricta por trimestre/egresado declarado en `comunicado_audiencia_trimestres`. */
   trimestre?: TrimestreSegmentacion;
+  /** Recorte exacto por autor (p. ej. la última publicación del Home). */
+  autorId?: string;
   /**
    * Alcance de gestión de un COMUNICADOR: solo comunicados creados por
    * usuarios de su decanato (o por él mismo si no tiene decanato).

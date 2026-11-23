@@ -1094,6 +1094,21 @@ describe('ListarComunicados', () => {
     expect((contar!.args[0] as { decanatoId?: number }).decanatoId).toBe(3);
   });
 
+  it('propaga autorId a listar y contar (última publicación del Home)', async () => {
+    const { repo, calls } = makeRepo(makeComunicado({ estado: 'PUBLICADO' }));
+    const uc = new ListarComunicados(repo, makeUnitOfWork());
+    await uc.ejecutar(makeComComunicador(), {
+      estado: 'PUBLICADO',
+      autorId: 'uuid-autor',
+      limit: 1,
+      offset: 0,
+    });
+    const listar = calls.find((c) => c.method === 'listar');
+    const contar = calls.find((c) => c.method === 'contar');
+    expect((listar!.args[0] as { autorId?: string }).autorId).toBe('uuid-autor');
+    expect((contar!.args[0] as { autorId?: string }).autorId).toBe('uuid-autor');
+  });
+
   it('el ADMIN excluye avisos en feed y en consola; el COMUNICADOR no', async () => {
     const { repo, calls } = makeRepo();
     const uc = new ListarComunicados(repo, makeUnitOfWork());

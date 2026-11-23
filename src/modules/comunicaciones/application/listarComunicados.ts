@@ -39,6 +39,8 @@ export class ListarComunicados {
       carreraId?: number;
       /** Nivel 3: filtro opcional por trimestre (1-12) o egresado. */
       trimestre?: TrimestreSegmentacion;
+      /** Recorte exacto por autor (Home editorial). */
+      autorId?: string;
       /** Cola de gestión: para COMUNICADOR, autores de su decanato. */
       gestion?: boolean;
       limit: number;

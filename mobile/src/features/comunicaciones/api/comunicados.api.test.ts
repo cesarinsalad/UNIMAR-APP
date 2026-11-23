@@ -100,6 +100,7 @@ describe('comunicados.api — contrato de tipo', () => {
       decanatoId: 5,
       carreraId: 10,
       trimestre: 'EGRESADO',
+      autorId: '11111111-1111-4111-8111-111111111111',
       gestion: true,
       limit: 20,
       offset: 0,
@@ -110,6 +111,7 @@ describe('comunicados.api — contrato de tipo', () => {
         decanato_id: 5,
         carrera_id: 10,
         trimestre: 'EGRESADO',
+        autor_id: '11111111-1111-4111-8111-111111111111',
         gestion: 'true',
       }),
     });

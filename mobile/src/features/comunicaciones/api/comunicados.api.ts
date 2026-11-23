@@ -19,6 +19,8 @@ export interface FiltroComunicados {
   carreraId?: number;
   /** Nivel 3: filtro por trimestre (1-12) o egresados en gestión. */
   trimestre?: TrimestreSegmentacion;
+  /** Recorte exacto por autor (Home editorial). */
+  autorId?: string;
   /** Cola de gestión: COMUNICADOR solo ve autores de su decanato. */
   gestion?: boolean;
   limit: number;
@@ -41,6 +43,7 @@ export async function listarComunicados(
       decanato_id: filtro.decanatoId,
       carrera_id: filtro.carreraId,
       trimestre: filtro.trimestre,
+      autor_id: filtro.autorId,
       gestion: filtro.gestion ? 'true' : undefined,
       limit: filtro.limit,
       offset: filtro.offset,
