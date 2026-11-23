@@ -31,8 +31,12 @@ interface PresentacionTipo {
   /** Clasificación breve: no repite el titular, lo firma. */
   etiqueta: string;
   Icono: IconoPhosphor;
-  /** Solo los rechazos exigen acción: llevan el tono de "devuelto". */
-  alerta?: boolean;
+  /**
+   * Familia visual del tile. `rechazo` = rojo de devolución (problema);
+   * `aviso` = naranja de alerta urgente (aviso institucional). Son cosas
+   * distintas y no deben compartir color.
+   */
+  tono?: 'rechazo' | 'aviso';
 }
 
 const TIPOS: Record<TipoNotificacion, PresentacionTipo> = {
@@ -40,7 +44,7 @@ const TIPOS: Record<TipoNotificacion, PresentacionTipo> = {
   COMUNICADO_RECHAZADO: {
     etiqueta: 'Comunicado rechazado',
     Icono: ProhibitIcon,
-    alerta: true,
+    tono: 'rechazo',
   },
   EVENTO_OFICIAL_CREADO: { etiqueta: 'Evento oficial', Icono: CalendarPlusIcon },
   EVENTO_RECORDATORIO: { etiqueta: 'Recordatorio', Icono: BellRingingIcon },
@@ -49,7 +53,7 @@ const TIPOS: Record<TipoNotificacion, PresentacionTipo> = {
   ALERTA_URGENTE: {
     etiqueta: 'Alerta urgente',
     Icono: WarningCircleIcon,
-    alerta: true,
+    tono: 'aviso',
   },
 };
 
@@ -83,7 +87,7 @@ export function NotificacionFila({
   onIniciarSeleccion,
 }: Props) {
   const noLeida = !notificacion.leida;
-  const { etiqueta, Icono, alerta } = TIPOS[notificacion.tipo] ?? PRESENTACION_DEFAULT;
+  const { etiqueta, Icono, tono } = TIPOS[notificacion.tipo] ?? PRESENTACION_DEFAULT;
   const hora = horaNotificacion(notificacion.createdAt);
 
   function manejarPress() {
@@ -129,14 +133,17 @@ export function NotificacionFila({
         importantForAccessibility="no-hide-descendants"
         style={[
           estilos.tile,
-          alerta && { backgroundColor: PALETA_ESTADO_PUBLICACION.DEVUELTO.bgLight },
+          tono === 'rechazo' && { backgroundColor: PALETA_ESTADO_PUBLICACION.DEVUELTO.bgLight },
+          tono === 'aviso' && { backgroundColor: colors.alerta.tint },
         ]}>
         <Icono
           size={20}
           color={
-            alerta
+            tono === 'rechazo'
               ? PALETA_ESTADO_PUBLICACION.DEVUELTO.color
-              : colors.brand.primary
+              : tono === 'aviso'
+                ? colors.alerta.ink
+                : colors.brand.primary
           }
           weight="regular"
         />

@@ -120,7 +120,7 @@ export function ModalAlertaUrgente({
             {soloLectura ? (
               <ThemedButton
                 title="Cerrar"
-                variant="secondary"
+                variant="alerta"
                 onPress={onCerrar ?? (() => {})}
                 style={estilos.boton}
               />

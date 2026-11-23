@@ -44,59 +44,56 @@ export function BannerAlertaUrgente({
         }${interactiva ? ' Abrir.' : ''}`;
 
         const contenido = (
-          <View style={estilos.fila}>
-            <View style={estilos.franja} />
-            <View style={estilos.contenido}>
-              <View style={estilos.filaSuperior}>
-                <View style={estilos.pill}>
-                  <WarningCircleIcon
-                    size={14}
+          <View style={estilos.contenido}>
+            <View style={estilos.filaSuperior}>
+              <View style={estilos.pill}>
+                <WarningCircleIcon
+                  size={14}
+                  color={colors.alerta.onSolid}
+                  weight="fill"
+                />
+                <ThemedText variant="caption" weight="semibold" style={estilos.pillTexto}>
+                  Alerta urgente
+                </ThemedText>
+              </View>
+              <View style={estilos.espaciador} />
+              {interactiva ? (
+                <CaretRightIcon
+                  size={16}
+                  color={colors.alerta.ink}
+                  weight="bold"
+                />
+              ) : null}
+            </View>
+
+            <ThemedText variant="subtitle" weight="semibold" numberOfLines={2}>
+              {alerta.titulo}
+            </ThemedText>
+
+            <ThemedText variant="bodySm" tone="secondary" numberOfLines={2}>
+              {alerta.mensaje}
+            </ThemedText>
+
+            <View style={estilos.pie}>
+              <ThemedText
+                variant="caption"
+                weight="medium"
+                style={estilos.vigencia}
+                numberOfLines={1}>
+                {vigencia}
+              </ThemedText>
+              {confirmada ? (
+                <View style={estilos.filaLeida}>
+                  <CheckCircleIcon
+                    size={13}
                     color={colors.alerta.ink}
                     weight="fill"
                   />
-                  <ThemedText variant="caption" weight="semibold" style={estilos.pillTexto}>
-                    Alerta urgente
+                  <ThemedText variant="caption" style={estilos.leida}>
+                    Lectura confirmada
                   </ThemedText>
                 </View>
-                <View style={estilos.espaciador} />
-                {interactiva ? (
-                  <CaretRightIcon
-                    size={16}
-                    color={colors.alerta.ink}
-                    weight="bold"
-                  />
-                ) : null}
-              </View>
-
-              <ThemedText variant="subtitle" weight="semibold" numberOfLines={2}>
-                {alerta.titulo}
-              </ThemedText>
-
-              <ThemedText variant="bodySm" tone="secondary" numberOfLines={2}>
-                {alerta.mensaje}
-              </ThemedText>
-
-              <View style={estilos.pie}>
-                <ThemedText
-                  variant="caption"
-                  weight="medium"
-                  style={estilos.vigencia}
-                  numberOfLines={1}>
-                  {vigencia}
-                </ThemedText>
-                {confirmada ? (
-                  <View style={estilos.filaLeida}>
-                    <CheckCircleIcon
-                      size={13}
-                      color={colors.status.success}
-                      weight="fill"
-                    />
-                    <ThemedText variant="caption" tone="secondary">
-                      Lectura confirmada
-                    </ThemedText>
-                  </View>
-                ) : null}
-              </View>
+              ) : null}
             </View>
           </View>
         );
@@ -135,16 +132,7 @@ const estilos = StyleSheet.create({
     borderRadius: radius.card,
     overflow: 'hidden',
   },
-  fila: {
-    flexDirection: 'row',
-  },
-  franja: {
-    width: 3,
-    backgroundColor: colors.alerta.solid,
-  },
   contenido: {
-    flex: 1,
-    minWidth: 0,
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.md,
     gap: spacing.xs,
@@ -159,13 +147,13 @@ const estilos = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.xs,
-    backgroundColor: colors.alerta.pill,
+    backgroundColor: colors.alerta.solid,
     borderRadius: radius.pill,
     paddingHorizontal: spacing.sm,
     paddingVertical: 2,
   },
   pillTexto: {
-    color: colors.alerta.ink,
+    color: colors.alerta.onSolid,
   },
   pie: {
     flexDirection: 'row',
@@ -182,5 +170,8 @@ const estilos = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.xs,
+  },
+  leida: {
+    color: colors.alerta.ink,
   },
 });

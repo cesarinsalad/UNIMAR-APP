@@ -64,7 +64,9 @@ export function Chip({
             ? tono === 'alerta'
               ? estilos.activaAlerta
               : estilos.activa
-            : estilos.inactiva,
+            : tono === 'alerta'
+              ? estilos.inactivaAlerta
+              : estilos.inactiva,
           disabled && estilos.deshabilitada,
           presionada && !disabled && (reducido ? estilos.presionReducida : estilos.presionada),
           style,
@@ -101,7 +103,21 @@ const estilos = StyleSheet.create({
     transitionTimingFunction: 'ease-in-out',
   },
   activa: { backgroundColor: colors.brand.surfaceBlue },
-  activaAlerta: { backgroundColor: colors.alerta.pill },
+  /**
+   * Tono alerta: el contorno es la frontera real del control (5.18:1 sobre
+   * blanco). Sin él, el chip inactivo es blanco sobre tarjeta blanca y
+   * desaparece; el activo se distingue además por el relleno.
+   */
+  activaAlerta: {
+    backgroundColor: colors.alerta.pill,
+    borderWidth: 1,
+    borderColor: colors.alerta.solid,
+  },
+  inactivaAlerta: {
+    backgroundColor: colors.bg.surface,
+    borderWidth: 1,
+    borderColor: colors.alerta.solid,
+  },
   inactiva: { backgroundColor: colors.bg.surface },
   presionada: { transform: [{ scale: 0.97 }] },
   presionReducida: { opacity: 0.85 },

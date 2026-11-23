@@ -1,7 +1,7 @@
 import { StyleSheet } from 'react-native';
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
 
-import { colors } from '@/shared/ui/theme';
+import { colors, PALETA_ESTADO_PUBLICACION } from '@/shared/ui/theme';
 import type { Notificacion } from '../types';
 import { NotificacionFila } from './NotificacionFila';
 
@@ -123,6 +123,19 @@ describe('NotificacionFila', () => {
       }),
     });
     expect(JSON.stringify(arbol.toJSON())).toContain('Alerta urgente');
+  });
+
+  it('la alerta urgente usa el tinte del aviso y no el rojo de rechazo', () => {
+    const { arbol } = montar({
+      notificacion: makeNotificacion({
+        tipo: 'ALERTA_URGENTE',
+        titulo: 'Clases suspendidas',
+        cuerpo: 'Sin electricidad',
+      }),
+    });
+    const json = JSON.stringify(arbol.toJSON());
+    expect(json).toContain(colors.alerta.tint);
+    expect(json).not.toContain(PALETA_ESTADO_PUBLICACION.DEVUELTO.bgLight);
   });
 
   it('usa presentación de fallback cuando llega un tipo desconocido del BFF', () => {

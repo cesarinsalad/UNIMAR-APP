@@ -533,7 +533,7 @@ export function AlertasSeccion() {
         titulo="Resolver alerta ahora"
         mensaje={`La alerta "${alertaAResolver?.titulo ?? ''}" dejará de mostrarse de inmediato en Inicio y no volverá a bloquear a ningún usuario.`}
         textoConfirmar="Resolver ahora"
-        destructive
+        tonoAlerta
         cargando={resolverMut.isPending}
         error={errorResolver}
         onConfirmar={() => {
@@ -570,16 +570,15 @@ function TarjetaAlertaActiva({
 
   return (
     <View style={estilos.activaCard}>
-      <View style={estilos.activaFranja} />
       <View style={estilos.activaCuerpo}>
         <View style={estilos.filaBadges}>
           <View style={estilos.pillActiva}>
-            <WarningCircleIcon size={14} color={colors.alerta.ink} weight="fill" />
+            <WarningCircleIcon size={14} color={colors.alerta.onSolid} weight="fill" />
             <ThemedText variant="caption" weight="semibold" style={estilos.pillActivaTexto}>
               Activa
             </ThemedText>
           </View>
-          <ThemedText variant="caption" weight="medium" style={estilos.pillActivaTexto}>
+          <ThemedText variant="caption" weight="medium" style={estilos.textoAlerta}>
             {formatearVigenciaAlerta(alerta.expiraAt)}
           </ThemedText>
         </View>
@@ -597,7 +596,7 @@ function TarjetaAlertaActiva({
             <ThemedText
               variant="caption"
               weight="medium"
-              style={estilos.pillActivaTexto}
+              style={estilos.textoAlerta}
               numberOfLines={2}>
               {confirmaciones} de {audiencia} confirmaron lectura
             </ThemedText>
@@ -616,9 +615,9 @@ function TarjetaAlertaActiva({
         <View style={[estilos.accionesActiva, esMovil && estilos.accionesActivaMovil]}>
           <ThemedButton
             title="Editar"
-            variant="secondary"
+            variant="alerta"
             size="sm"
-            icon={<PencilSimpleIcon size={15} color={colors.text.primary} weight="bold" />}
+            icon={<PencilSimpleIcon size={15} color={colors.alerta.ink} weight="bold" />}
             onPress={onEditar}
             style={esMovil ? estilos.botonAnchoCompleto : undefined}
           />
@@ -631,8 +630,11 @@ function TarjetaAlertaActiva({
               esMovil && estilos.botonAnchoCompleto,
               pressed && { opacity: 0.85 },
             ]}>
-            <CheckCircleIcon size={16} color={colors.white} weight="bold" />
-            <ThemedText variant="bodySm" weight="semibold" style={{ color: colors.white }}>
+            <CheckCircleIcon size={16} color={colors.alerta.onSolid} weight="bold" />
+            <ThemedText
+              variant="bodySm"
+              weight="semibold"
+              style={estilos.botonResolverTexto}>
               Resolver ahora
             </ThemedText>
           </Pressable>
@@ -656,11 +658,11 @@ function TarjetaAlertaHistorica({
   return (
     <Card style={estilos.historialCard}>
       <View style={estilos.filaBadges}>
-        <View style={[estilos.pillEstado, resuelta ? estilos.pillResuelta : estilos.pillExpirada]}>
+        <View style={estilos.pillEstado}>
           <ThemedText
             variant="caption"
-            weight="semibold"
-            style={{ color: resuelta ? '#065F46' : '#475569' }}>
+            weight={resuelta ? 'semibold' : 'medium'}
+            style={estilos.pillEstadoTexto}>
             {resuelta ? 'Resuelta' : 'Expirada'}
           </ThemedText>
         </View>
@@ -781,20 +783,13 @@ const estilos = StyleSheet.create({
     borderRadius: radius.card,
   },
   activaCard: {
-    flexDirection: 'row',
     backgroundColor: colors.alerta.tint,
     borderWidth: 1,
     borderColor: colors.alerta.border,
     borderRadius: radius.card,
     overflow: 'hidden',
   },
-  activaFranja: {
-    width: 3,
-    backgroundColor: colors.alerta.solid,
-  },
   activaCuerpo: {
-    flex: 1,
-    minWidth: 0,
     padding: spacing.lg,
     gap: spacing.sm,
   },
@@ -808,12 +803,15 @@ const estilos = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.xs,
-    backgroundColor: colors.alerta.pill,
+    backgroundColor: colors.alerta.solid,
     borderRadius: radius.pill,
     paddingHorizontal: spacing.sm,
     paddingVertical: 2,
   },
   pillActivaTexto: {
+    color: colors.alerta.onSolid,
+  },
+  textoAlerta: {
     color: colors.alerta.ink,
   },
   metricaBloque: {
@@ -859,11 +857,14 @@ const estilos = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.xs,
-    backgroundColor: colors.status.danger,
+    backgroundColor: colors.alerta.solid,
     borderRadius: radius.button,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
     minHeight: 40,
+  },
+  botonResolverTexto: {
+    color: colors.alerta.onSolid,
   },
   historialCard: {
     gap: spacing.xs,
@@ -872,12 +873,11 @@ const estilos = StyleSheet.create({
     borderRadius: radius.pill,
     paddingHorizontal: spacing.md,
     paddingVertical: 2,
+    // Estado cerrado: neutro. El naranja queda reservado a lo que sigue vivo.
+    backgroundColor: colors.bg.sunken,
   },
-  pillResuelta: {
-    backgroundColor: '#D1FAE5',
-  },
-  pillExpirada: {
-    backgroundColor: '#F1F5F9',
+  pillEstadoTexto: {
+    color: colors.text.primary,
   },
   paginarWrap: {
     alignItems: 'center',

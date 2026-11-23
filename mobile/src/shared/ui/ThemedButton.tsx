@@ -4,7 +4,7 @@ import { ActivityIndicator, Pressable, StyleSheet, type StyleProp, type ViewStyl
 import { colors, elevation, radius, spacing, typography } from './theme';
 import { ThemedText } from './ThemedText';
 
-type Variant = 'primary' | 'secondary' | 'ghost' | 'tonal';
+type Variant = 'primary' | 'secondary' | 'ghost' | 'tonal' | 'alerta';
 type Size = 'sm' | 'md' | 'lg';
 
 export interface ThemedButtonProps {
@@ -120,6 +120,18 @@ const VARIANT_STYLES: Record<Variant, { container: ViewStyle; labelColor: string
       backgroundColor: colors.brand.surfaceBlue,
     },
     labelColor: colors.brand.primary,
+  },
+  // Acción de apoyo DENTRO de una superficie de alerta (Editar, Cerrar):
+  // blanco + contorno del aviso, para no meter el azul de marca en una zona
+  // que debe leerse naranja. El contorno es la frontera del control
+  // (5.18:1 sobre blanco), no decoración.
+  alerta: {
+    container: {
+      backgroundColor: colors.bg.surface,
+      borderWidth: 1,
+      borderColor: colors.alerta.solid,
+    },
+    labelColor: colors.alerta.ink,
   },
 };
 

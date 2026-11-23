@@ -13,6 +13,13 @@
  * consumidores existentes y se migrarán pantalla por pantalla.
  */
 
+/**
+ * Naranja del lineamiento (STYLE.md §1.3). Es un color de INDICADOR: no
+ * sostiene texto (blanco encima = 2.61:1; tinta oscura = 4.11:1). Todo lo
+ * que lleva letra usa `colors.alerta.ink` o `colors.alerta.solid`.
+ */
+const NARANJA_URGENTE = '#FF7A00';
+
 export const colors = {
   brand: {
     primary: '#0D4D98',
@@ -40,33 +47,34 @@ export const colors = {
     onPrimary: '#FFFFFF',
   },
   accent: {
-    urgent: '#FF7A00',
+    urgent: NARANJA_URGENTE,
   },
   /**
-   * Familia del aviso urgente. Deliberadamente NO es `status.danger`: el
-   * rojo queda para lo destructivo (eliminar, cerrar sesión, resolver) y
-   * para datos reprobados. El aviso es terracota institucional, derivado de
-   * `accent.urgent`, con la misma receta de la casa (tinte + borde + pill +
-   * tinta). `ink` sobre `tint` y sobre `pill` da 6.9:1 y 6.4:1 (AA);
-   * `onSolid` sobre `solid` da 5.2:1 (AA).
+   * Familia del aviso urgente, anclada en el naranja del lineamiento. NO es
+   * `status.danger`: el rojo queda para lo destructivo (eliminar, cerrar
+   * sesión) y para datos reprobados; el aviso es naranja. La rampa existe
+   * porque el naranja puro (`accent.urgent`) no sostiene texto: queda para
+   * el punto de urgencia, y toda superficie con letra usa `ink` o `solid`.
+   * Contrastes medidos: ink/tint 5.64 · ink/pill 4.77 · blanco/solid 5.18
+   * · ink/blanco 6.17 (todos AA).
    */
   alerta: {
     /** Superficie de la tarjeta y de la franja. */
-    tint: '#FFF7ED',
+    tint: '#FFF3E6',
     /** Borde y separadores de la familia. */
-    border: '#FED7AA',
-    /** Relleno de cápsulas/pills sobre el tinte. */
-    pill: '#FFEDD5',
-    /** Tinta de texto y cifras sobre `tint` o `pill`. */
-    ink: '#9A3412',
-    /** Relleno sólido: banda bloqueante y CTA de emisión. */
+    border: '#FFD3A6',
+    /** Relleno de cápsulas sobre la banda sólida. */
+    pill: '#FFDCC0',
+    /** Tinta de texto y cifras sobre `tint`, `pill` o blanco. */
+    ink: '#A6420C',
+    /** Relleno sólido: cápsula de identidad, botones, banda y contorno de chips. */
     solid: '#C2410C',
     /** Texto sobre `solid`. */
     onSolid: '#FFFFFF',
   },
   status: {
     success: '#2E7D32',
-    warning: '#FF7A00',
+    warning: NARANJA_URGENTE,
     danger: '#C62828',
   },
   white: '#FFFFFF',

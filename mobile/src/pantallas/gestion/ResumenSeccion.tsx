@@ -246,7 +246,7 @@ export function ResumenSeccion({
             {permisos.esAdmin && onIrAlertas ? (
               <ThemedButton
                 title="Emitir alerta urgente"
-                variant="secondary"
+                variant="alerta"
                 size="sm"
                 icon={<WarningCircleIcon size={16} color={colors.alerta.ink} weight="bold" />}
                 onPress={onIrAlertas}
@@ -607,8 +607,6 @@ const estilos = StyleSheet.create({
     ...elevation.sm,
   },
   accionAlerta: {
-    backgroundColor: colors.alerta.tint,
-    borderColor: colors.alerta.border,
     ...elevation.sm,
   },
   franjaAlerta: {

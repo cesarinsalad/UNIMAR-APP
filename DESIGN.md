@@ -18,10 +18,10 @@ colors:
   success: "#2E7D32"
   warning: "#FF7A00"
   danger: "#C62828"
-  alerta-tint: "#FFF7ED"
-  alerta-border: "#FED7AA"
-  alerta-pill: "#FFEDD5"
-  alerta-ink: "#9A3412"
+  alerta-tint: "#FFF3E6"
+  alerta-border: "#FFD3A6"
+  alerta-pill: "#FFDCC0"
+  alerta-ink: "#A6420C"
   alerta-solid: "#C2410C"
 typography:
   headline:
@@ -181,18 +181,25 @@ Paleta sobria de una sola voz azul, neutros cálidos y tres semáforos de estado
 ### Aviso urgente (familia propia)
 
 La alerta urgente **no es un error**: es un aviso institucional. Por eso no
-usa `{colors.danger}` (reservado a lo destructivo y a los datos reprobados)
-ni el naranja de indicador. Tiene su familia derivada de `accent-urgent`, con
-la receta de la casa (tinte + borde + cápsula + tinta) y contraste AA:
+usa `{colors.danger}` (reservado a lo destructivo y a los datos reprobados),
+y por eso lleva el naranja del lineamiento en su rampa. El naranja puro
+`#FF7A00` no sostiene texto —blanco encima da 2.61:1 y tinta oscura 4.11:1—
+así que queda para el punto de urgencia (`{colors.accent-urgent}`) y la
+familia usa naranja profundo. Todo AA:
 
 | Rol | Token | Valor | Uso |
 | --- | --- | --- | --- |
-| Tinte | `colors.alerta.tint` | `#FFF7ED` | Fondo de la tarjeta y de la franja |
-| Borde | `colors.alerta.border` | `#FED7AA` | Contorno de la tarjeta |
-| Cápsula | `colors.alerta.pill` | `#FFEDD5` | Píldoras ("Alerta urgente", "N pendientes") |
-| Tinta | `colors.alerta.ink` | `#9A3412` | Texto y cifras sobre tint/pill (6.9:1 · 6.4:1) |
-| Sólido | `colors.alerta.solid` | `#C2410C` | Banda del modal bloqueante y CTA de emisión |
-| Sobre sólido | `colors.alerta.onSolid` | `#FFFFFF` | Texto sobre `solid` (5.2:1) |
+| Tinte | `colors.alerta.tint` | `#FFF3E6` | Fondo de la tarjeta y de la franja |
+| Borde | `colors.alerta.border` | `#FFD3A6` | Contorno decorativo de la tarjeta |
+| Cápsula | `colors.alerta.pill` | `#FFDCC0` | Píldoras sobre la banda sólida ("N pendientes") |
+| Tinta | `colors.alerta.ink` | `#A6420C` | Texto y cifras (5.64:1 sobre tinte · 4.77:1 sobre cápsula · 6.17:1 sobre blanco) |
+| Sólido | `colors.alerta.solid` | `#C2410C` | Cápsula de identidad, botones, banda bloqueante y **contorno de chips** (5.18:1 con blanco) |
+| Sobre sólido | `colors.alerta.onSolid` | `#FFFFFF` | Texto sobre `solid` (5.18:1) |
+
+**La Regla del Indicador.** El naranja `#FF7A00` se usa solo donde no hay
+letra encima: punto, realce. Un control con texto usa `solid`, y un texto
+sobre tinte o cápsula usa `ink`. Forzar el naranja puro detrás de una
+etiqueta rompe AA, no la refuerza.
 
 ### Named Rules
 
@@ -206,11 +213,11 @@ navegación, rellenos decorativos ni el grid del calendario (que carga los
 tipos con la paleta UNIMAR de puntos).
 
 **La Regla del Aviso, no del Error.** El rojo `{colors.danger}` significa
-"esto destruye o está mal" (Eliminar, Cerrar sesión, Reprobada). Un aviso
-urgente usa `colors.alerta.*` aunque sea irreversible: el rojo de error en un
-anuncio de la universidad lo hace leer como falla del sistema. El punto de la
-campana y el de la pestaña Alertas son `{colors.accent-urgent}`, el mismo
-color para el mismo concepto.
+"esto destruye o está mal" (Eliminar, Cerrar sesión, Reprobada, un error de
+validación). Un aviso urgente usa `colors.alerta.*` aunque sea irreversible:
+el rojo de error en un anuncio de la universidad lo hace leer como falla del
+sistema. El punto de la campana y el de la pestaña Alertas son
+`{colors.accent-urgent}`, el mismo color para el mismo concepto.
 
 ## Typography
 
@@ -331,6 +338,10 @@ lateral 3px).
 - **Secondary:** fondo blanco, texto azul, mismo shape; para acciones de
   apoyo (Editar, Reintentar).
 - **Ghost:** transparente; solo en contextos de apoyo no críticos.
+- **Alerta:** blanco + contorno 1px `{colors.alerta.solid}` + etiqueta
+  `{colors.alerta.ink}`. Es la acción de apoyo *dentro* de una superficie de
+  aviso ("Editar", "Cerrar" del modal): mantiene la zona en naranja sin
+  meter el azul de marca. El contorno es frontera real (5.18:1), no adorno.
 
 ### Chips
 
@@ -340,8 +351,11 @@ lateral 3px).
 - **State:** el cambio de variante tonal ES el estado; sin bordes de
   activación.
 - **Tono `alerta`:** cuando la selección ES la urgencia (vigencia de una
-  alerta), la cápsula activa usa `colors.alerta.pill` + `colors.alerta.ink`:
-  sigue siendo la misma pieza, no un control nuevo.
+  alerta), ambas variantes llevan contorno 1px `{colors.alerta.solid}`:
+  inactiva = blanco + texto primario (sin contorno desaparecía sobre la
+  tarjeta blanca); activa = `colors.alerta.pill` + `colors.alerta.ink`
+  semibold. El contorno solo aplica a este tono; el resto de chips de la app
+  conserva la receta tonal.
 
 ### Aviso urgente (BannerAlertaUrgente · ModalAlertaUrgente)
 
@@ -349,25 +363,33 @@ Un solo objeto, cuatro presentaciones; todas comparten `colors.alerta.*` y
 el mismo orden de lectura.
 
 - **Banner (Inicio y vista previa):** tarjeta `alerta.tint` + borde
-  `alerta.border` + barra lateral 3px `alerta.solid` (receta de estado de la
-  casa). Orden fijo: cápsula "Alerta urgente" + chevron · título `subtitle`
-  600 (2 líneas) · mensaje `bodySm` secundario (2 líneas) · pie con la
-  vigencia en `alerta.ink` (12px) y, si `confirmada`, "Lectura confirmada"
-  con check verde. **Nunca** una cuarta línea tipo "Toca para leer
-  completo": el chevron ya anuncia que abre.
+  `alerta.border`, **sin barra lateral** (la identidad la llevan la cápsula
+  y el tinte; la tarjeta conserva su radio completo). Orden fijo: cápsula
+  "Alerta urgente" **sólida con texto blanco** + chevron · título
+  `subtitle` 600 (2 líneas) · mensaje `bodySm`
+  secundario (2 líneas) · pie con la vigencia en `alerta.ink` (12px) y, si
+  `confirmada`, "Lectura confirmada" en `alerta.ink` (sin verde: dentro de
+  la tarjeta todo es familia de aviso). **Nunca** una cuarta línea tipo
+  "Toca para leer completo": el chevron ya anuncia que abre.
 - **Modal:** banda superior `alerta.solid` con icono + "Alerta urgente" y,
   en modo bloqueante, la razón ("Confirma que la leíste para continuar").
   Cuerpo completo en scroll con el botón **fijo** abajo; el mensaje nunca se
   recorta a un alto fijo. El contador es `N pendientes`, no un índice
   ("1 de N") que no avanza.
 - **Acciones:** "Confirmo que la leí" (bloqueante, `alerta.solid`) /
-  "Cerrar" (lectura). El aviso bloquea una vez; después queda consultable.
+  "Cerrar" (lectura, variante `alerta`). El aviso bloquea una vez; después
+  queda consultable.
 - **Datos del wire:** autor y vigencia solo se pintan si vienen de la
   alerta. No se inventa emisor ni fecha.
-- **Consola:** tarjeta activa con cápsula "Activa" + vigencia; métrica "N de
-  M confirmaron lectura" + porcentaje tabular y barra de 8px (0% = pista
-  vacía). Historial con "Resuelta/Expirada", autor real y confirmaciones,
-  nunca una cifra parcial sin "+".
+- **Consola:** tarjeta activa con cápsula "Activa" sólida + vigencia;
+  métrica "N de M confirmaron lectura" + porcentaje tabular y barra de 8px
+  (0% = pista vacía). "Editar" usa la variante `alerta` y "Resolver ahora"
+  el `alerta.solid` (termina el aviso; no es un borrado). Historial neutro:
+  "Resuelta/Expirada" en `bg.sunken` + texto primario — el naranja queda
+  para lo que sigue vivo —, con autor real y confirmaciones, nunca una
+  cifra parcial sin "+".
+- **Bandeja:** la fila de notificación de alerta usa tile `alerta.tint` +
+  icono `alerta.ink`; el comunicado rechazado conserva el rojo `DEVUELTO`.
 - **Emisión:** la vista previa es la MISMA pieza del banner con
   `interactiva={false}`; los chips de vigencia usan `tono="alerta"`; el CTA
   y la confirmación usan `alerta.solid` (irreversible ≠ destructivo); el
@@ -534,6 +556,8 @@ el mismo orden de lectura.
   notificación y puntos de calendario (Regla Naranja Exclusiva).
 - **Don't** usar `{colors.danger}` para un aviso urgente ni `colors.alerta.*`
   para acciones destructivas (Regla del Aviso, no del Error).
+- **Don't** poner `#FF7A00` detrás de texto ni usarlo como relleno de botón:
+  es indicador (Regla del Indicador).
 - **Don't** usar Montserrat Bold en mayúsculas sostenidas fuera del logo
   institucional.
 - **Don't** inventar datos visuales sin respaldo del API (asistentes/RSVP de
