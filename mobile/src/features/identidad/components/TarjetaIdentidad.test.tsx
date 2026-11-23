@@ -88,6 +88,61 @@ describe('TarjetaIdentidad', () => {
     act(() => arbol.unmount());
   });
 
+  it('oculta lo académico a un COMUNICADOR aunque el BFF entregue expediente', () => {
+    let arbol!: ReactTestRenderer;
+    act(() => {
+      arbol = create(
+        <TarjetaIdentidad
+          nombre="Flavio Rosales"
+          rol="COMUNICADOR"
+          carrera="Ingeniería de Sistemas"
+          cedula="17420667"
+          semestre={12}
+          promedio={15.2}
+          estatus="ACTIVO"
+        />,
+      );
+    });
+
+    const texto = textoCompleto(arbol);
+    expect(texto).toContain('Comunicador');
+    expect(texto).toContain('V-17.420.667');
+    expect(texto).not.toContain('Estudiante Regular');
+    expect(texto).not.toContain('Ingeniería de Sistemas');
+    expect(texto).not.toContain('Trimestre');
+    expect(texto).not.toContain('Promedio');
+
+    act(() => arbol.unmount());
+  });
+
+  it('la ADMIN conserva rol y cédula, sin datos académicos ni aviso de error', () => {
+    let arbol!: ReactTestRenderer;
+    act(() => {
+      arbol = create(
+        <TarjetaIdentidad
+          nombre="Ana Administradora"
+          rol="ADMIN"
+          carrera="Ingeniería de Sistemas"
+          cedula="20123456"
+          semestre={12}
+          promedio={15.2}
+          estatus="ACTIVO"
+          error
+        />,
+      );
+    });
+
+    const texto = textoCompleto(arbol);
+    expect(texto).toContain('Dirección');
+    expect(texto).toContain('V-20.123.456');
+    expect(texto).not.toContain('Trimestre');
+    expect(texto).not.toContain('Promedio');
+    expect(texto).not.toContain('Ingeniería de Sistemas');
+    expect(texto).not.toContain('No se pudo cargar el perfil académico');
+
+    act(() => arbol.unmount());
+  });
+
   it('muestra aviso cuando falla la carga del perfil académico', () => {
     let arbol!: ReactTestRenderer;
     act(() => {

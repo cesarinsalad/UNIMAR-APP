@@ -126,7 +126,7 @@ export function ModalAlertaUrgente({
               />
             ) : (
               <ThemedButton
-                title="Confirmo que la leí"
+                title="Entendido"
                 variant="primary"
                 loading={cargando}
                 disabled={cargando}

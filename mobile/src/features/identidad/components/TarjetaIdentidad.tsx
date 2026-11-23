@@ -34,7 +34,11 @@ interface DatoIdentidad {
 /**
  * Portada de identidad del tab Perfil: comparte el vocabulario institucional
  * de `ProximaClaseCard` (degradado azul UNIMAR, marca de agua del isotipo,
- * pill de estatus/rol y franja inferior con datos académicos reales).
+ * pill del perfil activo y franja inferior con datos reales).
+ *
+ * La pill firma el perfil activo: rol para staff ("Comunicador", "Dirección")
+ * y estatus académico para estudiantes ("Estudiante Regular"). Carrera,
+ * trimestre y promedio solo se pintan si el rol activo es ESTUDIANTE.
  */
 export function TarjetaIdentidad({
   nombre,
@@ -48,8 +52,18 @@ export function TarjetaIdentidad({
   cargando = false,
   error = false,
 }: TarjetaIdentidadProps) {
-  const pillTexto = estatus ? etiquetaEstatus(estatus) : etiquetaRol(rol);
-  const esAcademico = Boolean(estatus) || rol === 'ESTUDIANTE';
+  // Lo académico pertenece al rol ESTUDIANTE, no a la existencia de `estatus`:
+  // el BFF entrega un perfil académico a cualquier usuario autenticado y el
+  // mock responde ACTIVO, así que un comunicador o un admin verían un carnet
+  // de estudiante si se confiara en el dato.
+  const esEstudiante = rol === 'ESTUDIANTE';
+  const pillTexto = esEstudiante
+    ? estatus
+      ? etiquetaEstatus(estatus)
+      : etiquetaRol(rol)
+    : etiquetaRol(rol);
+  const esAcademico = esEstudiante;
+  const carreraVisible = esEstudiante ? carrera : null;
   const iniciales = inicialesDe(nombre);
 
   const datos: DatoIdentidad[] = [];
@@ -64,7 +78,7 @@ export function TarjetaIdentidad({
       });
     }
   }
-  if (semestre !== null && semestre !== undefined) {
+  if (esEstudiante && semestre !== null && semestre !== undefined) {
     datos.push({
       clave: 'trimestre',
       etiqueta: 'Trimestre',
@@ -72,7 +86,7 @@ export function TarjetaIdentidad({
       anchoMayor: false,
     });
   }
-  if (promedio !== null && promedio !== undefined) {
+  if (esEstudiante && promedio !== null && promedio !== undefined) {
     datos.push({
       clave: 'promedio',
       etiqueta: 'Promedio',
@@ -128,20 +142,20 @@ export function TarjetaIdentidad({
             <ThemedText variant="title" weight="bold" tone="onPrimary" numberOfLines={2}>
               {nombre}
             </ThemedText>
-            {carrera ? (
+            {carreraVisible ? (
               <ThemedText
                 variant="bodySm"
                 tone="onPrimary"
                 numberOfLines={2}
                 style={estilos.carrera}>
-                {carrera}
+                {carreraVisible}
               </ThemedText>
-            ) : cargando ? (
+            ) : esEstudiante && cargando ? (
               <Skeleton
                 color="rgba(255,255,255,0.35)"
                 style={estilos.cargandoLinea}
               />
-            ) : error ? (
+            ) : esEstudiante && error ? (
               <ThemedText variant="caption" tone="onPrimary" style={estilos.avisoError}>
                 No se pudo cargar el perfil académico
               </ThemedText>

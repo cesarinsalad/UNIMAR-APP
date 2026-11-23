@@ -31,7 +31,7 @@ describe('ModalAlertaUrgente', () => {
     expect(json).toContain('Alerta urgente');
     expect(json).toContain('2 pendientes');
     expect(json).toContain('Sin suministro eléctrico');
-    expect(json).toContain('Confirmo que la leí');
+    expect(json).toContain('Entendido');
 
     const modal = arbol.root.findByType(Modal);
     act(() => {
@@ -41,7 +41,7 @@ describe('ModalAlertaUrgente', () => {
 
     const btnConfirmar = arbol.root.findByProps({
       accessibilityRole: 'button',
-      accessibilityLabel: 'Confirmo que la leí',
+      accessibilityLabel: 'Entendido',
     });
     act(() => {
       btnConfirmar.props.onPress();

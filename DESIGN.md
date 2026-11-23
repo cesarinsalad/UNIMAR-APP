@@ -376,7 +376,7 @@ el mismo orden de lectura.
   Cuerpo completo en scroll con el botón **fijo** abajo; el mensaje nunca se
   recorta a un alto fijo. El contador es `N pendientes`, no un índice
   ("1 de N") que no avanza.
-- **Acciones:** "Confirmo que la leí" (bloqueante, `alerta.solid`) /
+- **Acciones:** "Entendido" (bloqueante, `alerta.solid`) /
   "Cerrar" (lectura, variante `alerta`). El aviso bloquea una vez; después
   queda consultable.
 - **Datos del wire:** autor y vigencia solo se pintan si vienen de la
