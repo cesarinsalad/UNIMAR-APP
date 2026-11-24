@@ -6,7 +6,9 @@ import {
   ArrowsLeftRightIcon,
   BellIcon,
   BookBookmarkIcon,
+  BuildingsIcon,
   CaretRightIcon,
+  ClipboardTextIcon,
   FingerprintIcon,
   ReceiptIcon,
   SignOutIcon,
@@ -101,10 +103,6 @@ function TarjetaAccesos() {
   const preferencias = usePreferencias(esEstudiante);
   const [selectorAbierto, setSelectorAbierto] = useState(false);
 
-  if (!esEstudiante && !permisos.puedeCrearComunicado && !tieneVariosPerfiles) {
-    return null;
-  }
-
   const perfilActivo = perfiles.find((p) =>
     usuario?.perfil_id ? p.id === usuario.perfil_id : p.rol === usuario?.rol,
   );
@@ -124,25 +122,39 @@ function TarjetaAccesos() {
             />
             <SeparadorFino />
             <FilaIcono
+              titulo="Servicios académicos"
+              descripcion="Trámites, pagos, becas y contactos"
+              icono={<ClipboardTextIcon size={20} color={colors.brand.primary} weight="duotone" />}
+              onPress={() => router.push('/servicios' as never)}
+            />
+            <SeparadorFino />
+            <FilaIcono
               titulo="Recordatorios de Cuotas"
               descripcion={descripcionRecordatorioCuotas(preferencias.data?.recordatorioCuotas)}
               icono={<ReceiptIcon size={20} color={colors.brand.primary} weight="duotone" />}
               onPress={() => router.push('/perfil/recordatorio-cuotas' as never)}
             />
+            <SeparadorFino />
           </>
         ) : null}
-        {esEstudiante && permisos.puedeCrearComunicado ? <SeparadorFino /> : null}
         {permisos.puedeCrearComunicado ? (
-          <FilaIcono
-            titulo="Panel de gestión"
-            descripcion="Comunicados y eventos institucionales"
-            icono={<SquaresFourIcon size={20} color={colors.brand.primary} weight="duotone" />}
-            onPress={() => router.push('/gestion' as never)}
-          />
+          <>
+            <FilaIcono
+              titulo="Panel de gestión"
+              descripcion="Comunicados y eventos institucionales"
+              icono={<SquaresFourIcon size={20} color={colors.brand.primary} weight="duotone" />}
+              onPress={() => router.push('/gestion' as never)}
+            />
+            <SeparadorFino />
+          </>
         ) : null}
-        {(esEstudiante || permisos.puedeCrearComunicado) && tieneVariosPerfiles ? (
-          <SeparadorFino />
-        ) : null}
+        <FilaIcono
+          titulo="Decanatos"
+          descripcion="Autoridades y contactos"
+          icono={<BuildingsIcon size={20} color={colors.brand.primary} weight="duotone" />}
+          onPress={() => router.push('/decanatos' as never)}
+        />
+        {tieneVariosPerfiles ? <SeparadorFino /> : null}
         {tieneVariosPerfiles ? (
           <FilaIcono
             titulo="Cambiar perfil"

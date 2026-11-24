@@ -4,6 +4,7 @@ import {
   BuildingsIcon,
   CertificateIcon,
   ChartLineUpIcon,
+  FlaskIcon,
   GearSixIcon,
   HandshakeIcon,
   PaletteIcon,
@@ -93,6 +94,7 @@ describe('SelectorAudiencia', () => {
     expect(iconoDeDecanato('Ciencias Jurídicas y Políticas')).toBe(ScalesIcon);
     expect(iconoDeDecanato('INGENIERÍA Y AFINES')).toBe(GearSixIcon);
     expect(iconoDeDecanato('Postgrado')).toBe(CertificateIcon);
+    expect(iconoDeDecanato('Dirección de Investigación')).toBe(FlaskIcon);
     expect(iconoDeDecanato('Decanato de Extensión')).toBe(HandshakeIcon);
     expect(iconoDeDecanato('Decanato de Ciencias del Mar')).toBe(BuildingsIcon);
   });

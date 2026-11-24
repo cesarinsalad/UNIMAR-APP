@@ -1,72 +1,23 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import {
-  BooksIcon,
-  BuildingsIcon,
-  CertificateIcon,
-  ChartLineUpIcon,
   CheckIcon,
-  GearSixIcon,
   GlobeHemisphereWestIcon,
-  HandshakeIcon,
-  PaletteIcon,
-  ScalesIcon,
+  type Icon,
 } from 'phosphor-react-native';
 
+import { iconoDeDecanato } from '@/shared/ui/iconosDecanato';
 import { HojaInferior } from '@/shared/ui/HojaInferior';
 import { SelectTrigger } from '@/shared/ui/Select';
 import { ThemedButton } from '@/shared/ui/ThemedButton';
 import { ThemedText } from '@/shared/ui/ThemedText';
 import { colors, radius, spacing } from '@/shared/ui/theme';
 
+export { iconoDeDecanato };
+
 export interface DecanatoAudiencia {
   id: number;
   nombre: string;
-}
-
-type Icono = React.ComponentType<{
-  size?: number;
-  color?: string;
-  weight?: 'regular' | 'fill' | 'duotone';
-}>;
-
-function normalizar(texto: string): string {
-  return texto
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLocaleLowerCase('es');
-}
-
-/**
- * Icono representativo del decanato según su nombre. Los nombres son datos
- * de la universidad (placeholder en seed, ajustables), así que el mapeo es
- * por palabras clave con fallback al edificio genérico: un decanato nuevo
- * nunca se queda sin icono.
- */
-export function iconoDeDecanato(nombre: string): Icono {
-  const clave = normalizar(nombre);
-  if (clave.includes('estudios generales')) return BooksIcon;
-  if (
-    clave.includes('humanidades') ||
-    clave.includes('artes') ||
-    clave.includes('educacion')
-  ) {
-    return PaletteIcon;
-  }
-  if (clave.includes('economicas') || clave.includes('sociales')) {
-    return ChartLineUpIcon;
-  }
-  if (
-    clave.includes('juridicas') ||
-    clave.includes('politicas') ||
-    clave.includes('derecho')
-  ) {
-    return ScalesIcon;
-  }
-  if (clave.includes('ingenieria')) return GearSixIcon;
-  if (clave.includes('postgrado')) return CertificateIcon;
-  if (clave.includes('extension')) return HandshakeIcon;
-  return BuildingsIcon;
 }
 
 interface Props {
@@ -218,7 +169,7 @@ function FilaOpcion({
   onPress,
 }: {
   etiqueta: string;
-  icono: Icono;
+  icono: Icon;
   activa: boolean;
   disabled?: boolean;
   onPress: () => void;

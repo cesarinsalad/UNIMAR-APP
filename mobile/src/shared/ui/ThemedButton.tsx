@@ -14,6 +14,8 @@ export interface ThemedButtonProps {
   size?: Size;
   /** Icono decorativo a la izquierda; el llamador controla su color. */
   icon?: ReactNode;
+  /** Icono de apoyo a la derecha (p. ej. salida externa). */
+  trailingIcon?: ReactNode;
   loading?: boolean;
   disabled?: boolean;
   style?: StyleProp<ViewStyle>;
@@ -27,6 +29,7 @@ export function ThemedButton({
   variant = 'primary',
   size = 'md',
   icon,
+  trailingIcon,
   loading = false,
   disabled = false,
   style,
@@ -47,7 +50,7 @@ export function ThemedButton({
         styles.base,
         sizeStyles.container,
         variantStyles.container,
-        icon ? styles.conIcono : null,
+        icon || trailingIcon ? styles.conIcono : null,
         pressed && !isDisabled && styles.pressed,
         isDisabled && styles.disabled,
         style,
@@ -63,6 +66,7 @@ export function ThemedButton({
             style={{ color: variantStyles.labelColor }}>
             {title}
           </ThemedText>
+          {trailingIcon}
         </>
       )}
     </Pressable>

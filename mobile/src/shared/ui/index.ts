@@ -55,6 +55,14 @@ export {
 export { EstadoCentrado, Separador, SeparadorFino, TextoError } from './EstadosBasicos';
 export { SectionHeader, type SectionHeaderProps } from './SectionHeader';
 export { ListItem, type ListItemProps } from './ListItem';
+export { iconoDeDecanato } from './iconosDecanato';
+export {
+  SelectorSegmentado,
+  type OpcionSegmento,
+  type SelectorSegmentadoProps,
+} from './SelectorSegmentado';
+export { AvisoFuente } from './AvisoFuente';
+export { FilaContacto, type ContactoDirecto } from './FilaContacto';
 export { EmptyState, type EmptyStateProps } from './EmptyState';
 export { IconTile, type IconTileProps } from './IconTile';
 export { BarraInstitucional } from './BarraInstitucional';

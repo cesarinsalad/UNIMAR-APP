@@ -42,6 +42,9 @@ export const colors = {
   text: {
     primary: '#413D3C',
     secondary: '#7A7574',
+    /** Variante oscura de `secondary` para cuerpo de lectura sobre canvas o
+     *  tinte azul: 5.36:1 sobre #F8F9FA y 5.01:1 sobre #EBF2FA (AA). */
+    secondaryStrong: '#6B6665',
     /** Texto de ejemplo/guía dentro de campos de texto vacíos. */
     placeholder: '#A6A2A1',
     onPrimary: '#FFFFFF',

@@ -3,7 +3,7 @@ import { StyleSheet, Text as RNText, type TextProps, type TextStyle } from 'reac
 import { colors, fontFamily, typography } from './theme';
 
 type Variant = 'caption' | 'bodySm' | 'body' | 'subtitle' | 'title' | 'headline';
-type Tone = 'primary' | 'secondary' | 'tertiary' | 'onPrimary';
+type Tone = 'primary' | 'secondary' | 'tertiary' | 'secondaryStrong' | 'onPrimary';
 
 // Alias legacy: `bodyLg` quedó fusionado con `body` (16px).
 type LegacyAlias = 'bodyLg';
@@ -33,6 +33,7 @@ function variantToLineHeight(v: ThemedTextVariant): number {
 
 function toneToColor(t: Tone): string {
   if (t === 'onPrimary') return colors.text.onPrimary;
+  if (t === 'secondaryStrong') return colors.text.secondaryStrong;
   if (t === 'secondary' || t === 'tertiary') return colors.text.secondary;
   return colors.text.primary;
 }

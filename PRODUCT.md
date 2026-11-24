@@ -70,6 +70,17 @@ el calendario de trimestres UNIMAR.
   destaca en su audiencia pero lo puede leer toda la comunidad; un aviso solo
   lo leen estudiantes de su decanato, se publica sin revisión y caduca a los
   14 días (el comunicado normal dura un mes calendario).
+- Servicios académicos: directorio informativo solo para ESTUDIANTE
+  (trámites con pasos presencial/online, métodos de pago, planillas, becas,
+  servicio comunitario, correo y calendario académico) con contenido estático
+  versionado y fecha de revisión visible. La app no gestiona trámites: cada
+  ficha enlaza a `unimar.edu.ve` en el navegador del sistema. Biblioteca queda
+  fuera porque la universidad no presta ese servicio.
+- Decanatos: directorio de contactos de los 5 decanatos de pregrado más
+  Investigación y Postgrado, visible desde Perfil para todos los roles con
+  Perfil. Cada ficha trae autoridades con su correo institucional, correo
+  general, teléfono y horario; los enlaces abren `mailto:`/`tel:` en el
+  sistema. Sin fotografías (iniciales) y sin gestión desde la app.
 - Wire mixto snake/camelCase en académico (`es_actual`, `nota_final` vs
   `semestreSugerido`): los DTOs espejan el contrato literal, sin normalizar.
 - Mock académico activo con `UNIMAR_API_URL` vacío (latencia simulada 300 ms);

@@ -14,6 +14,7 @@ colors:
   neutral-border-strong: "#D1D1D4"
   neutral-text-primary: "#413D3C"
   neutral-text-secondary: "#7A7574"
+  neutral-text-secondary-strong: "#6B6665"
   accent-urgent: "#FF7A00"
   success: "#2E7D32"
   warning: "#FF7A00"
@@ -164,7 +165,12 @@ Paleta sobria de una sola voz azul, neutros cálidos y tres semáforos de estado
   títulos y datos principales.
 - **Gris Metadato** (`{colors.neutral-text-secondary}` `#7A7574`): subtítulos,
   aulas, profesores, timestamps. La atenuación se logra con luminosidad,
-  nunca reduciendo tamaño de fuente.
+  nunca reduciendo tamaño de fuente. Solo sobre blanco (4,54:1); sobre el
+  canvas o el tinte azul no alcanza AA y no se usa para cuerpo de lectura.
+- **Gris Metadato Fuerte** (`{colors.neutral-text-secondary-strong}` `#6B6665`):
+  cuerpo de lectura sobre papel bond o tinte azul (5,36:1 y 5,01:1, AA).
+  Pasos, párrafos, listas y notas; el metadato sobre blanco conserva
+  `neutral-text-secondary`.
 - **Borde Sutil** (`{colors.neutral-border}` `#E8E8E8`): divisores
   hairline y delimitación sin líneas duras.
 - **Borde Fuerte** (`{colors.neutral-border-strong}` `#D1D1D4`): contornos de
@@ -323,6 +329,7 @@ lateral 3px).
 | `{colors.neutral-bg}` · `{colors.neutral-surface}` | `colors.bg.canvas` · `bg.surface` (`bg.sunken` #EEEEF1 no tiene token propio) |
 | `{colors.neutral-border}` · `{colors.neutral-border-strong}` | `colors.border.subtle` · `border.strong` |
 | `{colors.neutral-text-primary}` · `{colors.neutral-text-secondary}` | `colors.text.primary` · `text.secondary` |
+| `{colors.neutral-text-secondary-strong}` | `colors.text.secondaryStrong` |
 | `{colors.accent-urgent}` | `colors.accent.urgent` |
 | `{colors.success}` · `{colors.warning}` · `{colors.danger}` | `colors.status.success` · `.warning` · `.danger` |
 | `{colors.alerta.*}` | `colors.alerta.tint` · `.border` · `.pill` · `.ink` · `.solid` · `.onSolid` |
@@ -356,6 +363,20 @@ lateral 3px).
   tarjeta blanca); activa = `colors.alerta.pill` + `colors.alerta.ink`
   semibold. El contorno solo aplica a este tono; el resto de chips de la app
   conserva la receta tonal.
+
+### Selector segmentado (SelectorSegmentado)
+
+- **Track:** pill `{colors.neutral-surface}` con borde hairline
+  `{colors.neutral-border}`, `elevation.sm` + `highlight.sm`, padding 4 y
+  gap 4.
+- **Piezas:** `flex: 1`, alto mínimo 44; activa `{colors.surface-tint-blue}` +
+  texto `{colors.primary}` semibold; inactiva blanca + texto primario medium.
+  Sin borde por pieza: el tinte es el estado.
+- **Semántica:** `role="tablist"` con `tab` y `selected`; el grupo lleva
+  `accessibilityLabel`.
+- **Usos:** Clases (Horario · Notas · Calculadora) y modalidad de trámites
+  (Presencial · En línea). Para 2–3 opciones; los filtros sueltos siguen
+  usando `Chip`.
 
 ### Aviso urgente (BannerAlertaUrgente · ModalAlertaUrgente)
 
@@ -453,6 +474,19 @@ el mismo orden de lectura.
   nombra el día.
 
 ### Signatures
+
+- **Aviso de procedencia:** caption de dos líneas con `InfoIcon` de 14 px,
+  sin superficie ni sombra: fuente (`unimar.edu.ve`), rol de la app y fecha de
+  revisión. Va bajo el título en índices de referencia y al pie, después del
+  CTA, en fichas de detalle. La procedencia nunca compite con la tarea.
+- **Enlace externo:** `ArrowSquareOutIcon` en el trailing de la fila o botón;
+  el `accessibilityLabel` añade "Abre en el navegador". El chevron queda
+  reservado a navegación interna.
+- **Íconos de decanato:** mapping por palabra clave compartido entre el
+  selector de audiencia y el directorio (`Books`, `Palette`, `ChartLineUp`,
+  `Scales`, `GearSix`, `Flask`, `Certificate`, `Handshake`, fallback
+  `Buildings`). En el directorio sustituyen las siglas; las autoridades
+  conservan iniciales.
 
 - **CampanaConBadge:** campana Phosphor 24 sobre contenido claro (tono
   `claro`) o sobre azul (blanca); punto naranja absoluto 8px cuando hay
