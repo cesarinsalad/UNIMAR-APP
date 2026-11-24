@@ -43,6 +43,13 @@ export default defineConfig([
       ],
     },
   },
+  // Scripts de build (Node): usan consola/FS fuera del runtime React Native.
+  {
+    files: ['scripts/**/*.{js,mjs}'],
+    languageOptions: {
+      globals: { console: 'readonly', process: 'readonly' },
+    },
+  },
   // Frontera de la arquitectura móvil: `app → pantallas → features → shared`.
   // Cada feature puede usar sus propias rutas y las de `identidad` (transversal: sesión y tipos);
   // nunca las de otra feature ni las de `pantallas` (que están por encima).

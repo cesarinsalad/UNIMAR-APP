@@ -7,14 +7,21 @@ export interface SectionHeaderProps {
   title: string;
   /** Texto o contenido de la acción al final (ej. "Ver todo"). */
   action?: React.ReactNode;
+  /** Máximo de líneas del título; default 1 (títulos cortos de sección). */
+  numberOfLines?: number;
   style?: ViewStyle;
 }
 
 /** Título de sección (subtitle/SemiBold) con acción opcional (texto o nodo). */
-export function SectionHeader({ title, action, style }: SectionHeaderProps) {
+export function SectionHeader({
+  title,
+  action,
+  numberOfLines = 1,
+  style,
+}: SectionHeaderProps) {
   return (
     <View style={[styles.container, style]}>
-      <ThemedText variant="subtitle" weight="semibold" numberOfLines={1}>
+      <ThemedText variant="subtitle" weight="semibold" numberOfLines={numberOfLines}>
         {title}
       </ThemedText>
       {action ? (

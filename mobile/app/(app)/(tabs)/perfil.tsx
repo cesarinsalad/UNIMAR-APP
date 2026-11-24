@@ -118,7 +118,7 @@ function TarjetaAccesos() {
           <>
             <FilaIcono
               titulo="Pensum académico"
-              descripcion="Materias y prerrequisitos de tu carrera"
+              descripcion="Trimestres, UC y prelaciones de tu carrera"
               icono={<BookBookmarkIcon size={20} color={colors.brand.primary} weight="duotone" />}
               onPress={() => router.push('/academico/pensum')}
             />
