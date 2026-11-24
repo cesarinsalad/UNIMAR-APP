@@ -10,6 +10,7 @@ import {
   CaretRightIcon,
   ClipboardTextIcon,
   FingerprintIcon,
+  QuestionIcon,
   ReceiptIcon,
   SignOutIcon,
   SquaresFourIcon,
@@ -87,6 +88,7 @@ export default function PerfilScreen() {
         />
         <TarjetaAccesos />
         <TarjetaAjustes />
+        <TarjetaAyuda />
         <TarjetaCerrarSesion />
       </ScrollView>
     </ThemedView>
@@ -301,6 +303,23 @@ function TarjetaAjustes() {
             disabled={usuario === null || cambiandoBiometria}
           />
         </View>
+      </Card>
+    </View>
+  );
+}
+
+/** Sección de ayuda: manual de usuario y preguntas frecuentes según el perfil. */
+function TarjetaAyuda() {
+  return (
+    <View style={estilos.seccion}>
+      <SectionHeader title="Ayuda" />
+      <Card padding="zero" paddingV="xs">
+        <FilaIcono
+          titulo="Preguntas frecuentes"
+          descripcion="Manual de uso de la aplicación"
+          icono={<QuestionIcon size={20} color={colors.brand.primary} weight="duotone" />}
+          onPress={() => router.push('/ayuda' as never)}
+        />
       </Card>
     </View>
   );
