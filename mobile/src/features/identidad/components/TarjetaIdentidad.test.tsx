@@ -32,7 +32,7 @@ function textoCompleto(arbol: ReactTestRenderer): string {
 }
 
 describe('TarjetaIdentidad', () => {
-  it('muestra el perfil académico completo sin botón de carnet digital', () => {
+  it('muestra el perfil académico sin promedio y con el rol como eyebrow', () => {
     let arbol!: ReactTestRenderer;
     act(() => {
       arbol = create(
@@ -42,14 +42,12 @@ describe('TarjetaIdentidad', () => {
           carrera="Ingeniería de Sistemas"
           cedula="30065516"
           semestre={12}
-          promedio={17.4}
-          estatus="ACTIVO"
         />,
       );
     });
 
     const texto = textoCompleto(arbol);
-    expect(texto).toContain('Estudiante Regular');
+    expect(texto).toContain('Estudiante');
     expect(texto).toContain('CG');
     expect(texto).toContain('César García');
     expect(texto).toContain('Ingeniería de Sistemas');
@@ -57,8 +55,8 @@ describe('TarjetaIdentidad', () => {
     expect(texto).toContain('V-30.065.516');
     expect(texto).toContain('Trimestre');
     expect(texto).toContain('XII');
-    expect(texto).toContain('Promedio');
-    expect(texto).toContain('17.4');
+    expect(texto).not.toContain('Promedio');
+    expect(texto).not.toContain('17.4');
     expect(texto).not.toContain('Ver carnet digital');
 
     act(() => arbol.unmount());
@@ -99,8 +97,6 @@ describe('TarjetaIdentidad', () => {
           dependencia="Decanato de Ingeniería y Afines"
           cedula="17420667"
           semestre={12}
-          promedio={15.2}
-          estatus="ACTIVO"
         />,
       );
     });
@@ -128,8 +124,6 @@ describe('TarjetaIdentidad', () => {
           dependencia="Dirección de Comunicación"
           cedula="20123456"
           semestre={12}
-          promedio={15.2}
-          estatus="ACTIVO"
           error
         />,
       );

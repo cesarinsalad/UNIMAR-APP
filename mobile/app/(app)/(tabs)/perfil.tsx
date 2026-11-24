@@ -79,8 +79,6 @@ export default function PerfilScreen() {
           dependencia={dependencia}
           cedula={perfil.data?.cedula}
           semestre={perfil.data?.semestre}
-          promedio={perfil.data?.promedio}
-          estatus={perfil.data?.estatus}
           correo={emailSesion}
           cargando={perfil.isPending}
           error={perfil.isError}

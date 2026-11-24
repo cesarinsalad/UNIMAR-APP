@@ -7,8 +7,8 @@ import IsotipoUnimar from '../../../../assets/images/unimar/isotipo-blanco.png';
 
 import { colors, elevation, radius, spacing } from '@/shared/ui';
 import { Skeleton, ThemedText } from '@/shared/ui';
-import { aRomano, etiquetaEstatus, formatoCedula, inicialesDe } from '../carnet-helpers';
-import { etiquetaRol } from '../etiquetas-rol';
+import { aRomano, formatoCedula, inicialesDe } from '../carnet-helpers';
+import { etiquetaRolCorta } from '../etiquetas-rol';
 import type { Rol } from '../types';
 
 export interface TarjetaIdentidadProps {
@@ -22,8 +22,6 @@ export interface TarjetaIdentidadProps {
   dependencia?: string | null;
   cedula?: string | null;
   semestre?: number | null;
-  promedio?: number | null;
-  estatus?: string | null;
   correo?: string | null;
   cargando?: boolean;
   error?: boolean;
@@ -38,13 +36,13 @@ interface DatoIdentidad {
 
 /**
  * Portada de identidad del tab Perfil: comparte el vocabulario institucional
- * de `ProximaClaseCard` (degradado azul UNIMAR, marca de agua del isotipo,
- * pill del perfil activo y franja inferior con datos reales).
+ * de `ProximaClaseCard` (degradado azul UNIMAR, marca de agua del isotipo y
+ * franja inferior con datos reales).
  *
- * La pill firma el perfil activo: rol para staff ("Comunicador", "Dirección")
- * y estatus académico para estudiantes ("Estudiante Regular"). Carrera,
- * trimestre y promedio solo se pintan si el rol activo es ESTUDIANTE; bajo
- * el nombre, el staff muestra su adscripción (decanato o unidad).
+ * El rol se firma como eyebrow tipográfico —sin pill— dentro del bloque de
+ * identidad ("Estudiante", "Comunicador", "Dirección"…). Carrera y trimestre
+ * solo se pintan si el rol activo es ESTUDIANTE; bajo el nombre, el staff
+ * muestra su adscripción (decanato o unidad).
  */
 export function TarjetaIdentidad({
   nombre,
@@ -53,23 +51,18 @@ export function TarjetaIdentidad({
   dependencia,
   cedula,
   semestre,
-  promedio,
-  estatus,
   correo,
   cargando = false,
   error = false,
 }: TarjetaIdentidadProps) {
-  // Lo académico pertenece al rol ESTUDIANTE, no a la existencia de `estatus`:
-  // el BFF entrega un perfil académico a cualquier usuario autenticado y el
-  // mock responde ACTIVO, así que un comunicador o un admin verían un carnet
-  // de estudiante si se confiara en el dato.
+  // Lo académico pertenece al rol ESTUDIANTE, no a la existencia del
+  // expediente: el BFF entrega un perfil académico a cualquier usuario
+  // autenticado, así que un comunicador o un admin verían un carnet de
+  // estudiante si se confiara en el dato.
   const esEstudiante = rol === 'ESTUDIANTE';
-  const pillTexto = esEstudiante
-    ? estatus
-      ? etiquetaEstatus(estatus)
-      : etiquetaRol(rol)
-    : etiquetaRol(rol);
-  const esAcademico = esEstudiante;
+  // Variante corta: el eyebrow es una sola línea y "Administrador del
+  // sistema" se truncaría en pantallas de 360 px.
+  const etiqueta = etiquetaRolCorta(rol);
   /**
    * Línea bajo el nombre: para estudiantes es la carrera; para staff, su
    * adscripción (decanato del comunicador, unidad del admin).
@@ -97,14 +90,6 @@ export function TarjetaIdentidad({
       anchoMayor: false,
     });
   }
-  if (esEstudiante && promedio !== null && promedio !== undefined) {
-    datos.push({
-      clave: 'promedio',
-      etiqueta: 'Promedio',
-      valor: promedio.toFixed(1),
-      anchoMayor: false,
-    });
-  }
 
   return (
     <View style={estilos.sombraCard}>
@@ -127,21 +112,6 @@ export function TarjetaIdentidad({
           />
         </View>
 
-        {pillTexto ? (
-          <View style={estilos.filaSuperior}>
-            <View style={estilos.pillEstado}>
-              {esAcademico ? (
-                <GraduationCapIcon size={13} color={colors.brand.primary} weight="bold" />
-              ) : (
-                <IdentificationBadgeIcon size={13} color={colors.brand.primary} weight="bold" />
-              )}
-              <ThemedText variant="caption" weight="semibold" style={estilos.textoPill}>
-                {pillTexto}
-              </ThemedText>
-            </View>
-          </View>
-        ) : null}
-
         <View style={estilos.filaIdentidad}>
           <View style={estilos.avatar}>
             <ThemedText variant="title" weight="semibold" tone="onPrimary">
@@ -150,6 +120,33 @@ export function TarjetaIdentidad({
           </View>
 
           <View style={estilos.identidad}>
+            {etiqueta ? (
+              <View style={estilos.filaRol}>
+                {esEstudiante ? (
+                  <GraduationCapIcon
+                    size={13}
+                    color={colors.text.onPrimary}
+                    weight="bold"
+                    style={estilos.iconoRol}
+                  />
+                ) : (
+                  <IdentificationBadgeIcon
+                    size={13}
+                    color={colors.text.onPrimary}
+                    weight="bold"
+                    style={estilos.iconoRol}
+                  />
+                )}
+                <ThemedText
+                  variant="caption"
+                  weight="semibold"
+                  tone="onPrimary"
+                  numberOfLines={1}
+                  style={estilos.textoRol}>
+                  {etiqueta}
+                </ThemedText>
+              </View>
+            ) : null}
             <ThemedText variant="title" weight="bold" tone="onPrimary" numberOfLines={2}>
               {nombre}
             </ThemedText>
@@ -235,22 +232,20 @@ const estilos = StyleSheet.create({
     height: 148,
     opacity: 0.09,
   },
-  filaSuperior: {
+  filaRol: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 5,
+    marginBottom: 2,
   },
-  pillEstado: {
-    backgroundColor: colors.bg.surface,
-    borderRadius: radius.pill,
-    paddingHorizontal: 10,
-    paddingVertical: spacing.xs,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
+  iconoRol: {
+    opacity: 0.9,
   },
-  textoPill: {
-    color: colors.brand.primary,
-    letterSpacing: 0.2,
+  textoRol: {
+    flexShrink: 1,
+    opacity: 0.9,
+    letterSpacing: 0.8,
+    textTransform: 'uppercase',
   },
   filaIdentidad: {
     flexDirection: 'row',
