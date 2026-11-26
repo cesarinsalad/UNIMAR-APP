@@ -1,4 +1,4 @@
-# Metodología — RUP adaptado al proyecto UNIMARapp
+# Metodología — RUP adaptado al proyecto UNIMAR Campus
 
 > Tesis de Ingeniería de Sistemas — Universidad de Margarita (UNIMAR)
 > Metodología declarada: **Proceso Unificado de Rational (RUP)**, adaptado a un contexto de tesis individual.

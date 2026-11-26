@@ -1,5 +1,5 @@
 ---
-name: UNIMARapp
+name: UNIMAR Campus
 description: >-
   App académica de la Universidad de Margarita — documentos sobre papel bond
   con sello azul único: tarjetas blancas, Montserrat institucional, sombra
@@ -103,13 +103,13 @@ components:
     padding: "4px 12px"
 ---
 
-# Design System: UNIMARapp
+# Design System: UNIMAR Campus
 
 ## Overview
 
 **Creative North Star: "El Registro Institucional"**
 
-UNIMARapp se percibe como el escritorio de registro académico del estudiante:
+UNIMAR Campus se percibe como el escritorio de registro académico del estudiante:
 el fondo de pantalla es papel bond (`{colors.neutral-bg}`), cada bloque de
 información es un documento —tarjeta blanca con sombra estructural y un
 resplandor sutil en su borde superior— y toda acción que modifique o confirme

@@ -93,7 +93,7 @@ export async function ensureCanalAndroid(): Promise<void> {
   // (pasar 'default' dispara la validación customSoundExists y falla,
   // porque no es un archivo en el bundle).
   await Notifications.setNotificationChannelAsync('default', {
-    name: 'UNIMARapp',
+    name: 'UNIMAR Campus',
     importance: Notifications.AndroidImportance.HIGH,
   });
   await Notifications.setNotificationChannelAsync('alertas-urgentes', {

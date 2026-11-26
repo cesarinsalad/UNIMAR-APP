@@ -65,7 +65,7 @@ cd mobile
 npm run prebuild:dev                # expo prebuild -p android --clean + UNIMAR_APP_ID_SUFFIX=.dev
 npm run android:dev -- --device     # compila debug + instala en el teléfono + arranca Metro
 ```
-- **Los scripts exportan `UNIMAR_APP_ID_SUFFIX=.dev`**: `expo prebuild`/`run:android` **no** leen `eas.json`, así que un prebuild "pelado" nace como `edu.unimar.unimarapp` y el APK **choca con el preview** al instalar (`android/` está gitignored, el id se revierte en silencio). El dev build local es `edu.unimar.unimarapp.dev` / "UNIMARapp Dev" y coexiste con el preview.
+- **Los scripts exportan `UNIMAR_APP_ID_SUFFIX=.dev`**: `expo prebuild`/`run:android` **no** leen `eas.json`, así que un prebuild "pelado" nace como `edu.unimar.unimarapp` y el APK **choca con el preview** al instalar (`android/` está gitignored, el id se revierte en silencio). El dev build local es `edu.unimar.unimarapp.dev` / "UNIMAR Campus Dev" y coexiste con el preview.
 - `--device` lista dispositivos conectados: USB (tras `usbipd`) o **debug inalámbrico** (`adb pair <IP>:<puerto>` + `adb connect <IP>:<puerto>` con el menú "Depuración por Wi-Fi" de Android 11+, no hace falta cable).
 - Alternativa manual sin conexión previa: `cd android && ./gradlew :app:assembleDebug` → copiar `android/app/build/outputs/apk/debug/app-debug.apk` al teléfono (Drive/USB) e instalar aceptando "apps desconocidas".
 - **Primer gradlew tarda ~5-15 min** (descarga artefactos); los siguientes <2 min.
@@ -147,7 +147,7 @@ Idéntico a la guía de Expo Go:
 - **Idempotente:** ⚠️ Condicional (solo si cambió la IP).
 
 ### Paso B4 — Abrir en el teléfono
-1. Abrir el **dev build UNIMARapp** ya instalado.
+1. Abrir el **dev build UNIMAR Campus** ya instalado.
 2. En la lista de recientes de `expo-dev-client`, o vía URL manual: teclear `exp://<IP-WINDOWS>:8081` en el buscador del launcher.
 3. Primera carga: Metro compila el bundle (~1-2 min). Si se cuelga: agitar → **Reload**, o `r` en la terminal de Metro.
 - **Idempotente:** ✅ Sí.

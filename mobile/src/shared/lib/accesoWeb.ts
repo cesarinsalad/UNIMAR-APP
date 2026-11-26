@@ -21,7 +21,7 @@ export function primerPerfilWeb(perfiles: readonly PerfilUsuario[]): PerfilUsuar
  * - ADMIN_SISTEMA: solo `/admin` pasa; cualquier otra ruta (incluida `/` y
  *   `/gestion`) → redirigir a `/admin`.
  * - Roles fuera de la consola web (ESTUDIANTE, PROFESOR, PERSONAL):
- *   bloquear → pantalla "UNIMARapp es para tu teléfono".
+ *   bloquear → pantalla "UNIMAR Campus es para tu teléfono".
  * - Staff editorial (COMUNICADOR/ADMIN = Dirección de Comunicación): la
  *   consola, su flujo editorial y la bandeja de notificaciones pasan;
  *   cualquier otra ruta (incluida `/` y `/admin`) → volver a `/gestion`.

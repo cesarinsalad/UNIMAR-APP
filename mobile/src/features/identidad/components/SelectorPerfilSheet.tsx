@@ -77,7 +77,7 @@ export function SelectorPerfilSheet({
           </View>
 
           <ThemedText variant="bodySm" tone="secondary">
-            Elige con qué rol deseas usar UNIMARapp en este momento.
+            Elige con qué rol deseas usar UNIMAR Campus en este momento.
           </ThemedText>
 
           <View style={estilos.lista}>

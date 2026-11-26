@@ -97,7 +97,7 @@ el calendario de trimestres UNIMAR.
 
 ## Brand Commitments
 
-- "UNIMARapp" (app) / "UNIMAR" (universidad) — nombre no negociable.
+- "UNIMAR Campus" (app) / "UNIMAR" (universidad) — nombre no negociable.
 - Montserrat es la fuente única del UI (`@expo-google-fonts/montserrat`),
   con los compromisos de STYLE.md §2: prohibido Bold en mayúsculas
   sostenidas (reservado al logotipo institucional); títulos en

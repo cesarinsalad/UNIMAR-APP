@@ -17,11 +17,11 @@ import { ThemedButton, ThemedText, ThemedView } from '@/shared/ui';
 function copyPorRol(rol: Rol): string {
   switch (rol) {
     case 'PROFESOR':
-      return 'Tu espacio docente estará disponible en una próxima versión de UNIMARapp.';
+      return 'Tu espacio docente estará disponible en una próxima versión de UNIMAR Campus.';
     case 'PERSONAL':
-      return 'Tu espacio de personal estará disponible en una próxima versión de UNIMARapp.';
+      return 'Tu espacio de personal estará disponible en una próxima versión de UNIMAR Campus.';
     default:
-      return 'Esta sección estará disponible en una próxima versión de UNIMARapp.';
+      return 'Esta sección estará disponible en una próxima versión de UNIMAR Campus.';
   }
 }
 

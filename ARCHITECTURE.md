@@ -1,4 +1,4 @@
-# Arquitectura — Backend UNIMARapp
+# Arquitectura — Backend UNIMAR Campus
 
 > Tesis de Ingeniería de Sistemas — Universidad de Margarita (UNIMAR)
 > Metodología: **Desarrollo de Software Basado en Componentes (DSBC)**

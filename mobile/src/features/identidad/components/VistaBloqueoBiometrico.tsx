@@ -83,7 +83,7 @@ export function VistaBloqueoBiometrico() {
               Seguridad biométrica
             </ThemedText>
             <ThemedText variant="bodySm" tone="secondary" style={styles.subtitulo}>
-              Verifica tu identidad con tu huella o rostro para ingresar a UNIMARapp
+              Verifica tu identidad con tu huella o rostro para ingresar a UNIMAR Campus
             </ThemedText>
           </View>
 

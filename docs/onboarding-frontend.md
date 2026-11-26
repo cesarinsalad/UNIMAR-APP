@@ -1,4 +1,4 @@
-# Onboarding — Frontend móvil de UNIMARapp
+# Onboarding — Frontend móvil de UNIMAR Campus
 
 > Documento de "handoff" para un chat o persona que vaya a desarrollar el
 > **cliente móvil (React Native + Expo)** sobre el backend ya terminado.
@@ -11,9 +11,9 @@
 
 ---
 
-## 1. Qué es UNIMARapp y cómo está el backend
+## 1. Qué es UNIMAR Campus y cómo está el backend
 
-UNIMARapp es una aplicación móvil para la **Universidad de Margarita
+UNIMAR Campus es una aplicación móvil para la **Universidad de Margarita
 (UNIMAR)**: comunicación institucional (comunicados, eventos, notificaciones)
 y servicios académicos (materias, notas, pénsum). Proyecto de Tesis de
 Ingeniería de Sistemas.

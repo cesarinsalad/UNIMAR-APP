@@ -184,7 +184,7 @@ const app = createApp({
 });
 
 const server = app.listen(env.PORT, () => {
-  console.log(`[server] UNIMARapp BFF corriendo en http://localhost:${env.PORT} (${env.NODE_ENV})`);
+  console.log(`[server] UNIMAR Campus BFF corriendo en http://localhost:${env.PORT} (${env.NODE_ENV})`);
 });
 
 // Inicia los jobs en background (recordatorios de calendario, cuotas y

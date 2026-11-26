@@ -1,5 +1,5 @@
 /**
- * Design tokens UNIMARapp.
+ * Design tokens UNIMAR Campus.
  * Implementación ejecutable de /STYLE.md en la raíz del repo.
  * La guía de diseño es la fuente de verdad; este archivo la materializa.
  *

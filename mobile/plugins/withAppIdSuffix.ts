@@ -6,7 +6,7 @@ import type { ConfigPlugin } from 'expo/config-plugins';
  * Uso: canal dev coexiste con preview/production en el mismo teléfono sin
  * conflicto de paquetes (Android exige mismo appId para actualizar una app):
  * el profile `development` declara UNIMAR_APP_ID_SUFFIX=.dev en eas.json, y
- * los rebuilds de dev nacen como edu.unimar.unimarapp.dev ("UNIMARapp Dev").
+ * los rebuilds de dev nacen como edu.unimar.unimarapp.dev ("UNIMAR Campus Dev").
  *
  * En local, `expo prebuild`/`expo run:android` NO leen eas.json: hay que
  * exportar la env a mano (scripts `prebuild:dev` y `android:dev` de
@@ -43,7 +43,7 @@ const withAppIdSuffix: ConfigPlugin = (config) => {
   if (config.ios?.bundleIdentifier) {
     config.ios.bundleIdentifier = `${config.ios.bundleIdentifier}${suffix}`;
   }
-  // El label del launcher sale de `name`: sin sufijo hay dos "UNIMARapp"
+  // El label del launcher sale de `name`: sin sufijo hay dos "UNIMAR Campus"
   // indistinguibles en el teléfono.
   config.name = `${config.name} Dev`;
 

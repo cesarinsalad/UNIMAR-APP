@@ -1,4 +1,4 @@
-# STYLE.md — Guía de Diseño UI UNIMARapp
+# STYLE.md — Guía de Diseño UI UNIMAR Campus
 
 Este documento establece las directrices visuales y de accesibilidad para el desarrollo del frontend de la aplicación móvil de la Universidad de Margarita (UNIMAR). El diseño fusiona una experiencia de usuario (UX) centrada en el estudiante con una identidad corporativa sobria y estricta.
 

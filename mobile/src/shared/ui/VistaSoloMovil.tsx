@@ -21,7 +21,7 @@ export function VistaSoloMovil() {
     <View style={estilos.raiz}>
       <Image source={LogoVerticalBlanco} style={estilos.logo} resizeMode="contain" />
       <ThemedText variant="title" weight="bold" style={estilos.titulo}>
-        UNIMARapp es para tu teléfono
+        UNIMAR Campus es para tu teléfono
       </ThemedText>
       <ThemedText variant="body" style={estilos.texto}>
         La experiencia completa vive en la app móvil. Accede desde tu teléfono para ver tus clases, tareas y avisos.

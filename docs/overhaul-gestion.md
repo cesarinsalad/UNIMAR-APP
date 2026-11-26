@@ -1,8 +1,8 @@
-# Prompt Maestro: Implementación del Módulo de Gestión (Web & Móvil) — UNIMARapp
+# Prompt Maestro: Implementación del Módulo de Gestión (Web & Móvil) — UNIMAR Campus
 
 Actúa como un Arquitecto Frontend Senior experto en **React Native**, **Expo (Mobile & Web)**, **TypeScript** y diseño de interfaces adaptativas (**Responsive Adaptive UI**).
 
-Necesito que construyas el **Módulo de Gestión Institucional** de **UNIMARapp** (la aplicación oficial de la Universidad de Margarita). Este módulo debe funcionar a partir de una única base de código tanto en **navegadores de escritorio (Desktop Web)** como en **dispositivos móviles (iOS / Android)**, adaptando dinámicamente su disposición, componentes de listado y menús de acciones según el tamaño de la pantalla (`useWindowDimensions`).
+Necesito que construyas el **Módulo de Gestión Institucional** de **UNIMAR Campus** (la aplicación oficial de la Universidad de Margarita). Este módulo debe funcionar a partir de una única base de código tanto en **navegadores de escritorio (Desktop Web)** como en **dispositivos móviles (iOS / Android)**, adaptando dinámicamente su disposición, componentes de listado y menús de acciones según el tamaño de la pantalla (`useWindowDimensions`).
 
 ---
 
