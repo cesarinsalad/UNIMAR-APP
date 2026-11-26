@@ -2,8 +2,11 @@ import { LUGARES } from './datos/campus';
 import {
   BOUNDS_CAMPUS,
   ESTILO_MAPA_OFFLINE,
+  GEOJSON_ARBOLES_3D,
+  GEOJSON_ARQUITECTURA,
   GEOJSON_EDIFICIOS,
   GEOJSON_ETIQUETAS,
+  GEOJSON_SOMBRAS,
   GEOJSON_ZONAS_PLANAS,
   METROS_POR_PISO,
   alturaMetros,
@@ -25,7 +28,7 @@ describe('modelo GeoJSON 3D offline', () => {
     expect(latSur).toBeLessThan(0);
   });
 
-  it('cubre los 77 lugares con anillos cerrados dentro de BOUNDS_CAMPUS y alturas exactas', () => {
+  it('cubre todos los lugares con anillos cerrados dentro de BOUNDS_CAMPUS y alturas exactas', () => {
     const todas = [...GEOJSON_EDIFICIOS.features, ...GEOJSON_ZONAS_PLANAS.features];
     expect(todas).toHaveLength(LUGARES.length);
 
@@ -56,6 +59,37 @@ describe('modelo GeoJSON 3D offline', () => {
 
     for (const lugar of LUGARES) {
       if (lugar.pisos === 0) expect(alturaMetros(lugar)).toBe(0);
+    }
+
+    const idsZonas = new Set(GEOJSON_ZONAS_PLANAS.features.map((f) => String(f.properties?.id)));
+    expect(idsZonas.has('estacionamiento')).toBe(true);
+    expect(idsZonas.has('estacionamiento-estudiantes')).toBe(true);
+    expect(idsZonas.has('canchas')).toBe(true);
+  });
+
+  it('GEOJSON_ARQUITECTURA, GEOJSON_ARBOLES_3D y GEOJSON_SOMBRAS tienen geometrías válidas dentro de BOUNDS_CAMPUS', () => {
+    const [west, south, east, north] = BOUNDS_CAMPUS;
+
+    const grupos = new Set(GEOJSON_ARQUITECTURA.features.map((f) => f.properties?.grupo));
+    expect(grupos).toEqual(new Set(['entrepiso', 'techo', 'hito']));
+
+    for (const feat of [...GEOJSON_ARQUITECTURA.features, ...GEOJSON_ARBOLES_3D.features]) {
+      const anillo = feat.geometry.coordinates[0]!;
+      expect(anillo.length).toBeGreaterThanOrEqual(4);
+      expect(anillo[0]).toEqual(anillo[anillo.length - 1]);
+      expect(Number(feat.properties?.altura)).toBeGreaterThan(Number(feat.properties?.base));
+      for (const [lng, lat] of anillo) {
+        expect(lng).toBeGreaterThanOrEqual(west);
+        expect(lng).toBeLessThanOrEqual(east);
+        expect(lat).toBeGreaterThanOrEqual(south);
+        expect(lat).toBeLessThanOrEqual(north);
+      }
+    }
+
+    expect(GEOJSON_SOMBRAS.features.length).toBeGreaterThan(0);
+    for (const feat of GEOJSON_SOMBRAS.features) {
+      const anillo = feat.geometry.coordinates[0]!;
+      expect(anillo[0]).toEqual(anillo[anillo.length - 1]);
     }
   });
 

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "generatedAt": "2026-11-19T23:45:47.764Z",
-  "title": "Design System: UNIMARapp",
+  "title": "Design System: UNIMAR Campus",
   "extensions": {
     "colorMeta": {
       "primary": {
@@ -205,7 +205,26 @@
         "name": "phone",
         "value": "único target — móvil RN; web export solo dev-preview"
       }
-    ]
+    ],
+    "mapa": {
+      "renderer": "Isométrico ilustrado 2.5D compartido native/web con react-native-svg; planta cenital alternativa y detalle progresivo por zoom.",
+      "materiales": {
+        "estucoSur": "#E8E1D4",
+        "estucoEste": "#CFC7B9",
+        "zocaloSur": "#29475F",
+        "zocaloEste": "#1C3348",
+        "tejaNorte": "#BC7A59",
+        "tejaSur": "#9F5E45",
+        "seleccion": "#0D4D98"
+      },
+      "reglas": [
+        "Techos a dos aguas, nunca rectángulos concéntricos escalonados.",
+        "Los colores por tipo de lugar quedan en UI; la escena usa materiales arquitectónicos.",
+        "Siluetas específicas para edificios fotografiados y pabellón colonial de un piso para el resto.",
+        "Detalle 0 silueta, detalle 1 fachadas, detalle 2 rejas y juntas de teja.",
+        "Selección translúcida con contorno y marcador, sin ocultar la arquitectura."
+      ]
+    }
   },
   "components": [
     {
@@ -275,7 +294,7 @@
   ],
   "narrative": {
     "northStar": "El Registro Institucional",
-    "overview": "UNIMARapp se percibe como el escritorio de registro académico del estudiante: el fondo de pantalla es papel bond (#F8F9FA), cada bloque de información es un documento —tarjeta blanca con sombra estructural y un resplandor sutil en su borde superior— y toda acción que modifique o confirme lleva el sello institucional, el azul UNIMAR (#0D4D98). El sistema es Operate puro: la estudiante escanea, encuentra su clase y actúa; el diseño nunca compite por la atención.\n\nLa personalidad es institucional serena: transferible a notario más que a red social. La densidad es media (tarjetas con aire, listas de historial apretadas solo en datos), la tipografía sube la voz con peso, no con decoración, y el color es un semáforo — azul institucional solo identifica dónde interactuar.\n\nLos datos que se muestran vienen de la API institucional vía BFF; el diseño refleja estados reales (cortes sin nota en gris, nota reprobada en rojo) en vez de estados aspiracionales.",
+    "overview": "UNIMAR Campus se percibe como el escritorio de registro académico del estudiante: el fondo de pantalla es papel bond (#F8F9FA), cada bloque de información es un documento —tarjeta blanca con sombra estructural y un resplandor sutil en su borde superior— y toda acción que modifique o confirme lleva el sello institucional, el azul UNIMAR (#0D4D98). El sistema es Operate puro: la estudiante escanea, encuentra su clase y actúa; el diseño nunca compite por la atención.\n\nLa personalidad es institucional serena: transferible a notario más que a red social. La densidad es media (tarjetas con aire, listas de historial apretadas solo en datos), la tipografía sube la voz con peso, no con decoración, y el color es un semáforo — azul institucional solo identifica dónde interactuar.\n\nLos datos que se muestran vienen de la API institucional vía BFF; el diseño refleja estados reales (cortes sin nota en gris, nota reprobada en rojo) en vez de estados aspiracionales.",
     "keyCharacteristics": [
       "Tarjeta blanca 20px sobre canvas #F8F9FA con sombra compuesta + resplandor superior.",
       "Azul #0D4D98 exclusivo de acción, identidad y selección (≈10% de cada pantalla).",

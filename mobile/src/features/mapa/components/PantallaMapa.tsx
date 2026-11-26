@@ -319,7 +319,7 @@ function FilaLugar({ lugar, onPress }: { lugar: Lugar; onPress: () => void }) {
 }
 
 const estilos = StyleSheet.create({
-  pantalla: { flex: 1, backgroundColor: '#EDF1F5' },
+  pantalla: { flex: 1, backgroundColor: '#E4ECE1' },
   flex: { flex: 1 },
   superior: {
     position: 'absolute',

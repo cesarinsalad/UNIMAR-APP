@@ -24,19 +24,26 @@ import {
   BOUNDS_CAMPUS,
   CENTRO_CAMPUS,
   COLOR_ATENUADO_3D,
+  COLOR_MURO_COLONIAL,
   COLOR_SELECCION_3D,
+  COLOR_TERRENO_CAMPUS,
+  COLOR_ZOCALO_UNIMAR,
   ESTILO_MAPA_OFFLINE,
-  GEOJSON_ARBOLES,
+  GEOJSON_ARBOLES_3D,
+  GEOJSON_ARQUITECTURA,
   GEOJSON_EDIFICIOS,
   GEOJSON_ENTORNO,
   GEOJSON_ETIQUETAS,
+  GEOJSON_SOMBRAS,
   GEOJSON_ZONAS_PLANAS,
   PITCH_3D,
   ZOOM_INICIAL,
   ZOOM_MAX,
   ZOOM_MIN,
+  alturaMetros,
   centroGeoDe,
   etiquetaMapaDe,
+  poligonoAGeo,
 } from '../geojson';
 import type { Lugar, TipoLugar } from '../types';
 
@@ -54,6 +61,11 @@ export interface MapaCampusHandle {
 const PADDING_GENERAL = { top: 108, right: 16, bottom: 24, left: 16 } as const;
 const PADDING_SELECCION = { top: 116, right: 24, bottom: 164, left: 24 } as const;
 
+const GEOJSON_VACIO: GeoJSON.FeatureCollection<GeoJSON.Polygon> = {
+  type: 'FeatureCollection',
+  features: [],
+};
+
 function zoomParaLugar(lugar: Lugar): number {
   const caja = cajaDe(lugar.poligono);
   const span = Math.max(24, caja.maxX - caja.minX, caja.maxY - caja.minY);
@@ -62,9 +74,11 @@ function zoomParaLugar(lugar: Lugar): number {
 }
 
 /**
- * Mapa 3D vectorial offline del campus sobre MapLibre Native v11.
- * Renderiza en GPU (extrusión 3D por altura real de pisos, rotación,
- * inclinación, física nativa con inercia y etiquetas SDF anti-solape).
+ * Mapa 3D vectorial offline del campus UNIMAR sobre MapLibre Native v11.
+ * Renderiza en GPU la arquitectura colonial (zócalo azul, muros blancos,
+ * balcones/entrepisos, techos de teja terracota en capas, portal de
+ * entrada, cancha techada y árboles/palmeras 3D) y cambia automáticamente
+ * a codificación por categoría al aplicar un filtro.
  */
 export function MapaCampus({
   ref,
@@ -74,7 +88,7 @@ export function MapaCampus({
 }: {
   ref?: Ref<MapaCampusHandle>;
   seleccionadoId: string | null;
-  /** null = todos. Los demás tipos se atenúan manteniendo su volumen 3D. */
+  /** null = vista colonial completa; con filtro resalta por color de tipo. */
   tiposVisibles: ReadonlySet<TipoLugar> | null;
   onTocarLugar: (lugar: Lugar | null) => void;
 }) {
@@ -185,7 +199,24 @@ export function MapaCampus({
     return ['any', ...clausulas];
   }, [tiposVisibles]);
 
-  const colorEdificio = useMemo<DataDrivenPropertyValueSpecification<string>>(() => {
+  const colorMuroEdificio = useMemo<DataDrivenPropertyValueSpecification<string>>(() => {
+    if (filtroTipos) {
+      if (seleccionadoId) {
+        return [
+          'case',
+          ['==', ['get', 'id'], seleccionadoId],
+          COLOR_SELECCION_3D,
+          filtroTipos,
+          ['get', 'color'],
+          COLOR_ATENUADO_3D,
+        ];
+      }
+      return ['case', filtroTipos, ['get', 'color'], COLOR_ATENUADO_3D];
+    }
+    return COLOR_MURO_COLONIAL;
+  }, [seleccionadoId, filtroTipos]);
+
+  const colorZonaPlana = useMemo<DataDrivenPropertyValueSpecification<string>>(() => {
     if (seleccionadoId && filtroTipos) {
       return [
         'case',
@@ -201,18 +232,38 @@ export function MapaCampus({
         'case',
         ['==', ['get', 'id'], seleccionadoId],
         COLOR_SELECCION_3D,
-        ['get', 'color'],
+        ['get', 'colorReal'],
       ];
     }
     if (filtroTipos) {
       return ['case', filtroTipos, ['get', 'color'], COLOR_ATENUADO_3D];
     }
-    return ['get', 'color'];
+    return ['get', 'colorReal'];
   }, [seleccionadoId, filtroTipos]);
 
-  const colorZonaPlana = colorEdificio;
+  /** Resalte 3D del edificio/aula seleccionada por encima de la teja del pabellón. */
+  const geojsonSeleccion = useMemo<GeoJSON.FeatureCollection<GeoJSON.Polygon>>(() => {
+    if (!seleccionado || seleccionado.pisos === 0) return GEOJSON_VACIO;
+    return {
+      type: 'FeatureCollection',
+      features: [
+        {
+          type: 'Feature',
+          id: `sel-${seleccionado.id}`,
+          properties: {
+            altura: alturaMetros(seleccionado) + 2.45,
+          },
+          geometry: {
+            type: 'Polygon',
+            coordinates: [poligonoAGeo(seleccionado.poligono)],
+          },
+        },
+      ],
+    };
+  }, [seleccionado]);
 
   const idOculto = seleccionadoId ?? '';
+  const modoColonial = !filtroTipos;
 
   return (
     <View style={estilos.contenedor}>
@@ -242,81 +293,105 @@ export function MapaCampus({
           maxBounds={BOUNDS_CAMPUS}
         />
 
-        {/* Capa base del campus: terreno, quebrada, caminerías, vialidades */}
+        {/* 1. Terreno natural, corredor del Río El Valle, plazas y vialidad */}
         <GeoJSONSource id="entorno-source" data={GEOJSON_ENTORNO}>
           <Layer
             id="terreno"
             type="fill"
             filter={['==', ['get', 'clase'], 'terreno']}
-            paint={{ 'fill-color': '#DCEAD7' }}
+            paint={{ 'fill-color': COLOR_TERRENO_CAMPUS }}
+          />
+          <Layer
+            id="bosque"
+            type="fill"
+            filter={['==', ['get', 'clase'], 'bosque']}
+            paint={{ 'fill-color': '#B7D2A8' }}
           />
           <Layer
             id="cesped"
             type="fill"
             filter={['==', ['get', 'clase'], 'cesped']}
-            paint={{ 'fill-color': '#D0E2CB' }}
+            paint={{ 'fill-color': '#C3DBB6' }}
+          />
+          <Layer
+            id="acceso-tierra"
+            type="fill"
+            filter={['==', ['get', 'clase'], 'acceso-tierra']}
+            paint={{ 'fill-color': '#DDD4C0' }}
           />
           <Layer
             id="avenidas"
             type="fill"
             filter={['==', ['get', 'clase'], 'avenida']}
-            paint={{ 'fill-color': '#C8D0D8' }}
+            paint={{ 'fill-color': '#8E98A3' }}
           />
           <Layer
             id="aceras"
             type="fill"
             filter={['==', ['get', 'clase'], 'acera']}
-            paint={{ 'fill-color': '#ECEAE2' }}
+            paint={{ 'fill-color': '#EAE6DC' }}
           />
           <Layer
-            id="camineria"
+            id="paso-peatonal"
             type="fill"
-            filter={['==', ['get', 'clase'], 'camineria']}
-            paint={{ 'fill-color': '#ECEAE2', 'fill-outline-color': '#D3CEC2' }}
+            filter={['==', ['get', 'clase'], 'paso-peatonal']}
+            paint={{ 'fill-color': 'rgba(255, 255, 255, 0.88)' }}
           />
           <Layer
-            id="parqueo-aux"
+            id="isleta-amarilla"
             type="fill"
-            filter={['==', ['get', 'clase'], 'parqueo-aux']}
-            paint={{ 'fill-color': '#D2D8E0' }}
+            filter={['==', ['get', 'clase'], 'isleta-amarilla']}
+            paint={{ 'fill-color': '#E5BE4B', 'fill-outline-color': '#FFFDF7' }}
           />
           <Layer
             id="quebrada-orilla"
             type="fill"
             filter={['==', ['get', 'clase'], 'quebrada-orilla']}
-            paint={{ 'fill-color': '#AEDBF0' }}
+            paint={{ 'fill-color': '#9BD0E6' }}
           />
           <Layer
             id="quebrada-agua"
             type="fill"
             filter={['==', ['get', 'clase'], 'quebrada']}
-            paint={{ 'fill-color': '#5BB5E0' }}
+            paint={{ 'fill-color': '#4FA9D4' }}
           />
           <Layer
-            id="isleta"
+            id="camineria"
             type="fill"
-            filter={['==', ['get', 'clase'], 'isleta']}
-            paint={{ 'fill-color': '#E2E8F0', 'fill-outline-color': '#FFFFFF' }}
+            filter={['==', ['get', 'clase'], 'camineria']}
+            paint={{ 'fill-color': '#EAE6DC', 'fill-outline-color': '#D2CBBF' }}
           />
           <Layer
-            id="garita"
+            id="plazas-gravilla"
             type="fill"
-            filter={['==', ['get', 'clase'], 'garita']}
-            paint={{ 'fill-color': '#64748B' }}
+            filter={['==', ['get', 'clase'], 'plaza']}
+            paint={{ 'fill-color': '#E4DFD3', 'fill-outline-color': '#D2CBBF' }}
+          />
+          <Layer
+            id="puente-rio"
+            type="fill"
+            filter={['==', ['get', 'clase'], 'puente']}
+            paint={{ 'fill-color': '#D6CBB8', 'fill-outline-color': '#8C7B65' }}
+          />
+          <Layer
+            id="cancha-techada-suelo"
+            type="fill"
+            filter={['==', ['get', 'clase'], 'cancha-techada-suelo']}
+            paint={{ 'fill-color': '#607B89' }}
           />
           <Layer
             id="lineas-viales"
             type="line"
             filter={['==', ['get', 'clase'], 'linea-vial']}
             paint={{
-              'line-color': 'rgba(255,255,255,0.85)',
+              'line-color': 'rgba(255, 255, 255, 0.88)',
               'line-width': 2,
               'line-dasharray': [4, 4],
             }}
           />
         </GeoJSONSource>
 
-        {/* Zonas abiertas tocables en el suelo (Canchas, Estacionamiento) */}
+        {/* 2. Zonas abiertas tocables (Canchas y ambos Estacionamientos) */}
         <GeoJSONSource
           id="zonas-planas-source"
           data={GEOJSON_ZONAS_PLANAS}
@@ -326,7 +401,7 @@ export function MapaCampus({
             type="fill"
             paint={{
               'fill-color': colorZonaPlana,
-              'fill-opacity': 0.92,
+              'fill-opacity': 0.96,
               'fill-outline-color': '#FFFFFF',
             }}
           />
@@ -338,88 +413,163 @@ export function MapaCampus({
           />
         </GeoJSONSource>
 
-        {/* Demarcación de canchas, puestos y carros sobre las zonas planas */}
+        {/* 3. Demarcaciones sobre canchas y estacionamientos (puestos azules, mediana, líneas) */}
         <GeoJSONSource id="entorno-marcas-source" data={GEOJSON_ENTORNO}>
+          <Layer
+            id="mediana-verde"
+            type="fill"
+            filter={['==', ['get', 'clase'], 'mediana-verde']}
+            paint={{ 'fill-color': '#B7D2A8', 'fill-outline-color': '#9AB88A' }}
+          />
+          <Layer
+            id="puestos-movilidad-reducida"
+            type="fill"
+            filter={['==', ['get', 'clase'], 'puesto-azul']}
+            paint={{ 'fill-color': '#2D74C4', 'fill-outline-color': '#FFFFFF' }}
+          />
           <Layer
             id="marcas-blancas"
             type="line"
             filter={['==', ['get', 'clase'], 'marca-blanca']}
-            paint={{ 'line-color': 'rgba(255,255,255,0.9)', 'line-width': 1.6 }}
+            paint={{ 'line-color': 'rgba(255, 255, 255, 0.92)', 'line-width': 1.6 }}
           />
           <Layer
             id="marcas-suaves"
             type="line"
             filter={['==', ['get', 'clase'], 'marca-suave']}
-            paint={{ 'line-color': 'rgba(255,255,255,0.58)', 'line-width': 1.1 }}
-          />
-          <Layer
-            id="carros-3d"
-            type="fill-extrusion"
-            filter={['==', ['get', 'clase'], 'carro']}
-            paint={{
-              'fill-extrusion-color': ['get', 'color'],
-              'fill-extrusion-height': 1.6,
-              'fill-extrusion-base': 0,
-              'fill-extrusion-opacity': 0.95,
-            }}
+            paint={{ 'line-color': 'rgba(82, 74, 60, 0.24)', 'line-width': 1.1 }}
           />
         </GeoJSONSource>
 
-        {/* Vegetación en zonas verdes */}
-        <GeoJSONSource id="arboles-source" data={GEOJSON_ARBOLES}>
+        {/* 4. Sombras proyectadas suaves en el suelo */}
+        <GeoJSONSource id="sombras-source" data={GEOJSON_SOMBRAS}>
           <Layer
-            id="arboles-sombra"
-            type="circle"
-            paint={{
-              'circle-radius': ['interpolate', ['exponential', 2], ['zoom'], 16, 4, 19, 13],
-              'circle-color': 'rgba(20, 40, 28, 0.16)',
-              'circle-translate': [4, 3],
-              'circle-pitch-alignment': 'map',
-            }}
+            id="sombras-edificios"
+            type="fill"
+            filter={['==', ['get', 'clase'], 'sombra-edificio']}
+            paint={{ 'fill-color': 'rgba(20, 36, 26, 0.14)' }}
           />
           <Layer
-            id="arboles-copa"
-            type="circle"
-            paint={{
-              'circle-radius': ['interpolate', ['exponential', 2], ['zoom'], 16, 3.5, 19, 11],
-              'circle-color': '#3D844A',
-              'circle-stroke-color': 'rgba(255,255,255,0.45)',
-              'circle-stroke-width': 1,
-              'circle-pitch-alignment': 'map',
-            }}
-          />
-          <Layer
-            id="arboles-brillo"
-            type="circle"
-            paint={{
-              'circle-radius': ['interpolate', ['exponential', 2], ['zoom'], 16, 1.8, 19, 6.5],
-              'circle-color': '#6DB85C',
-              'circle-translate': [-2, -2],
-              'circle-pitch-alignment': 'map',
-            }}
+            id="sombras-arboles"
+            type="fill"
+            filter={['==', ['get', 'clase'], 'sombra-arbol']}
+            paint={{ 'fill-color': 'rgba(20, 36, 26, 0.12)' }}
           />
         </GeoJSONSource>
 
-        {/* Edificios 3D extruidos por pisos */}
+        {/* 5. Cuerpos de edificios 3D tocables (zócalo azul UNIMAR + muros blancos estuco) */}
         <GeoJSONSource
           id="edificios-source"
           data={GEOJSON_EDIFICIOS}
           hitbox={{ top: 6, right: 6, bottom: 6, left: 6 }}
           onPress={manejarToqueFuente}>
           <Layer
+            id="edificios-zocalo"
+            type="fill-extrusion"
+            layout={{ visibility: modoColonial ? 'visible' : 'none' }}
+            paint={{
+              'fill-extrusion-color': COLOR_ZOCALO_UNIMAR,
+              'fill-extrusion-base': 0,
+              'fill-extrusion-height': 0.72,
+              'fill-extrusion-vertical-gradient': true,
+              'fill-extrusion-opacity': 0.98,
+            }}
+          />
+          <Layer
             id="edificios-3d"
             type="fill-extrusion"
             paint={{
-              'fill-extrusion-color': colorEdificio,
+              'fill-extrusion-color': colorMuroEdificio,
+              'fill-extrusion-base': modoColonial ? 0.7 : 0,
               'fill-extrusion-height': ['get', 'altura'],
+              'fill-extrusion-vertical-gradient': true,
+              'fill-extrusion-opacity': 0.98,
+            }}
+          />
+          <Layer
+            id="edificios-division-aulas"
+            type="line"
+            minzoom={17.8}
+            paint={{
+              'line-color': 'rgba(20, 69, 137, 0.24)',
+              'line-width': 1,
+            }}
+          />
+        </GeoJSONSource>
+
+        {/* 6. Arquitectura colonial 3D: entrepisos, escaleras, techos de teja e hitos */}
+        <GeoJSONSource id="arquitectura-source" data={GEOJSON_ARQUITECTURA}>
+          <Layer
+            id="entrepisos-3d"
+            type="fill-extrusion"
+            filter={['==', ['get', 'grupo'], 'entrepiso']}
+            layout={{ visibility: modoColonial ? 'visible' : 'none' }}
+            paint={{
+              'fill-extrusion-color': ['get', 'color'],
+              'fill-extrusion-base': ['get', 'base'],
+              'fill-extrusion-height': ['get', 'altura'],
+              'fill-extrusion-vertical-gradient': true,
+              'fill-extrusion-opacity': 0.98,
+            }}
+          />
+          <Layer
+            id="techos-coloniales-3d"
+            type="fill-extrusion"
+            filter={['==', ['get', 'grupo'], 'techo']}
+            layout={{ visibility: modoColonial ? 'visible' : 'none' }}
+            paint={{
+              'fill-extrusion-color': ['get', 'color'],
+              'fill-extrusion-base': ['get', 'base'],
+              'fill-extrusion-height': ['get', 'altura'],
+              'fill-extrusion-vertical-gradient': true,
+              'fill-extrusion-opacity': 0.99,
+            }}
+          />
+          <Layer
+            id="hitos-3d"
+            type="fill-extrusion"
+            filter={['==', ['get', 'grupo'], 'hito']}
+            paint={{
+              'fill-extrusion-color': ['get', 'color'],
+              'fill-extrusion-base': ['get', 'base'],
+              'fill-extrusion-height': ['get', 'altura'],
+              'fill-extrusion-vertical-gradient': true,
+              'fill-extrusion-opacity': 0.98,
+            }}
+          />
+        </GeoJSONSource>
+
+        {/* 7. Realce azul UNIMAR para el aula/oficina seleccionada por encima del techo */}
+        <GeoJSONSource id="seleccion-source" data={geojsonSeleccion}>
+          <Layer
+            id="edificio-seleccionado-3d"
+            type="fill-extrusion"
+            paint={{
+              'fill-extrusion-color': COLOR_SELECCION_3D,
               'fill-extrusion-base': 0,
+              'fill-extrusion-height': ['get', 'altura'],
+              'fill-extrusion-vertical-gradient': true,
+              'fill-extrusion-opacity': 0.92,
+            }}
+          />
+        </GeoJSONSource>
+
+        {/* 8. Árboles tropicales y palmeras 3D en una sola capa GPU */}
+        <GeoJSONSource id="arboles-3d-source" data={GEOJSON_ARBOLES_3D}>
+          <Layer
+            id="arboles-3d"
+            type="fill-extrusion"
+            paint={{
+              'fill-extrusion-color': ['get', 'color'],
+              'fill-extrusion-base': ['get', 'base'],
+              'fill-extrusion-height': ['get', 'altura'],
               'fill-extrusion-vertical-gradient': true,
               'fill-extrusion-opacity': 0.96,
             }}
           />
         </GeoJSONSource>
 
-        {/* Etiquetas vectoriales en GPU con anticolisión y halo blanco limpio */}
+        {/* 9. Etiquetas vectoriales en GPU con anticolisión y halo blanco limpio */}
         <GeoJSONSource id="etiquetas-source" data={GEOJSON_ETIQUETAS}>
           <Layer
             id="etiquetas-filtradas"
@@ -539,7 +689,7 @@ export function MapaCampus({
 }
 
 const estilos = StyleSheet.create({
-  contenedor: { flex: 1, backgroundColor: '#EDF1F5' },
+  contenedor: { flex: 1, backgroundColor: '#E4ECE1' },
   mapa: { flex: 1 },
   marcador: { alignItems: 'center' },
   pildoraSeleccion: {

@@ -30,7 +30,14 @@ import {
 } from '../camara';
 import { lugarPorId } from '../catalogo';
 import { LUGARES } from '../datos/campus';
-import { COLOR_EDIFICIO_3D, COLOR_SELECCION_3D, etiquetaMapaDe } from '../geojson';
+import {
+  COLOR_EDIFICIO_3D,
+  COLOR_MURO_COLONIAL,
+  COLOR_SELECCION_3D,
+  COLOR_TEJA_MEDIA,
+  COLOR_TERRENO_CAMPUS,
+  etiquetaMapaDe,
+} from '../geojson';
 import { aPuntosSvg } from '../geometria';
 import {
   ALTO_ISO,
@@ -397,20 +404,34 @@ const MapaVectorSvg = memo(function MapaVectorSvg({
         y={-ALTO_ISO}
         width={ANCHO_ISO * 3}
         height={ALTO_ISO * 3}
-        fill="#EDF1F5"
+        fill="#E4ECE1"
       />
-      <Polygon points={isoRectPuntos(92, -8, 926, 754)} fill="#DCEAD7" />
-      <Polygon points={isoRectPuntos(930, -8, 996, 754)} fill="#C8D0D8" />
-      <Polygon points={isoRectPuntos(55, -8, 92, 754)} fill="#C8D0D8" />
+      <Polygon points={isoRectPuntos(-8, -10, 926, 756)} fill={COLOR_TERRENO_CAMPUS} />
+      <Polygon points={isoRectPuntos(932, -10, 998, 756)} fill="#8E98A3" />
+      <Polygon points={isoRectPuntos(24, 496, 106, 636, 16)} fill="#E4ECF2" stroke="#CBD5E1" strokeWidth={strokeBase} />
       {PIEZAS_WEB.map(({ lugar, caja }, i) => {
         const z = alturaDe(lugar);
         const seleccionado = lugar.id === seleccionadoId;
+        const conFiltro = tiposVisibles !== null;
         const visible = !tiposVisibles || tiposVisibles.has(lugar.tipo) || seleccionado;
-        const fill = seleccionado
+        const colorMuro = seleccionado
           ? COLOR_SELECCION_3D
-          : visible
-            ? COLOR_EDIFICIO_3D[lugar.tipo]
-            : '#D6DDE5';
+          : conFiltro
+            ? visible
+              ? COLOR_EDIFICIO_3D[lugar.tipo]
+              : '#D6DDE5'
+            : COLOR_MURO_COLONIAL;
+        const colorTecho = seleccionado
+          ? COLOR_SELECCION_3D
+          : conFiltro
+            ? visible
+              ? COLOR_EDIFICIO_3D[lugar.tipo]
+              : '#D6DDE5'
+            : lugar.pisos === 0
+              ? lugar.tipo === 'DEPORTES'
+                ? '#4B8E5C'
+                : '#DDD8CB'
+              : COLOR_TEJA_MEDIA;
         const ptsRect: Punto[] = [
           [caja.minX, caja.minY],
           [caja.maxX, caja.minY],
@@ -422,14 +443,14 @@ const MapaVectorSvg = memo(function MapaVectorSvg({
         return (
           <G key={`${lugar.id}-${i}`}>
             {caras.izq.map((c, idx) => (
-              <Polygon key={`i-${idx}`} points={aPuntosSvg(c)} fill={fill} fillOpacity={0.82} />
+              <Polygon key={`i-${idx}`} points={aPuntosSvg(c)} fill={colorMuro} fillOpacity={0.95} />
             ))}
             {caras.der.map((c, idx) => (
-              <Polygon key={`d-${idx}`} points={aPuntosSvg(c)} fill={fill} fillOpacity={0.68} />
+              <Polygon key={`d-${idx}`} points={aPuntosSvg(c)} fill={colorMuro} fillOpacity={0.82} />
             ))}
             <Polygon
               points={aPuntosSvg(techoPts)}
-              fill={fill}
+              fill={colorTecho}
               stroke="#FFFFFF"
               strokeWidth={strokeBase}
               strokeLinejoin="round"
@@ -571,7 +592,7 @@ const MarcadorWeb = memo(function MarcadorWeb({
 });
 
 const estilos = StyleSheet.create({
-  contenedor: { flex: 1, overflow: 'hidden', backgroundColor: '#EDF1F5' },
+  contenedor: { flex: 1, overflow: 'hidden', backgroundColor: '#E4ECE1' },
   escena: { flex: 1 },
   anclaEtiqueta: {
     position: 'absolute',
