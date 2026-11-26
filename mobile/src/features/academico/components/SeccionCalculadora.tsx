@@ -1,6 +1,5 @@
 import { Fragment, useMemo, useState } from 'react';
 import {
-  KeyboardAvoidingView,
   Platform,
   Pressable,
   ScrollView,
@@ -8,6 +7,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import {
   ArrowCounterClockwiseIcon,
   PlusIcon,
@@ -91,10 +91,149 @@ export function SeccionCalculadora({ paddingBottom }: SeccionCalculadoraProps) {
       ? `${formatearPorcentaje(resultado.ponderacionDisponible)} libre`
       : '100% asignado';
 
+  const esWeb = Platform.OS === 'web';
+  const contenidoScrollStyle = [estilos.scroll, { paddingTop: spacing.sm, paddingBottom }];
+
+  const listaEvaluaciones = (
+    <>
+      {/* Evaluaciones en formato acta compacta */}
+      <SectionHeader
+        title="Evaluaciones"
+        action={
+          <PressableScale
+            accessibilityRole="button"
+            accessibilityLabel="Limpiar calculadora"
+            hitSlop={10}
+            onPress={limpiar}>
+            <View style={estilos.botonLimpiar}>
+              <ArrowCounterClockwiseIcon size={14} color={colors.brand.primary} weight="bold" />
+              <ThemedText variant="bodySm" weight="semibold" style={estilos.textoAccion}>
+                Limpiar
+              </ThemedText>
+            </View>
+          </PressableScale>
+        }
+      />
+
+      <Card paddingH="lg" paddingV="md" style={estilos.tarjetaEvaluaciones}>
+        <View style={estilos.encabezadoTabla}>
+          <ThemedText
+            variant="caption"
+            weight="semibold"
+            tone="secondary"
+            style={[estilos.eyebrow, estilos.colNombre]}>
+            EVALUACIÓN
+          </ThemedText>
+          <ThemedText
+            variant="caption"
+            weight="semibold"
+            tone="secondary"
+            style={[estilos.eyebrow, estilos.colNota]}>
+            NOTA
+          </ThemedText>
+          <ThemedText
+            variant="caption"
+            weight="semibold"
+            tone="secondary"
+            style={[estilos.eyebrow, estilos.colPond]}>
+            %
+          </ThemedText>
+          {mostrarBorrar ? <View style={estilos.espacioBorrar} /> : null}
+        </View>
+
+        <View style={estilos.divisor} />
+
+        {evaluaciones.map((ev, indice) => {
+          const filaCalc = resultado.filas[indice];
+          const nombreEvaluacion = `Evaluación ${indice + 1}`;
+          const tieneAporte = filaCalc?.aporte !== null && filaCalc?.aporte !== undefined;
+          const mensajeError =
+            avisoLimite?.filaId === ev.id
+              ? avisoLimite.mensaje
+              : [filaCalc?.errorNota, filaCalc?.errorPonderacion].filter(Boolean).join(' · ');
+
+          return (
+            <Fragment key={ev.id}>
+              {indice > 0 ? <View style={estilos.divisor} /> : null}
+              <View style={estilos.filaContenedor}>
+                <View style={estilos.filaCompacta}>
+                  <View style={estilos.colNombre}>
+                    <ThemedText variant="bodySm" weight="medium" numberOfLines={1}>
+                      {nombreEvaluacion}
+                    </ThemedText>
+                    <ThemedText
+                      variant="caption"
+                      weight={tieneAporte ? 'semibold' : 'regular'}
+                      tone={tieneAporte ? 'primary' : 'secondary'}
+                      style={tieneAporte ? estilos.textoAccion : undefined}>
+                      {tieneAporte && filaCalc?.aporte !== null && filaCalc?.aporte !== undefined
+                        ? `+${formatearNotaDecimal(filaCalc.aporte)} pts`
+                        : 'Sin nota'}
+                    </ThemedText>
+                  </View>
+
+                  <CampoNumericoCompacto
+                    width={ANCHO_COL_NOTA}
+                    value={ev.nota}
+                    onChangeText={(texto) => actualizarNota(ev.id, texto)}
+                    placeholder="01–20"
+                    maxLength={5}
+                    conError={Boolean(filaCalc?.errorNota)}
+                    accessibilityLabel={`Nota de ${nombreEvaluacion}`}
+                  />
+
+                  <CampoNumericoCompacto
+                    width={ANCHO_COL_POND}
+                    value={ev.ponderacion}
+                    onChangeText={(texto) => actualizarPonderacion(ev.id, texto)}
+                    placeholder="0"
+                    maxLength={5}
+                    conError={Boolean(filaCalc?.errorPonderacion)}
+                    accessibilityLabel={`Ponderación de ${nombreEvaluacion}`}
+                  />
+
+                  {mostrarBorrar ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={`Eliminar ${nombreEvaluacion}`}
+                      hitSlop={6}
+                      onPress={() => eliminarEvaluacion(ev.id)}
+                      style={({ pressed }) => [
+                        estilos.botonEliminar,
+                        pressed && { opacity: 0.7 },
+                      ]}>
+                      <TrashIcon size={18} color={colors.text.secondary} />
+                    </Pressable>
+                  ) : null}
+                </View>
+
+                {mensajeError ? (
+                  <ThemedText variant="caption" style={estilos.textoPeligro}>
+                    {mensajeError}
+                  </ThemedText>
+                ) : null}
+              </View>
+            </Fragment>
+          );
+        })}
+
+        {mostrarAgregar ? (
+          <View style={estilos.accionesLista}>
+            <ThemedButton
+              title="Agregar evaluación"
+              variant="tonal"
+              size="md"
+              icon={<PlusIcon size={18} color={colors.brand.primary} weight="bold" />}
+              onPress={agregarEvaluacion}
+            />
+          </View>
+        ) : null}
+      </Card>
+    </>
+  );
+
   return (
-    <KeyboardAvoidingView
-      style={estilos.flex}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <View style={estilos.flex}>
       {/* Banda de resumen fija: permanece visible mientras se editan filas */}
       <View style={estilos.resumenFijo}>
         <Card paddingH="lg" paddingV="md" style={estilos.tarjetaResultado}>
@@ -185,148 +324,29 @@ export function SeccionCalculadora({ paddingBottom }: SeccionCalculadoraProps) {
         </Card>
       </View>
 
-      <ScrollView
-        contentContainerStyle={[
-          estilos.scroll,
-          { paddingTop: spacing.sm, paddingBottom },
-        ]}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}>
-        {/* Evaluaciones en formato acta compacta */}
-        <SectionHeader
-          title="Evaluaciones"
-          action={
-            <PressableScale
-              accessibilityRole="button"
-              accessibilityLabel="Limpiar calculadora"
-              hitSlop={10}
-              onPress={limpiar}>
-              <View style={estilos.botonLimpiar}>
-                <ArrowCounterClockwiseIcon size={14} color={colors.brand.primary} weight="bold" />
-                <ThemedText variant="bodySm" weight="semibold" style={estilos.textoAccion}>
-                  Limpiar
-                </ThemedText>
-              </View>
-            </PressableScale>
-          }
-        />
-
-        <Card paddingH="lg" paddingV="md" style={estilos.tarjetaEvaluaciones}>
-          <View style={estilos.encabezadoTabla}>
-            <ThemedText
-              variant="caption"
-              weight="semibold"
-              tone="secondary"
-              style={[estilos.eyebrow, estilos.colNombre]}>
-              EVALUACIÓN
-            </ThemedText>
-            <ThemedText
-              variant="caption"
-              weight="semibold"
-              tone="secondary"
-              style={[estilos.eyebrow, estilos.colNota]}>
-              NOTA
-            </ThemedText>
-            <ThemedText
-              variant="caption"
-              weight="semibold"
-              tone="secondary"
-              style={[estilos.eyebrow, estilos.colPond]}>
-              %
-            </ThemedText>
-            {mostrarBorrar ? <View style={estilos.espacioBorrar} /> : null}
-          </View>
-
-          <View style={estilos.divisor} />
-
-          {evaluaciones.map((ev, indice) => {
-            const filaCalc = resultado.filas[indice];
-            const nombreEvaluacion = `Evaluación ${indice + 1}`;
-            const tieneAporte = filaCalc?.aporte !== null && filaCalc?.aporte !== undefined;
-            const mensajeError =
-              avisoLimite?.filaId === ev.id
-                ? avisoLimite.mensaje
-                : [filaCalc?.errorNota, filaCalc?.errorPonderacion].filter(Boolean).join(' · ');
-
-            return (
-              <Fragment key={ev.id}>
-                {indice > 0 ? <View style={estilos.divisor} /> : null}
-                <View style={estilos.filaContenedor}>
-                  <View style={estilos.filaCompacta}>
-                    <View style={estilos.colNombre}>
-                      <ThemedText variant="bodySm" weight="medium" numberOfLines={1}>
-                        {nombreEvaluacion}
-                      </ThemedText>
-                      <ThemedText
-                        variant="caption"
-                        weight={tieneAporte ? 'semibold' : 'regular'}
-                        tone={tieneAporte ? 'primary' : 'secondary'}
-                        style={tieneAporte ? estilos.textoAccion : undefined}>
-                        {tieneAporte && filaCalc?.aporte !== null && filaCalc?.aporte !== undefined
-                          ? `+${formatearNotaDecimal(filaCalc.aporte)} pts`
-                          : 'Sin nota'}
-                      </ThemedText>
-                    </View>
-
-                    <CampoNumericoCompacto
-                      width={ANCHO_COL_NOTA}
-                      value={ev.nota}
-                      onChangeText={(texto) => actualizarNota(ev.id, texto)}
-                      placeholder="01–20"
-                      maxLength={5}
-                      conError={Boolean(filaCalc?.errorNota)}
-                      accessibilityLabel={`Nota de ${nombreEvaluacion}`}
-                    />
-
-                    <CampoNumericoCompacto
-                      width={ANCHO_COL_POND}
-                      value={ev.ponderacion}
-                      onChangeText={(texto) => actualizarPonderacion(ev.id, texto)}
-                      placeholder="0"
-                      maxLength={5}
-                      conError={Boolean(filaCalc?.errorPonderacion)}
-                      accessibilityLabel={`Ponderación de ${nombreEvaluacion}`}
-                    />
-
-                    {mostrarBorrar ? (
-                      <Pressable
-                        accessibilityRole="button"
-                        accessibilityLabel={`Eliminar ${nombreEvaluacion}`}
-                        hitSlop={6}
-                        onPress={() => eliminarEvaluacion(ev.id)}
-                        style={({ pressed }) => [
-                          estilos.botonEliminar,
-                          pressed && { opacity: 0.7 },
-                        ]}>
-                        <TrashIcon size={18} color={colors.text.secondary} />
-                      </Pressable>
-                    ) : null}
-                  </View>
-
-                  {mensajeError ? (
-                    <ThemedText variant="caption" style={estilos.textoPeligro}>
-                      {mensajeError}
-                    </ThemedText>
-                  ) : null}
-                </View>
-              </Fragment>
-            );
-          })}
-
-          {mostrarAgregar ? (
-            <View style={estilos.accionesLista}>
-              <ThemedButton
-                title="Agregar evaluación"
-                variant="tonal"
-                size="md"
-                icon={<PlusIcon size={18} color={colors.brand.primary} weight="bold" />}
-                onPress={agregarEvaluacion}
-              />
-            </View>
-          ) : null}
-        </Card>
-      </ScrollView>
-    </KeyboardAvoidingView>
+      {esWeb ? (
+        <ScrollView
+          testID="calculadora-scroll-web"
+          style={estilos.flex}
+          contentContainerStyle={contenidoScrollStyle}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}>
+          {listaEvaluaciones}
+        </ScrollView>
+      ) : (
+        <KeyboardAwareScrollView
+          testID="calculadora-scroll-nativo"
+          style={estilos.flex}
+          contentContainerStyle={contenidoScrollStyle}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="interactive"
+          showsVerticalScrollIndicator={false}
+          bottomOffset={spacing.xl}
+          extraKeyboardSpace={0}>
+          {listaEvaluaciones}
+        </KeyboardAwareScrollView>
+      )}
+    </View>
   );
 }
 
