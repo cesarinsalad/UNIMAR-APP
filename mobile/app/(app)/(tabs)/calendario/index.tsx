@@ -372,7 +372,7 @@ export default function CalendarioScreen() {
         ) : null}
         {agenda.isPending ? (
           <SkeletonListaProximos filas={3} style={estilos.listaProximos} />
-        ) : agenda.isError ? (
+        ) : agenda.isError && !agenda.data ? (
           <EstadoCentrado gap>
             <ThemedText tone="secondary">No se pudo cargar la agenda.</ThemedText>
             <ThemedButton

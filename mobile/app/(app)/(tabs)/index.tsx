@@ -114,7 +114,8 @@ function InicioEstudiante() {
     [feed.data],
   );
 
-  const mensajeClase = materias.isError
+  const errorMaterias = materias.isError && !materias.data;
+  const mensajeClase = errorMaterias
     ? 'No se pudo cargar tu horario'
     : 'Sin clases próximas';
 
@@ -170,11 +171,11 @@ function InicioEstudiante() {
             ahora={ahora}
             mensajeVacio={mensajeClase}
             descripcionVacio={
-              materias.isError ? 'Revisa tu conexión e intenta de nuevo.' : undefined
+              errorMaterias ? 'Revisa tu conexión e intenta de nuevo.' : undefined
             }
-            esError={materias.isError}
+            esError={errorMaterias}
             accionVacio={
-              materias.isError
+              errorMaterias
                 ? { etiqueta: 'Reintentar', onPress: () => void materias.refetch() }
                 : clase === null
                   ? { etiqueta: 'Ir a Agenda', onPress: () => router.navigate('/calendario') }
@@ -205,7 +206,7 @@ function InicioEstudiante() {
                 <AgendaLibreCard
                   resumen={resumenSemana}
                   hoyIso={hoyIso}
-                  esError={materias.isError}
+                  esError={errorMaterias}
                   onVerHorario={irAHorario}
                   onReintentar={() => void materias.refetch()}
                 />
@@ -225,7 +226,7 @@ function InicioEstudiante() {
         </View>
 
         {/* ── Próximos eventos de la semana (solo cuando existen) ── */}
-        {!agenda.isError && proximosEventos.length > 0 ? (
+        {proximosEventos.length > 0 ? (
           <View style={estilos.seccion}>
             <SectionHeader
               title="Próximos eventos"

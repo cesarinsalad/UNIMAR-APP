@@ -20,6 +20,7 @@ import { VistaSoloMovil } from '@/shared/ui/VistaSoloMovil';
 import { ProveedorTeclado } from '@/shared/ui/ProveedorTeclado';
 import { colors } from '@/shared/ui';
 import SplashLogo from '../assets/images/unimar/logo-vertical-blanco.png';
+import { iniciarPersistenciaCacheOffline } from '@/shared/api/cacheOffline';
 import { queryClient } from '@/shared/api/queryClient';
 import {
   ensureCanalAndroid,
@@ -100,6 +101,13 @@ export default function RootLayout() {
       await SplashScreen.hideAsync().catch(() => undefined);
     })();
   }, [hydrate, fuenteCargada]);
+
+  useEffect(() => {
+    return iniciarPersistenciaCacheOffline(queryClient, () => {
+      const u = useSesionStore.getState().usuario;
+      return u ? { usuarioId: u.id, perfilId: u.perfil_id ?? null } : null;
+    });
+  }, []);
 
   useEffect(() => {
     if (!listenersActivos) return;

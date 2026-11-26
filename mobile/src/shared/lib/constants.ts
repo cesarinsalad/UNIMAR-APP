@@ -12,4 +12,6 @@ export const BIOMETRIA_STORAGE_KEY = 'unimar.biometria_activa';
 
 export const BIOMETRIA_TOKEN_KEY = 'unimar.biometria_token';
 
+export const CACHE_OFFLINE_STORAGE_KEY = 'unimar.cache_offline_v1';
+
 export const SESSION_HYDRATION_WINDOW_MS = 5 * 60 * 1000;

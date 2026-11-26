@@ -12,6 +12,9 @@ module.exports = {
       '<rootDir>/node_modules/react-native-keyboard-controller/jest',
     // MapLibre es nativo; Jest usa mock ligero para pruebas unitarias/UI.
     '^@maplibre/maplibre-react-native$': '<rootDir>/__mocks__/maplibre.ts',
+    // AsyncStorage es nativo; Jest usa su mock oficial en memoria.
+    '^@react-native-async-storage/async-storage$':
+      '@react-native-async-storage/async-storage/jest/async-storage-mock',
     '^@/(.*)$': '<rootDir>/src/$1',
   },
 };

@@ -84,7 +84,7 @@ export default function PerfilScreen() {
           semestre={perfil.data?.semestre}
           correo={emailSesion}
           cargando={perfil.isPending}
-          error={perfil.isError}
+          error={perfil.isError && !perfil.data}
         />
         <TarjetaAccesos />
         <TarjetaAjustes />
@@ -345,7 +345,7 @@ function TarjetaCerrarSesion() {
       <ModalConfirmacion
         visible={confirmar}
         titulo="Cerrar sesión"
-        mensaje="¿Seguro que quieres salir de UNIMARapp?"
+        mensaje="¿Seguro que quieres salir de UNIMAR Campus?"
         textoConfirmar="Cerrar sesión"
         destructive
         onConfirmar={() => {

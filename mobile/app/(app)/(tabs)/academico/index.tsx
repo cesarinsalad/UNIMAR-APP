@@ -46,6 +46,7 @@ export default function AcademicoScreen() {
   }
 
   const materias = useMaterias();
+  const errorSinDatos = materias.isError && !materias.data;
 
   const particion = useMemo(
     () => particionarMaterias(materias.data ?? []),
@@ -73,7 +74,7 @@ export default function AcademicoScreen() {
           <SeccionHorario
             actuales={particion.actuales}
             isPending={materias.isPending}
-            isError={materias.isError}
+            isError={errorSinDatos}
             isRefetching={materias.isRefetching}
             onRefetch={refrescar}
             paddingBottom={paddingBottom}
@@ -83,7 +84,7 @@ export default function AcademicoScreen() {
             particion={particion}
             gruposPorAno={gruposPorAno}
             isPending={materias.isPending}
-            isError={materias.isError}
+            isError={errorSinDatos}
             isRefetching={materias.isRefetching}
             onRefetch={refrescar}
             paddingBottom={paddingBottom}

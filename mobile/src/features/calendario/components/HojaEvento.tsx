@@ -76,7 +76,7 @@ function Contenido({ eventoId, cerrar }: ContenidoProps) {
   const query = useEventoDetalle(eventoId);
 
   if (query.isPending) return <SkeletonHojaEvento />;
-  if (query.isError || !query.data) {
+  if (!query.data) {
     return (
       <Estado
         mensaje={

@@ -47,7 +47,7 @@ export default function MateriaDetalleScreen() {
         <View style={estilos.esqueleto}>
           <SkeletonDetalleMateria />
         </View>
-      ) : query.isError ? (
+      ) : query.isError && !query.data ? (
         <EstadoCentrado gap>
           <ThemedText variant="subtitle" weight="semibold">
             {mensajeError(query.error)}

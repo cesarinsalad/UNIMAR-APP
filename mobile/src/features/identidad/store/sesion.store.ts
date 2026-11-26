@@ -11,6 +11,7 @@ import {
 } from '@/shared/lib/constants';
 import { decodeJwt, expiresWithin, isExpired, type JwtClaims } from '@/shared/lib/jwt';
 import { limpiarRutaPendiente } from '@/shared/notifications/pendingLink';
+import { hidratarCacheOffline, limpiarCacheOffline } from '@/shared/api/cacheOffline';
 import { queryClient } from '@/shared/api/queryClient';
 import {
   cambiarPerfil as cambiarPerfilApi,
@@ -29,7 +30,7 @@ export type ResultadoDesbloqueoBiometrico = 'ok' | 'cancelado' | 'expirado';
 const PROMPT_ACTIVAR_BIOMETRIA =
   'Confirma tu identidad para activar el ingreso biométrico';
 const PROMPT_DESBLOQUEAR_BIOMETRIA =
-  'Verifica tu identidad para ingresar a UNIMARapp';
+  'Verifica tu identidad para ingresar a UNIMAR Campus';
 const PROMPT_CAMBIO_PERFIL_BIOMETRIA =
   'Confirma tu identidad para guardar el cambio de perfil';
 
@@ -301,9 +302,14 @@ export const useSesionStore = create<SesionStore>((set, get) => ({
         // Expira en <5 min: lo dejamos pero forzaremos logout tras primer 401.
         // El interceptor atómico se encarga.
       }
+      const usuario = usuarioFromClaims(claims);
+      await hidratarCacheOffline(queryClient, {
+        usuarioId: usuario.id,
+        perfilId: usuario.perfil_id ?? null,
+      });
       set({
         token,
-        usuario: usuarioFromClaims(claims),
+        usuario,
         biometriaActiva: false,
         bloqueadoPorBiometria: false,
         hidratado: true,
@@ -384,6 +390,7 @@ export const useSesionStore = create<SesionStore>((set, get) => ({
       }
       await guardarUltimoPerfil([claims.sub, emailSesion], claims.perfil_id ?? perfilId);
       queryClient.clear();
+      await limpiarCacheOffline();
       return res;
     } finally {
       set({ cambiandoPerfil: false });
@@ -473,9 +480,14 @@ export const useSesionStore = create<SesionStore>((set, get) => ({
         });
         return 'expirado';
       }
+      const usuario = usuarioFromClaims(claims);
+      await hidratarCacheOffline(queryClient, {
+        usuarioId: usuario.id,
+        perfilId: usuario.perfil_id ?? null,
+      });
       set({
         token,
-        usuario: usuarioFromClaims(claims),
+        usuario,
         biometriaActiva: true,
         bloqueadoPorBiometria: false,
       });
@@ -502,6 +514,7 @@ export const useSesionStore = create<SesionStore>((set, get) => ({
       const { dispositivoId } = get();
       await unregisterDeviceBestEffort(dispositivoId);
       queryClient.clear();
+      await limpiarCacheOffline();
       // Un deep-link del usuario saliente no abre contenido al que inicie
       // sesión después (privacidad entre usuarios del mismo dispositivo).
       limpiarRutaPendiente();

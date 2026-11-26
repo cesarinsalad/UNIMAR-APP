@@ -1,5 +1,6 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
 
+import { TIEMPO_CACHE_OFFLINE_MS } from '@/shared/api/cacheOffline';
 import { siguienteOffsetConTotal } from '@/shared/lib/paginar';
 import { listarEventos } from '../api/eventos.api';
 import { ventanaMes } from '../calendario-calculo';
@@ -24,6 +25,7 @@ export function useAgenda(
   return useInfiniteQuery({
     queryKey: ['eventos', 'agenda', ventana.clave, incluirOficiales],
     initialPageParam: 0,
+    gcTime: TIEMPO_CACHE_OFFLINE_MS,
     queryFn: ({ pageParam }) =>
       listarEventos({
         desde: ventana.desde,
