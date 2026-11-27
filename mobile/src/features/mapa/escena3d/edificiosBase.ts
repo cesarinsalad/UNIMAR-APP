@@ -39,9 +39,6 @@ const PABELLONES_BASE: readonly PabellonBase[] = [
   { rect: [274, 124, 390, 212], pisos: 1 },
   { rect: [411, 117, 566, 212], pisos: 1 },
   { rect: [588, 106, 683, 248], pisos: 1 },
-  { rect: [272, 232, 380, 361], pisos: 2, escalera: [265, 278, 272, 306] },
-  { rect: [380, 232, 452, 272], pisos: 2 },
-  { rect: [380, 318, 452, 361], pisos: 2 },
   { rect: [404, 399, 508, 466], pisos: 1 },
   { rect: [525, 400, 667, 466], pisos: 1, emblematico: true },
   { rect: [264, 455, 386, 559], pisos: 1 },
@@ -112,7 +109,6 @@ const CAMINERIAS: readonly [number, number, number, number][] = [
 ];
 
 const PLAZAS_GRAVILLA: readonly [number, number, number, number][] = [
-  [382, 274, 452, 316],
   [468, 304, 524, 382],
   [268, 366, 386, 444],
   [672, 316, 712, 364],
@@ -155,10 +151,19 @@ const POLIGONO_MURO_GALERIA: Readonly<Record<string, readonly Punto[]>> = {
     [506, 292],
     [477, 292],
   ],
+  'servicio-comunitario': [
+    [282, 318],
+    [315, 318],
+    [315, 361],
+    [282, 361],
+  ],
 };
 
 const ALTURA_MURO_PERSONALIZADA: Readonly<Record<string, number>> = {
   'centro-copiado': 3.45,
+  biblioteca: 3.75,
+  'servicio-comunitario': 3.75,
+  'centro-idiomas': 3.75,
 };
 
 export interface RegistroLugarMesh {
@@ -412,8 +417,6 @@ export function construirBaseCampus(
   }
 
   const bancas: readonly [number, number][] = [
-    [400, 290],
-    [422, 296],
     [486, 326],
     [504, 348],
     [486, 366],
@@ -429,8 +432,6 @@ export function construirBaseCampus(
 
   // Arbustos low-poly en las plazas internas
   for (const [ax, ay] of [
-    [390, 282],
-    [442, 310],
     [474, 314],
     [516, 370],
     [276, 374],
@@ -467,8 +468,6 @@ export function construirBaseCampus(
     [106, 278, 10, 'palmera'],
     [318, 82, 12, 'frondoso'],
     [358, 80, 10, 'palmera'],
-    [414, 294, 10, 'palmera'],
-    [440, 292, 9, 'flamboyan'],
     [490, 336, 11, 'frondoso'],
     [490, 372, 10, 'palmera'],
     [622, 28, 12, 'frondoso'],

@@ -56,7 +56,9 @@ describe('modelo GeoJSON 3D offline', () => {
     );
     expect(alturasPorId.get('a-30-39')).toBeCloseTo(3 * METROS_POR_PISO);
     expect(alturasPorId.get('a-01-04')).toBeCloseTo(3 * METROS_POR_PISO);
-    expect(alturasPorId.get('biblioteca')).toBeCloseTo(2 * METROS_POR_PISO);
+    expect(alturasPorId.get('biblioteca')).toBeCloseTo(METROS_POR_PISO);
+    expect(alturasPorId.get('rectorado')).toBeCloseTo(2 * METROS_POR_PISO);
+    expect(alturasPorId.get('uniradio')).toBeCloseTo(2 * METROS_POR_PISO);
     expect(alturasPorId.get('a-21')).toBeCloseTo(2 * METROS_POR_PISO);
     expect(alturasPorId.get('aula-abierta')).toBeCloseTo(METROS_POR_PISO);
 

@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { LUGARES } from '../datos/campus';
 import { cajaDe } from '../geometria';
 import { construirAulaAbierta } from './aulaAbierta';
+import { construirBibliotecaRectorado } from './bibliotecaRectorado';
 import { construirCopiadoBanos } from './copiadoBanos';
 import {
   ANCLA_ENTRADA,
@@ -236,6 +237,7 @@ describe('motor 3D Three.js offline', () => {
     const sector1 = construirSector1(mat, (o) => techos.push(o));
     const aulaAbierta = construirAulaAbierta(mat, (o) => techos.push(o));
     const copiadoBanos = construirCopiadoBanos(mat, (o) => techos.push(o));
+    const bibliotecaRectorado = construirBibliotecaRectorado(mat, (o) => techos.push(o));
 
     expect(base.registros).toHaveLength(LUGARES.length);
     expect(base.mallasInteractivas).toHaveLength(LUGARES.length);
@@ -245,6 +247,48 @@ describe('motor 3D Three.js offline', () => {
     expect(verificarGeometriaFinita(sector1)).toBeGreaterThan(80);
     expect(verificarGeometriaFinita(aulaAbierta)).toBeGreaterThan(40);
     expect(verificarGeometriaFinita(copiadoBanos)).toBeGreaterThan(45);
+    expect(verificarGeometriaFinita(bibliotecaRectorado)).toBeGreaterThan(60);
+
+    // Biblioteca/Idiomas/Serv. Comunitario (1 piso) vs Rectorado/Uniradio (2 pisos + escalera este)
+    bibliotecaRectorado.updateMatrixWorld(true);
+    const techoBib = bibliotecaRectorado.getObjectByName('techo-biblioteca');
+    const techoIdiom = bibliotecaRectorado.getObjectByName('techo-centro-idiomas');
+    const techoRect = bibliotecaRectorado.getObjectByName('techo-rectorado-uniradio');
+    expect(techoBib).toBeDefined();
+    expect(techoIdiom).toBeDefined();
+    expect(techoRect).toBeDefined();
+    expect(techos).toContain(techoBib);
+    expect(techos).toContain(techoIdiom);
+    expect(techos).toContain(techoRect);
+    const boxBib = new THREE.Box3().setFromObject(techoBib!);
+    const boxIdiom = new THREE.Box3().setFromObject(techoIdiom!);
+    const boxRect = new THREE.Box3().setFromObject(techoRect!);
+    expect(boxRect.max.y).toBeGreaterThan(boxBib.max.y + 3.0);
+    expect(boxRect.max.y).toBeGreaterThan(boxIdiom.max.y + 3.0);
+
+    expect(bibliotecaRectorado.getObjectByName('ventanal-biblioteca')).toBeDefined();
+    expect(bibliotecaRectorado.getObjectByName('galeria-servicio-comunitario')).toBeDefined();
+    expect(bibliotecaRectorado.getObjectByName('patio-biblioteca')).toBeDefined();
+    const escRect = bibliotecaRectorado.getObjectByName('escalera-rectorado');
+    const ventRadio = bibliotecaRectorado.getObjectByName('ventana-uniradio');
+    expect(escRect).toBeDefined();
+    expect(ventRadio).toBeDefined();
+    const [xEsteRect, zNorteRect] = aMundo(452, 232);
+    expect(new THREE.Box3().setFromObject(escRect!).min.x).toBeGreaterThanOrEqual(xEsteRect - 0.5);
+    expect(new THREE.Box3().setFromObject(ventRadio!).min.z).toBeLessThan(zNorteRect);
+
+    base.grupo.updateMatrixWorld(true);
+    for (const id of ['biblioteca', 'centro-idiomas', 'servicio-comunitario'] as const) {
+      const reg = base.registros.find((r) => r.lugar.id === id)!;
+      expect(new THREE.Box3().setFromObject(reg.mallaBase).max.y).toBeLessThan(4.5);
+    }
+    for (const id of ['rectorado', 'uniradio'] as const) {
+      const reg = base.registros.find((r) => r.lugar.id === id)!;
+      expect(new THREE.Box3().setFromObject(reg.mallaBase).max.y).toBeGreaterThan(7.5);
+    }
+    const regServ = base.registros.find((r) => r.lugar.id === 'servicio-comunitario')!;
+    const [minXServ] = aMundo(cajaDe(regServ.lugar.poligono).minX, cajaDe(regServ.lugar.poligono).minY);
+    expect(new THREE.Box3().setFromObject(regServ.mallaBase).min.x).toBeGreaterThan(minXServ + 2.0);
 
     // Copiado y Baños: techos escalonados (Baños más alto detrás), escalera en L, mampara y cantero al oeste
     copiadoBanos.updateMatrixWorld(true);

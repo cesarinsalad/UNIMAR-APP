@@ -527,15 +527,19 @@ const PABELLONES: readonly Pabellon[] = [
   { rect: [768, 191, 852, 272], pisos: 1, estilo: 'caja' },
   { rect: [852, 191, 888, 272], pisos: 1, estilo: 'seguridad' },
 
-  // Biblioteca, Rectorado, Uniradio e Idiomas (2 pisos en U con patio interno)
+  // Biblioteca, Idiomas y Servicio Comunitario (1 piso) + Rectorado/Uniradio (2 pisos)
   {
     rect: [272, 232, 380, 361],
+    pisos: 1,
+    estilo: 'colonial',
+  },
+  {
+    rect: [412, 232, 452, 272],
     pisos: 2,
     estilo: 'colonial',
-    escalera: [265, 278, 272, 306],
+    escalera: [452, 234, 459, 266],
   },
-  { rect: [380, 232, 452, 272], pisos: 2, estilo: 'colonial' },
-  { rect: [380, 318, 452, 361], pisos: 2, estilo: 'colonial' },
+  { rect: [380, 318, 452, 361], pisos: 1, estilo: 'colonial' },
 
   // Copiado y Aula Abierta
   { rect: [475, 232, 566, 297], pisos: 1, estilo: 'colonial' },

@@ -11,7 +11,7 @@ import type { Lugar, Punto } from '../types';
  *   distribución exacta aula→piso pendiente de relevar).
  * - Bloque A-01 a 04 (3 pisos con PB; distribución exacta pendiente).
  * - Bloque Innovar / PEV / Consejo Superior (2 pisos con PB).
- * - Bloque Biblioteca / Rectorado / Uniradio (2 pisos con PB).
+ * - Bloque Rectorado / Uniradio (2 pisos: Uniradio en PB y Rectorado en Piso 1).
  * - Bloque A-20 y A-21 (2 pisos: PB administrativa + aulas 18–21 en Piso 1).
  * - A-05 y A-06 (2 pisos, una sobre la otra).
  */
@@ -123,12 +123,11 @@ export const LUGARES: readonly Lugar[] = [
   { id: 'caja', nombre: 'Caja', tipo: 'ADMINISTRATIVO', referente: true, poligono: rect(768, 191, 834, 272) },
   { id: 'seguridad', nombre: 'Seguridad', tipo: 'SERVICIOS', poligono: rect(892, 260, 918, 334) },
 
-  // ── Biblioteca y rectorado (2 pisos) ────────────────────────────────
+  // ── Biblioteca, Idiomas y Serv. Comunitario (1 piso) + Rectorado / Uniradio (2 pisos) ─
   {
     id: 'biblioteca',
     nombre: 'Biblioteca',
     tipo: 'SERVICIOS',
-    pisos: 2,
     referente: true,
     poligono: [
       [272, 232],
@@ -144,7 +143,6 @@ export const LUGARES: readonly Lugar[] = [
     nombre: 'Servicio Comunitario',
     rotulo: 'Serv. Com.',
     tipo: 'SERVICIOS',
-    pisos: 2,
     poligono: rect(272, 318, 315, 361),
   },
   {
@@ -152,16 +150,16 @@ export const LUGARES: readonly Lugar[] = [
     nombre: 'Rectorado',
     tipo: 'ADMINISTRATIVO',
     pisos: 2,
+    piso: 1,
     referente: true,
-    poligono: rect(380, 232, 452, 252),
+    poligono: rect(412, 232, 452, 252),
   },
-  { id: 'uniradio', nombre: 'Uniradio', tipo: 'SERVICIOS', pisos: 2, poligono: rect(380, 252, 452, 272) },
+  { id: 'uniradio', nombre: 'Uniradio', tipo: 'SERVICIOS', pisos: 2, piso: 0, poligono: rect(412, 252, 452, 272) },
   {
     id: 'centro-idiomas',
     nombre: 'Centro de Idiomas',
     rotulo: 'Idiomas',
     tipo: 'SERVICIOS',
-    pisos: 2,
     poligono: rect(380, 318, 452, 361),
   },
   { id: 'banos-copiado', nombre: 'Baños', tipo: 'BANOS', poligono: rect(475, 232, 500, 297) },
