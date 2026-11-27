@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { LUGARES } from '../datos/campus';
 import { cajaDe } from '../geometria';
 import { construirAulaAbierta } from './aulaAbierta';
+import { construirCopiadoBanos } from './copiadoBanos';
 import {
   ANCLA_ENTRADA,
   COLOR_ESTUCO,
@@ -234,6 +235,7 @@ describe('motor 3D Three.js offline', () => {
     const base = construirBaseCampus(mat, (o) => techos.push(o));
     const sector1 = construirSector1(mat, (o) => techos.push(o));
     const aulaAbierta = construirAulaAbierta(mat, (o) => techos.push(o));
+    const copiadoBanos = construirCopiadoBanos(mat, (o) => techos.push(o));
 
     expect(base.registros).toHaveLength(LUGARES.length);
     expect(base.mallasInteractivas).toHaveLength(LUGARES.length);
@@ -242,6 +244,36 @@ describe('motor 3D Three.js offline', () => {
     expect(verificarGeometriaFinita(base.grupo)).toBeGreaterThan(100);
     expect(verificarGeometriaFinita(sector1)).toBeGreaterThan(80);
     expect(verificarGeometriaFinita(aulaAbierta)).toBeGreaterThan(40);
+    expect(verificarGeometriaFinita(copiadoBanos)).toBeGreaterThan(45);
+
+    // Copiado y Baños: techos escalonados (Baños más alto detrás), escalera en L, mampara y cantero al oeste
+    copiadoBanos.updateMatrixWorld(true);
+    const techoCopiado = copiadoBanos.getObjectByName('techo-centro-copiado');
+    const techoBanos = copiadoBanos.getObjectByName('techo-banos-copiado');
+    expect(techoCopiado).toBeDefined();
+    expect(techoBanos).toBeDefined();
+    expect(techos).toContain(techoCopiado);
+    expect(techos).toContain(techoBanos);
+    const boxCopiado = new THREE.Box3().setFromObject(techoCopiado!);
+    const boxBanos = new THREE.Box3().setFromObject(techoBanos!);
+    expect(boxBanos.max.y).toBeGreaterThan(boxCopiado.max.y + 0.8);
+    expect(copiadoBanos.getObjectByName('escaleras-copiado')).toBeDefined();
+
+    const mampara = copiadoBanos.getObjectByName('mampara-banos');
+    const cantero = copiadoBanos.getObjectByName('cantero-banos');
+    expect(mampara).toBeDefined();
+    expect(cantero).toBeDefined();
+    const [xOesteBanos] = aMundo(477, 264);
+    const boxMampara = new THREE.Box3().setFromObject(mampara!);
+    const boxCantero = new THREE.Box3().setFromObject(cantero!);
+    expect(boxMampara.min.x).toBeLessThan(xOesteBanos);
+    expect(boxCantero.max.x).toBeLessThan(xOesteBanos + 0.2);
+
+    const regCopiado = base.registros.find((r) => r.lugar.id === 'centro-copiado')!;
+    const regBanos = base.registros.find((r) => r.lugar.id === 'banos-copiado')!;
+    const boxMuroCop = new THREE.Box3().setFromObject(regCopiado.mallaBase);
+    const boxMuroBan = new THREE.Box3().setFromObject(regBanos.mallaBase);
+    expect(boxMuroCop.max.z - boxMuroCop.min.z).toBeLessThan((boxMuroBan.max.z - boxMuroBan.min.z) * 0.78);
 
     // Aula Abierta: plataforma abierta (no caja cerrada) + techo abierto + 3 bancos al norte
     aulaAbierta.updateMatrixWorld(true);

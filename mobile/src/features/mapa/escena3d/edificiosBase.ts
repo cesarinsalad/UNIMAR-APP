@@ -42,7 +42,6 @@ const PABELLONES_BASE: readonly PabellonBase[] = [
   { rect: [272, 232, 380, 361], pisos: 2, escalera: [265, 278, 272, 306] },
   { rect: [380, 232, 452, 272], pisos: 2 },
   { rect: [380, 318, 452, 361], pisos: 2 },
-  { rect: [475, 232, 566, 297], pisos: 1 },
   { rect: [404, 399, 508, 466], pisos: 1 },
   { rect: [525, 400, 667, 466], pisos: 1, emblematico: true },
   { rect: [264, 455, 386, 559], pisos: 1 },
@@ -144,6 +143,22 @@ const POLIGONO_MURO_GALERIA: Readonly<Record<string, readonly Punto[]>> = {
     [918, 334],
     [902, 334],
   ],
+  'centro-copiado': [
+    [506, 254],
+    [563, 254],
+    [563, 290],
+    [506, 290],
+  ],
+  'banos-copiado': [
+    [477, 236],
+    [506, 236],
+    [506, 292],
+    [477, 292],
+  ],
+};
+
+const ALTURA_MURO_PERSONALIZADA: Readonly<Record<string, number>> = {
+  'centro-copiado': 3.45,
 };
 
 export interface RegistroLugarMesh {
@@ -253,7 +268,7 @@ export function construirBaseCampus(
   const mallasInteractivas: THREE.Mesh[] = [];
 
   for (const lugar of LUGARES) {
-    const h = alturaMetros3D(lugar);
+    const h = ALTURA_MURO_PERSONALIZADA[lugar.id] ?? alturaMetros3D(lugar);
     if (lugar.pisos === 0) {
       const colorNormal =
         lugar.id === 'canchas'

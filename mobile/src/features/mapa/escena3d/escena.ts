@@ -27,6 +27,7 @@ import {
   type EventoMapa3D,
 } from './constantes';
 import { construirAulaAbierta } from './aulaAbierta';
+import { construirCopiadoBanos } from './copiadoBanos';
 import { construirBaseCampus, type RegistroLugarMesh } from './edificiosBase';
 import { construirSector1, type MaterialesSector1 } from './sector1';
 
@@ -178,7 +179,8 @@ export function montarMapa3D(
   const base = construirBaseCampus(materiales, registrarTecho);
   const sector1 = construirSector1(materiales, registrarTecho);
   const aulaAbierta = construirAulaAbierta(materiales, registrarTecho);
-  escena.add(base.grupo, sector1, aulaAbierta);
+  const copiadoBanos = construirCopiadoBanos(materiales, registrarTecho);
+  escena.add(base.grupo, sector1, aulaAbierta, copiadoBanos);
 
   const registrosPorId = new Map<string, RegistroLugarMesh>();
   for (const reg of base.registros) {
