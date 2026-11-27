@@ -62,6 +62,7 @@ const storageService = new SupabaseStorageService({
 
 // Push provider: seleccionar según env (Paso 3 — C3).
 const pushService = seleccionarPushService(env.PUSH_PROVIDER);
+console.log(`[push] proveedor=${env.PUSH_PROVIDER}`);
 
 // Repositorios compartidos entre Notificaciones (fan-out, bandeja) y
 // Calendario (job de recordatorios). Se instancian aquí y se inyectan a

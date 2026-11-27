@@ -17,6 +17,7 @@
     },
     "android": {
       "package": "edu.unimar.unimarapp",
+      "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
         "backgroundColor": "#0D4D98",
         "foregroundImage": "./assets/images/android-icon-foreground.png",

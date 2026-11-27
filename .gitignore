@@ -78,3 +78,10 @@ Desktop.ini
 tmp/
 temp/
 *.bak
+
+# ─── Firebase ───
+# google-services.json SÍ se commitea (IDs públicos del cliente).
+# Las claves de servicio FCM V1 son secretas y nunca deben entrar al repo.
+*service-account*.json
+*-firebase-adminsdk-*.json
+*firebase-admin*.json

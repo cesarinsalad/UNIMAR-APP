@@ -3,7 +3,7 @@
 > [!info] Contexto
 > Runbook paso a paso para compilar un **development build Android** **localmente en WSL2** (sin EAS cloud, sin colas), instalarlo en un teléfono Android físico y conectarlo al Metro del BFF local. Cubre lo que Expo Go ya no permite en SDK 57: **push remoto real** (`PUSH_PROVIDER=expo`) y módulos nativos completos.
 >
-> **Build local = sin login EAS ni credenciales gestionadas**: el `development build` se firma con el **keystore debug** local, que Gradle genera solo. El `projectId` en `app.json` basta para el push token.
+> **Build local = sin login EAS ni keystore gestionado**: el `development build` se firma con el **keystore debug** local, que Gradle genera solo. El `projectId` en `app.json` basta para **obtener** el Expo Push Token, pero para que el push **llegue** en Android hacen falta además el `google-services.json` y la clave **FCM V1** en Expo Credentials (ver “Push real (Android)” abajo).
 >
 > Cada paso indica si es **idempotente** (seguro de repetir sin efectos secundarios), siguiendo el estilo de `docs/guia-expo-go.md`.
 
@@ -12,6 +12,19 @@
 > - Docker corriendo (Supabase local). **El build NO usa Docker ni imágenes: corre directo en el host.**
 > - Teléfono Android físico (USB vía `usbipd-win`, o en la misma red Wi-Fi que el PC).
 > - Cuenta Expo solo para la variante cloud alternativa y el dashboard de FCM (troubleshooting de push).
+
+> [!warning] Push real (Android) — además del toolchain
+> `PUSH_PROVIDER=expo` no basta por sí solo. Requisitos:
+> 1. Proyecto Firebase con **dos apps Android**: `edu.unimar.unimarapp` y `edu.unimar.unimarapp.dev`.
+> 2. `mobile/google-services.json` (un único archivo cubre ambas) declarado en `expo.android.googleServicesFile`.
+> 3. Clave de servicio **FCM V1** subida a Expo Credentials (dashboard o `npx eas-cli credentials -p android`).
+> 4. Rebuild nativo: `expo prebuild` inyecta el JSON y el plugin de Gradle **solo si el archivo está declarado**; Metro no lo aplica en caliente.
+>
+> Verificación tras `npm run prebuild:dev`:
+> ```bash
+> grep -n "google-services" android/build.gradle android/app/build.gradle
+> grep -o '"package_name": "[^"]*"' android/app/google-services.json   # debe incluir .dev
+> ```
 
 ---
 
