@@ -48,7 +48,6 @@ const PABELLONES_BASE: readonly PabellonBase[] = [
   { rect: [307, 577, 380, 613], pisos: 1 },
   { rect: [307, 613, 400, 695], pisos: 1 },
   { rect: [404, 580, 483, 695], pisos: 1 },
-  { rect: [511, 577, 617, 635], pisos: 3, escalera: [617, 592, 624, 620] },
 ];
 
 const QUEBRADA: readonly Punto[] = [
@@ -101,7 +100,7 @@ const CAMINERIAS: readonly [number, number, number, number][] = [
   [522, 380, 718, 396],
   [391, 467, 684, 481],
   [250, 561, 684, 576],
-  [486, 640, 782, 680],
+  [486, 658, 782, 680],
   [496, 636, 524, 697],
   [106, 432, 122, 500],
   [189, 556, 254, 572],
@@ -171,6 +170,24 @@ const POLIGONO_MURO_GALERIA: Readonly<Record<string, readonly Punto[]>> = {
     [567, 698],
     [567, 720],
     [510, 720],
+  ],
+  cst: [
+    [511, 588],
+    [548, 588],
+    [548, 606],
+    [511, 606],
+  ],
+  'decanato-derecho': [
+    [548, 588],
+    [617, 588],
+    [617, 606],
+    [548, 606],
+  ],
+  'lab-4': [
+    [511, 606],
+    [548, 606],
+    [548, 618],
+    [511, 618],
   ],
 };
 

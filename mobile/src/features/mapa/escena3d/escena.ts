@@ -28,6 +28,7 @@ import {
 } from './constantes';
 import { construirAulaAbierta } from './aulaAbierta';
 import { construirBibliotecaRectorado } from './bibliotecaRectorado';
+import { construirBloqueA01 } from './bloqueA01';
 import { construirCopiadoBanos } from './copiadoBanos';
 import { construirBaseCampus, type RegistroLugarMesh } from './edificiosBase';
 import { construirInnovarPev } from './innovarPev';
@@ -184,7 +185,8 @@ export function montarMapa3D(
   const copiadoBanos = construirCopiadoBanos(materiales, registrarTecho);
   const bibliotecaRectorado = construirBibliotecaRectorado(materiales, registrarTecho);
   const innovarPev = construirInnovarPev(materiales, registrarTecho);
-  escena.add(base.grupo, sector1, aulaAbierta, copiadoBanos, bibliotecaRectorado, innovarPev);
+  const bloqueA01 = construirBloqueA01(materiales, registrarTecho);
+  escena.add(base.grupo, sector1, aulaAbierta, copiadoBanos, bibliotecaRectorado, innovarPev, bloqueA01);
 
   const registrosPorId = new Map<string, RegistroLugarMesh>();
   for (const reg of base.registros) {

@@ -4,6 +4,7 @@ import { LUGARES } from '../datos/campus';
 import { cajaDe } from '../geometria';
 import { construirAulaAbierta } from './aulaAbierta';
 import { construirBibliotecaRectorado } from './bibliotecaRectorado';
+import { construirBloqueA01 } from './bloqueA01';
 import { construirCopiadoBanos } from './copiadoBanos';
 import {
   ANCLA_ENTRADA,
@@ -240,6 +241,7 @@ describe('motor 3D Three.js offline', () => {
     const copiadoBanos = construirCopiadoBanos(mat, (o) => techos.push(o));
     const bibliotecaRectorado = construirBibliotecaRectorado(mat, (o) => techos.push(o));
     const innovarPev = construirInnovarPev(mat, (o) => techos.push(o));
+    const bloqueA01 = construirBloqueA01(mat, (o) => techos.push(o));
 
     expect(base.registros).toHaveLength(LUGARES.length);
     expect(base.mallasInteractivas).toHaveLength(LUGARES.length);
@@ -251,6 +253,39 @@ describe('motor 3D Three.js offline', () => {
     expect(verificarGeometriaFinita(copiadoBanos)).toBeGreaterThan(45);
     expect(verificarGeometriaFinita(bibliotecaRectorado)).toBeGreaterThan(60);
     expect(verificarGeometriaFinita(innovarPev)).toBeGreaterThan(45);
+    expect(verificarGeometriaFinita(bloqueA01)).toBeGreaterThan(65);
+
+    // Bloque A-01 a 04 / Lab. 4 / Decanatos: techo curvo continuo, esquina SW retranqueada y Lab. 4 al sur
+    bloqueA01.updateMatrixWorld(true);
+    const techoBloqueA01 = bloqueA01.getObjectByName('techo-bloque-a01');
+    expect(techoBloqueA01).toBeDefined();
+    expect(techos).toContain(techoBloqueA01);
+    const boxTechoA01 = new THREE.Box3().setFromObject(techoBloqueA01!);
+    expect(boxTechoA01.max.y).toBeGreaterThan(13.5);
+    expect(boxTechoA01.max.y).toBeLessThan(14.5);
+    expect(bloqueA01.getObjectByName('corredor-norte-a01-04')).toBeDefined();
+    const escA01 = bloqueA01.getObjectByName('escalera-a01-04');
+    const entLab4 = bloqueA01.getObjectByName('entrada-lab-4');
+    const jaulaLab4 = bloqueA01.getObjectByName('jaula-ac-lab4');
+    expect(escA01).toBeDefined();
+    expect(entLab4).toBeDefined();
+    expect(jaulaLab4).toBeDefined();
+    const [xCentroA01, zCentroA01] = aMundo(564, 606);
+    const [xRetorno, zRetranqueoLab4] = aMundo(548, 618);
+    expect(new THREE.Box3().setFromObject(escA01!).min.x).toBeLessThan(xCentroA01);
+    expect(new THREE.Box3().setFromObject(entLab4!).max.z).toBeGreaterThan(zCentroA01);
+    expect(new THREE.Box3().setFromObject(entLab4!).min.x).toBeLessThanOrEqual(xRetorno + 1);
+    expect(new THREE.Box3().setFromObject(jaulaLab4!).max.z).toBeGreaterThan(zRetranqueoLab4);
+    for (const id of ['cst', 'decanato-derecho'] as const) {
+      const reg = base.registros.find((r) => r.lugar.id === id)!;
+      const [, minZNorte] = aMundo(cajaDe(reg.lugar.poligono).minX, cajaDe(reg.lugar.poligono).minY);
+      expect(new THREE.Box3().setFromObject(reg.mallaBase).min.z).toBeGreaterThan(minZNorte + 2.0);
+    }
+    const regLab4 = base.registros.find((r) => r.lugar.id === 'lab-4')!;
+    const regA01 = base.registros.find((r) => r.lugar.id === 'a-01-04')!;
+    expect(new THREE.Box3().setFromObject(regA01.mallaBase).max.z).toBeGreaterThan(
+      new THREE.Box3().setFromObject(regLab4.mallaBase).max.z + 3.5,
+    );
 
     // INNOVAR/PEV/Consejo Superior: 2 pisos en piedra arenisca, loggia abierta y techo > 9 m
     innovarPev.updateMatrixWorld(true);
