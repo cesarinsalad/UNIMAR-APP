@@ -19,7 +19,7 @@ import { VistaBloqueoBiometrico } from '@/features/identidad/components/VistaBlo
 import { VistaSoloMovil } from '@/shared/ui/VistaSoloMovil';
 import { ProveedorTeclado } from '@/shared/ui/ProveedorTeclado';
 import { colors } from '@/shared/ui';
-import SplashLogo from '../assets/images/unimar/logo-vertical-blanco.png';
+import SplashLogo from '../assets/images/splash-icon.png';
 import { iniciarPersistenciaCacheOffline } from '@/shared/api/cacheOffline';
 import { queryClient } from '@/shared/api/queryClient';
 import {
@@ -27,6 +27,10 @@ import {
   prepararRutaInicial,
   registrarListenersPush,
 } from '@/shared/notifications';
+
+if (Platform.OS !== 'web') {
+  void SplashScreen.preventAutoHideAsync().catch(() => undefined);
+}
 
 /**
  * Compuerta por plataforma en web (no toca nativo — el branch de
@@ -269,5 +273,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  splashLogo: { width: 256, height: 227 },
+  splashLogo: { width: 240, height: 240 },
 });
