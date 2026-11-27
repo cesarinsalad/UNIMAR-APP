@@ -71,7 +71,6 @@ function InicioEstudiante() {
   }, []);
 
   const claveHoy = claveDia(ahora);
-  const hoyIso = ahora.getDay() === 0 ? 7 : ahora.getDay();
 
   const ventanaSemana = useMemo(() => ventanaDias(desdeClave(claveHoy), 7), [claveHoy]);
   const agenda = useAgenda(ventanaSemana, 'agregados');
@@ -205,9 +204,7 @@ function InicioEstudiante() {
               ) : (
                 <AgendaLibreCard
                   resumen={resumenSemana}
-                  hoyIso={hoyIso}
                   esError={errorMaterias}
-                  onVerHorario={irAHorario}
                   onReintentar={() => void materias.refetch()}
                 />
               )}

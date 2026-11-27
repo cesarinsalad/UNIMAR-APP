@@ -6,29 +6,25 @@ import {
 } from 'phosphor-react-native';
 
 import { colors, radius, spacing } from '@/shared/ui';
-import { Card, PressableScale, ThemedButton, ThemedText } from '@/shared/ui';
+import { Card, ThemedButton, ThemedText } from '@/shared/ui';
 import type { ResumenSemanaClases } from '../clases-de-dia';
 import { nombreDia } from '../helpers';
-import { DIAS_SEMANA_HORARIO, formatearHora12 } from '../horario-bloques';
+import { formatearHora12 } from '../horario-bloques';
 
 export interface AgendaLibreCardProps {
   resumen: ResumenSemanaClases;
-  hoyIso: number;
   esError?: boolean;
-  onVerHorario: () => void;
   onReintentar?: () => void;
 }
 
 /**
  * Tarjeta estructurada para la sección "Tu agenda de hoy" cuando no hay
  * clases programadas hoy: reemplaza el texto centrado pasivo por contexto
- * útil de cuándo retoma el estudiante y una tira de ritmo semanal tocable.
+ * útil de cuándo retoma el estudiante.
  */
 export function AgendaLibreCard({
   resumen,
-  hoyIso,
   esError = false,
-  onVerHorario,
   onReintentar,
 }: AgendaLibreCardProps) {
   if (esError) {
@@ -62,7 +58,6 @@ export function AgendaLibreCard({
   }
 
   const tieneSemana = resumen.diasConClases.length > 0;
-  const diasSet = new Set(resumen.diasConClases);
   const { proximaJornada } = resumen;
 
   const titulo = tieneSemana ? 'Día libre de clases' : 'Sin clases registradas hoy';
@@ -94,63 +89,6 @@ export function AgendaLibreCard({
           </ThemedText>
         </View>
       </View>
-
-      {tieneSemana ? (
-        <>
-          <View style={estilos.divisor} />
-          <PressableScale
-            accessibilityRole="button"
-            accessibilityLabel="Ver horario semanal completo"
-            onPress={onVerHorario}>
-            <View style={estilos.microCabecera}>
-              <ThemedText variant="caption" weight="medium" tone="secondary">
-                Tu semana
-              </ThemedText>
-            </View>
-            <View style={estilos.tiraSemana}>
-              {DIAS_SEMANA_HORARIO.map((dia) => {
-                const esHoy = dia.iso === hoyIso;
-                const tieneClase = diasSet.has(dia.iso);
-
-                return (
-                  <View key={dia.iso} style={estilos.columnaDia}>
-                    <View
-                      style={[
-                        estilos.circuloDia,
-                        esHoy ? estilos.circuloHoy : null,
-                      ]}>
-                      <ThemedText
-                        variant="caption"
-                        weight="semibold"
-                        numberOfLines={1}
-                        maxFontSizeMultiplier={1.15}
-                        style={{
-                          color: esHoy
-                            ? colors.brand.primary
-                            : tieneClase
-                              ? colors.text.primary
-                              : colors.text.secondary,
-                        }}>
-                        {dia.corto}
-                      </ThemedText>
-                    </View>
-                    <View
-                      style={[
-                        estilos.puntoDia,
-                        {
-                          backgroundColor: tieneClase
-                            ? colors.brand.primary
-                            : 'transparent',
-                        },
-                      ]}
-                    />
-                  </View>
-                );
-              })}
-            </View>
-          </PressableScale>
-        </>
-      ) : null}
     </Card>
   );
 }
@@ -181,43 +119,5 @@ const estilos = StyleSheet.create({
   accionError: {
     marginTop: spacing.md,
     alignSelf: 'flex-start',
-  },
-  divisor: {
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: colors.border.subtle,
-    marginVertical: spacing.md,
-  },
-  microCabecera: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: spacing.sm,
-  },
-  tiraSemana: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  columnaDia: {
-    flex: 1,
-    alignItems: 'center',
-  },
-  circuloDia: {
-    width: 42,
-    height: 42,
-    borderRadius: radius.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  circuloHoy: {
-    backgroundColor: colors.brand.surfaceBlue,
-    borderWidth: 1.5,
-    borderColor: colors.brand.primary,
-  },
-  puntoDia: {
-    width: 5,
-    height: 5,
-    borderRadius: 2.5,
-    marginTop: spacing.xs,
   },
 });

@@ -32,8 +32,7 @@ function textoCompleto(arbol: ReactTestRenderer): string {
 }
 
 describe('AgendaLibreCard', () => {
-  it('muestra día libre con próxima jornada mañana y tira semanal interactiva', () => {
-    const onVerHorario = jest.fn();
+  it('muestra día libre con la próxima jornada', () => {
     let arbol!: ReactTestRenderer;
     act(() => {
       arbol = create(
@@ -47,8 +46,6 @@ describe('AgendaLibreCard', () => {
               primeraHora: '08:50',
             },
           }}
-          hoyIso={3}
-          onVerHorario={onVerHorario}
         />,
       );
     });
@@ -56,34 +53,47 @@ describe('AgendaLibreCard', () => {
     const texto = textoCompleto(arbol);
     expect(texto).toContain('Día libre de clases');
     expect(texto).toContain('Retomas mañana desde las 08:50 am');
-    expect(texto).toContain('Tu semana');
+    expect(texto).not.toContain('Tu semana');
     expect(texto).not.toContain('días con clase');
     expect(texto).not.toContain('día con clase');
     for (const etiqueta of ['LUN', 'MAR', 'MIÉ', 'JUE', 'VIE', 'SÁB', 'DOM']) {
-      expect(texto).toContain(etiqueta);
+      expect(texto).not.toContain(etiqueta);
     }
-
-    const botonTira = arbol.root.findByProps({
-      accessibilityRole: 'button',
-      accessibilityLabel: 'Ver horario semanal completo',
-    });
-    act(() => {
-      botonTira.props.onPress();
-    });
-    expect(onVerHorario).toHaveBeenCalledTimes(1);
+    expect(
+      arbol.root.findAllByProps({ accessibilityLabel: 'Ver horario semanal completo' }),
+    ).toHaveLength(0);
 
     act(() => arbol.unmount());
   });
 
-  it('oculta la tira semanal cuando no hay horario estructurado', () => {
+  it('anuncia el próximo día con nombre cuando no es mañana', () => {
     let arbol!: ReactTestRenderer;
     act(() => {
       arbol = create(
         <AgendaLibreCard
-          resumen={{ diasConClases: [], proximaJornada: null }}
-          hoyIso={7}
-          onVerHorario={jest.fn()}
+          resumen={{
+            diasConClases: [3],
+            proximaJornada: {
+              diaIso: 3,
+              offsetDias: 2,
+              cantidadClases: 1,
+              primeraHora: '14:00',
+            },
+          }}
         />,
+      );
+    });
+
+    expect(textoCompleto(arbol)).toContain('Retomas el miércoles desde las 02:00 pm');
+
+    act(() => arbol.unmount());
+  });
+
+  it('muestra el estado vacío cuando no hay horario estructurado', () => {
+    let arbol!: ReactTestRenderer;
+    act(() => {
+      arbol = create(
+        <AgendaLibreCard resumen={{ diasConClases: [], proximaJornada: null }} />,
       );
     });
 
@@ -91,9 +101,6 @@ describe('AgendaLibreCard', () => {
     expect(texto).toContain('Sin clases registradas hoy');
     expect(texto).toContain('Tu horario aparecerá aquí cuando tengas sesiones activas.');
     expect(texto).not.toContain('Tu semana');
-    expect(
-      arbol.root.findAllByProps({ accessibilityLabel: 'Ver horario semanal completo' }),
-    ).toHaveLength(0);
 
     act(() => arbol.unmount());
   });
@@ -105,9 +112,7 @@ describe('AgendaLibreCard', () => {
       arbol = create(
         <AgendaLibreCard
           resumen={{ diasConClases: [], proximaJornada: null }}
-          hoyIso={3}
           esError
-          onVerHorario={jest.fn()}
           onReintentar={onReintentar}
         />,
       );
