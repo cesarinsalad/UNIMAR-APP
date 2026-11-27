@@ -14,6 +14,7 @@ import {
 import {
   crearArbolRealista,
   crearArbustoLowPoly,
+  crearBancaParque,
   crearCajaPlanta,
   crearExtrusionPoligono,
   crearTechoCuatroAguasMesh,
@@ -21,7 +22,7 @@ import {
   crearVehiculo,
 } from './primitivas';
 import type { MaterialesSector1 } from './sector1';
-import { crearTexturaCancha } from './texturas';
+import { crearTexturaCancha, crearTexturaPisoAulaAbierta } from './texturas';
 
 interface PabellonBase {
   rect: readonly [number, number, number, number];
@@ -42,7 +43,6 @@ const PABELLONES_BASE: readonly PabellonBase[] = [
   { rect: [380, 232, 452, 272], pisos: 2 },
   { rect: [380, 318, 452, 361], pisos: 2 },
   { rect: [475, 232, 566, 297], pisos: 1 },
-  { rect: [526, 314, 632, 380], pisos: 1 },
   { rect: [404, 399, 508, 466], pisos: 1 },
   { rect: [525, 400, 667, 466], pisos: 1, emblematico: true },
   { rect: [264, 455, 386, 559], pisos: 1 },
@@ -102,7 +102,8 @@ const CAMINERIAS: readonly [number, number, number, number][] = [
   [250, 97, 702, 115],
   [250, 214, 586, 231],
   [380, 274, 586, 313],
-  [250, 364, 718, 388],
+  [250, 364, 526, 388],
+  [522, 380, 718, 396],
   [391, 467, 684, 481],
   [250, 561, 684, 576],
   [486, 640, 782, 680],
@@ -168,6 +169,7 @@ export function construirBaseCampus(
   grupo.name = 'campus-base';
 
   const canchaTex = crearTexturaCancha();
+  const pisoAulaTex = crearTexturaPisoAulaAbierta();
 
   const terrenoMat = new THREE.MeshStandardMaterial({
     color: COLOR_TERRENO,
@@ -266,6 +268,19 @@ export function construirBaseCampus(
           : new THREE.MeshStandardMaterial({ color: colorNormal, roughness: 0.88 });
 
       const mallaBase = crearExtrusionPoligono(lugar.poligono, 0.005, 0.028, materialBase);
+      mallaBase.userData.lugarId = lugar.id;
+      grupo.add(mallaBase);
+      registros.push({ lugar, mallaBase, materialBase, colorNormal });
+      mallasInteractivas.push(mallaBase);
+      continue;
+    }
+
+    if (lugar.id === 'aula-abierta') {
+      const colorNormal = '#58AEB0';
+      const materialBase = pisoAulaTex
+        ? new THREE.MeshStandardMaterial({ color: '#FFFFFF', map: pisoAulaTex, roughness: 0.78 })
+        : new THREE.MeshStandardMaterial({ color: colorNormal, roughness: 0.78 });
+      const mallaBase = crearExtrusionPoligono(lugar.poligono, 0.02, 0.68, materialBase);
       mallaBase.userData.lugarId = lugar.id;
       grupo.add(mallaBase);
       registros.push({ lugar, mallaBase, materialBase, colorNormal });
@@ -394,7 +409,7 @@ export function construirBaseCampus(
     [338, 412],
   ];
   for (const [bx, by] of bancas) {
-    grupo.add(crearCajaPlanta(bx - 4, by - 2, bx + 4, by + 2, 0, 0.8, mat.madera));
+    grupo.add(crearBancaParque(bx, by, 0, mat.madera, mat.hierro));
   }
 
   // Arbustos low-poly en las plazas internas
@@ -443,8 +458,6 @@ export function construirBaseCampus(
     [490, 372, 10, 'palmera'],
     [622, 28, 12, 'frondoso'],
     [664, 30, 12, 'frondoso'],
-    [610, 274, 11, 'frondoso'],
-    [654, 274, 10, 'palmera'],
     [352, 422, 12, 'frondoso'],
     [286, 428, 10, 'palmera'],
     [634, 654, 12, 'frondoso'],

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 
 import { LUGARES } from '../datos/campus';
 import { cajaDe } from '../geometria';
+import { construirAulaAbierta } from './aulaAbierta';
 import {
   ANCLA_ENTRADA,
   COLOR_ESTUCO,
@@ -20,10 +21,12 @@ import {
 import { construirBaseCampus } from './edificiosBase';
 import {
   crearArbustoLowPoly,
+  crearBancaParque,
   crearBandera,
   crearExtrusionPoligono,
   crearMuroConTeja,
   crearMuroRejaEnX,
+  crearPiedraLowPoly,
   crearPortonHierro,
   crearTechoDosAguasMesh,
   crearTechoPlanoMesh,
@@ -157,6 +160,12 @@ describe('motor 3D Three.js offline', () => {
     const bandera = crearBandera(836, 275, 6.9, '#1856B0', mat.hierro, mat.zocalo);
     expect(verificarGeometriaFinita(bandera)).toBe(3);
 
+    const bancaParque = crearBancaParque(607, 275, 0.1, mat.madera, mat.hierro);
+    expect(verificarGeometriaFinita(bancaParque)).toBeGreaterThanOrEqual(9);
+
+    const piedra = crearPiedraLowPoly(540, 385, 2.2, 0.2, 5, mat.madera);
+    expect(verificarGeometriaFinita(piedra)).toBe(1);
+
     const muroTeja = crearMuroConTeja(917, 426, 917, 512, {
       materialZocalo: mat.zocalo,
       materialMuro: mat.estuco,
@@ -224,6 +233,7 @@ describe('motor 3D Three.js offline', () => {
     const techos: THREE.Object3D[] = [];
     const base = construirBaseCampus(mat, (o) => techos.push(o));
     const sector1 = construirSector1(mat, (o) => techos.push(o));
+    const aulaAbierta = construirAulaAbierta(mat, (o) => techos.push(o));
 
     expect(base.registros).toHaveLength(LUGARES.length);
     expect(base.mallasInteractivas).toHaveLength(LUGARES.length);
@@ -231,6 +241,37 @@ describe('motor 3D Three.js offline', () => {
 
     expect(verificarGeometriaFinita(base.grupo)).toBeGreaterThan(100);
     expect(verificarGeometriaFinita(sector1)).toBeGreaterThan(80);
+    expect(verificarGeometriaFinita(aulaAbierta)).toBeGreaterThan(40);
+
+    // Aula Abierta: plataforma abierta (no caja cerrada) + techo abierto + 3 bancos al norte
+    aulaAbierta.updateMatrixWorld(true);
+    const techoAula = aulaAbierta.getObjectByName('techo-aula-abierta');
+    expect(techoAula).toBeDefined();
+    expect(techos).toContain(techoAula);
+
+    const [, zNorteAula] = aMundo(579, 314);
+    const [, zSurSalaConf1] = aMundo(609, 248);
+    for (const idBanca of ['banca-parque-aula-1', 'banca-parque-aula-2', 'banca-parque-aula-3'] as const) {
+      const banca = aulaAbierta.getObjectByName(idBanca);
+      expect(banca).toBeDefined();
+      const boxBanca = new THREE.Box3().setFromObject(banca!);
+      expect(boxBanca.max.z).toBeLessThan(zNorteAula);
+      expect(boxBanca.min.z).toBeGreaterThan(zSurSalaConf1);
+    }
+
+    const regAula = base.registros.find((r) => r.lugar.id === 'aula-abierta')!;
+    const boxAula = new THREE.Box3().setFromObject(regAula.mallaBase);
+    expect(boxAula.max.y).toBeLessThan(1.2);
+    const posAula = regAula.mallaBase.geometry.getAttribute('position');
+    let tapasAula = 0;
+    for (let i = 0; i < posAula.count; i += 3) {
+      const a = new THREE.Vector3().fromBufferAttribute(posAula, i);
+      const b = new THREE.Vector3().fromBufferAttribute(posAula, i + 1);
+      const c = new THREE.Vector3().fromBufferAttribute(posAula, i + 2);
+      const n = new THREE.Vector3().subVectors(b, a).cross(new THREE.Vector3().subVectors(c, a)).normalize();
+      if (n.y > 0.9) tapasAula++;
+    }
+    expect(tapasAula).toBeGreaterThanOrEqual(2);
 
     // Losa roja de Administración existe y tiene tapa superior sólida alrededor de METROS_POR_PISO + 0.17
     sector1.updateMatrixWorld(true);

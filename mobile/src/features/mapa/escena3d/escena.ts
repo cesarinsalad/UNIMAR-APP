@@ -26,6 +26,7 @@ import {
   type ComandoMapa3D,
   type EventoMapa3D,
 } from './constantes';
+import { construirAulaAbierta } from './aulaAbierta';
 import { construirBaseCampus, type RegistroLugarMesh } from './edificiosBase';
 import { construirSector1, type MaterialesSector1 } from './sector1';
 
@@ -176,7 +177,8 @@ export function montarMapa3D(
 
   const base = construirBaseCampus(materiales, registrarTecho);
   const sector1 = construirSector1(materiales, registrarTecho);
-  escena.add(base.grupo, sector1);
+  const aulaAbierta = construirAulaAbierta(materiales, registrarTecho);
+  escena.add(base.grupo, sector1, aulaAbierta);
 
   const registrosPorId = new Map<string, RegistroLugarMesh>();
   for (const reg of base.registros) {
@@ -320,7 +322,7 @@ export function montarMapa3D(
       } else if (modoFiltro) {
         reg.materialBase.color.set(coincide ? COLOR_CATEGORIA[reg.lugar.tipo] : COLOR_ATENUADO);
       } else {
-        reg.materialBase.color.set(reg.lugar.pisos === 0 && reg.materialBase.map ? '#FFFFFF' : reg.colorNormal);
+        reg.materialBase.color.set(reg.materialBase.map ? '#FFFFFF' : reg.colorNormal);
       }
     }
     pinTexto.textContent = '';

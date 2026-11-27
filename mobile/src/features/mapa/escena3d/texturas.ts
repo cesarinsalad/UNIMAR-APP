@@ -224,3 +224,92 @@ export function crearTexturaCancha(): THREE.CanvasTexture | null {
 
   return aCanvasTexture(c);
 }
+
+/** Piso geométrico turquesa/aguamarina de Aula Abierta con borde de caico terracota y juntas crema. */
+export function crearTexturaPisoAulaAbierta(): THREE.CanvasTexture | null {
+  const w = 512;
+  const h = 320;
+  const c = crearCanvas(w, h);
+  if (!c) return null;
+  const ctx = c.getContext('2d');
+  if (!ctx) return null;
+
+  // Marco exterior de caico terracota
+  ctx.fillStyle = '#C9603D';
+  ctx.fillRect(0, 0, w, h);
+
+  const b = 18;
+  ctx.strokeStyle = '#DFD2B8';
+  ctx.lineWidth = 2;
+  for (let x = b; x < w - b; x += 28) {
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, b);
+    ctx.moveTo(x, h - b);
+    ctx.lineTo(x, h);
+    ctx.stroke();
+  }
+  for (let y = b; y < h - b; y += 28) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(b, y);
+    ctx.moveTo(w - b, y);
+    ctx.lineTo(w, y);
+    ctx.stroke();
+  }
+
+  // Superficie interior turquesa en dos tonos limpios
+  const iw = w - b * 2;
+  const ih = h - b * 2;
+  ctx.fillStyle = '#58AEB0';
+  ctx.fillRect(b, b, iw, ih);
+
+  const cols = 4;
+  const rows = 2;
+  const cw = iw / cols;
+  const rh = ih / rows;
+
+  for (let r = 0; r < rows; r++) {
+    for (let col = 0; col < cols; col++) {
+      const px = b + col * cw;
+      const py = b + r * rh;
+
+      // Faceta romboidal clara dentro de cada módulo (Fotos 1 y 2)
+      ctx.fillStyle = '#64B9BA';
+      ctx.beginPath();
+      ctx.moveTo(px + cw * 0.5, py + 8);
+      ctx.lineTo(px + cw - 8, py + rh * 0.5);
+      ctx.lineTo(px + cw * 0.5, py + rh - 8);
+      ctx.lineTo(px + 8, py + rh * 0.5);
+      ctx.closePath();
+      ctx.fill();
+
+      // Juntas crema cálido (retícula + diagonales geométricas)
+      ctx.strokeStyle = '#DFD2B8';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(px, py, cw, rh);
+
+      ctx.beginPath();
+      ctx.moveTo(px + cw * 0.5, py);
+      ctx.lineTo(px + cw, py + rh * 0.5);
+      ctx.lineTo(px + cw * 0.5, py + rh);
+      ctx.lineTo(px, py + rh * 0.5);
+      ctx.closePath();
+      ctx.stroke();
+
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(px, py);
+      ctx.lineTo(px + cw * 0.25, py + rh * 0.25);
+      ctx.moveTo(px + cw, py);
+      ctx.lineTo(px + cw * 0.75, py + rh * 0.25);
+      ctx.moveTo(px, py + rh);
+      ctx.lineTo(px + cw * 0.25, py + rh * 0.75);
+      ctx.moveTo(px + cw, py + rh);
+      ctx.lineTo(px + cw * 0.75, py + rh * 0.75);
+      ctx.stroke();
+    }
+  }
+
+  return aCanvasTexture(c);
+}

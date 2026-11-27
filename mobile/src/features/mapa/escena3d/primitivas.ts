@@ -915,6 +915,82 @@ export function crearBandera(
   return grupo;
 }
 
+/** Banca de parque low-poly con asiento de listones, espaldar inclinado y patas tipo caballete. */
+export function crearBancaParque(
+  x: number,
+  y: number,
+  rotY: number,
+  materialMadera: THREE.Material,
+  materialPata?: THREE.Material,
+  ancho = 2.6,
+): THREE.Group {
+  const grupo = new THREE.Group();
+  const [wx, wz] = aMundo(x, y);
+  grupo.position.set(wx, 0, wz);
+  grupo.rotation.y = rotY;
+
+  const patMat = materialPata ?? materialMadera;
+
+  // Asiento con 2 listones horizontales
+  for (const sz of [-0.14, 0.14]) {
+    const liston = new THREE.Mesh(new THREE.BoxGeometry(ancho, 0.08, 0.22), materialMadera);
+    liston.position.set(0, 0.48, sz);
+    liston.castShadow = true;
+    liston.receiveShadow = true;
+    grupo.add(liston);
+  }
+
+  // Espaldar inclinado con 2 listones
+  const espaldar = new THREE.Group();
+  espaldar.position.set(0, 0.5, -0.24);
+  espaldar.rotation.x = -0.2;
+  for (const ey of [0.24, 0.48]) {
+    const tabla = new THREE.Mesh(new THREE.BoxGeometry(ancho, 0.17, 0.07), materialMadera);
+    tabla.position.set(0, ey, 0);
+    tabla.castShadow = true;
+    tabla.receiveShadow = true;
+    espaldar.add(tabla);
+  }
+  grupo.add(espaldar);
+
+  // Patas tipo caballete en A + travesaño inferior
+  const extX = ancho >= 3.2 ? ancho * 0.4 : ancho * 0.38;
+  const patasX = ancho >= 3.2 ? [-extX, 0, extX] : [-extX, extX];
+  for (const px of patasX) {
+    grupo.add(
+      crearBarraEntre([px, 0, -0.28], [px, 0.48, -0.14], 0.09, patMat),
+      crearBarraEntre([px, 0, 0.26], [px, 0.48, 0.12], 0.09, patMat),
+      crearBarraEntre([px, 0.46, -0.22], [px, 1.02, -0.34], 0.08, patMat),
+    );
+  }
+  grupo.add(crearBarraEntre([-extX, 0.18, 0], [extX, 0.18, 0], 0.07, patMat));
+
+  return grupo;
+}
+
+/** Piedra natural low-poly facetada con variación determinista por semilla. */
+export function crearPiedraLowPoly(
+  x: number,
+  y: number,
+  radioPlanta: number,
+  yBase: number,
+  seed: number,
+  material: THREE.Material,
+): THREE.Mesh {
+  const [wx, wz] = aMundo(x, y);
+  const r = Math.max(0.18, radioPlanta * ESCALA);
+  const piedra = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 0), material);
+  const sx = 1.0 + ((seed % 5) - 2) * 0.1;
+  const sy = 0.62 + (seed % 3) * 0.1;
+  const sz = 0.9 + ((seed + 2) % 4) * 0.09;
+  piedra.scale.set(sx, sy, sz);
+  piedra.position.set(wx, yBase + r * sy * 0.55, wz);
+  piedra.rotation.set((seed % 7) * 0.35, (seed % 11) * 0.55, (seed % 5) * 0.25);
+  piedra.castShadow = true;
+  piedra.receiveShadow = true;
+  return piedra;
+}
+
 /** Vehículo low-poly detallado (faros cálidos + luces traseras coral). */
 export function crearVehiculo(
   x: number,
