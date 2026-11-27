@@ -565,9 +565,9 @@ const PABELLONES: readonly Pabellon[] = [
   },
 
   // Franja sur
-  { rect: [307, 577, 380, 613], pisos: 1, estilo: 'colonial' },
-  { rect: [307, 613, 400, 695], pisos: 1, estilo: 'colonial' },
-  { rect: [404, 580, 483, 695], pisos: 1, estilo: 'colonial' },
+  { rect: [307, 577, 380, 613], pisos: 2, estilo: 'colonial' },
+  { rect: [307, 613, 400, 650], pisos: 1, estilo: 'colonial' },
+  { rect: [404, 580, 448, 650], pisos: 1, estilo: 'colonial' },
   {
     rect: [511, 577, 617, 635],
     pisos: 3,

@@ -45,9 +45,7 @@ const PABELLONES_BASE: readonly PabellonBase[] = [
   { rect: [404, 482, 508, 520], pisos: 1 },
   { rect: [404, 520, 508, 560], pisos: 2, escalera: [397, 526, 404, 552] },
   { rect: [525, 482, 667, 561], pisos: 2, escalera: [667, 504, 674, 532] },
-  { rect: [307, 577, 380, 613], pisos: 1 },
-  { rect: [307, 613, 400, 695], pisos: 1 },
-  { rect: [404, 580, 483, 695], pisos: 1 },
+  // Franja sur: bloques restantes aún sin modelado propio
 ];
 
 const QUEBRADA: readonly Punto[] = [
@@ -189,6 +187,24 @@ const POLIGONO_MURO_GALERIA: Readonly<Record<string, readonly Punto[]>> = {
     [548, 618],
     [511, 618],
   ],
+  'decanato-humanidades': [
+    [345, 577],
+    [378, 577],
+    [378, 613],
+    [345, 613],
+  ],
+  'secretaria-general': [
+    [355, 626],
+    [406, 626],
+    [406, 650],
+    [355, 650],
+  ],
+  'aula-extension': [
+    [406, 580],
+    [448, 580],
+    [448, 650],
+    [406, 650],
+  ],
 };
 
 const ALTURA_MURO_PERSONALIZADA: Readonly<Record<string, number>> = {
@@ -196,6 +212,9 @@ const ALTURA_MURO_PERSONALIZADA: Readonly<Record<string, number>> = {
   biblioteca: 3.75,
   'servicio-comunitario': 3.75,
   'centro-idiomas': 3.75,
+  'recursos-humanos': 3.85,
+  'secretaria-general': 3.85,
+  'aula-extension': 3.85,
 };
 
 const COLOR_MURO_PERSONALIZADO: Readonly<Record<string, string>> = {

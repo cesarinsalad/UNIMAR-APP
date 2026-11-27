@@ -22,6 +22,7 @@ import {
   tier3DDe,
 } from './constantes';
 import { construirBaseCampus } from './edificiosBase';
+import { construirExtensionHumanidades } from './extensionHumanidades';
 import { construirInnovarPev } from './innovarPev';
 import {
   crearArbustoLowPoly,
@@ -242,6 +243,7 @@ describe('motor 3D Three.js offline', () => {
     const bibliotecaRectorado = construirBibliotecaRectorado(mat, (o) => techos.push(o));
     const innovarPev = construirInnovarPev(mat, (o) => techos.push(o));
     const bloqueA01 = construirBloqueA01(mat, (o) => techos.push(o));
+    const extensionHumanidades = construirExtensionHumanidades(mat, (o) => techos.push(o));
 
     expect(base.registros).toHaveLength(LUGARES.length);
     expect(base.mallasInteractivas).toHaveLength(LUGARES.length);
@@ -254,6 +256,46 @@ describe('motor 3D Three.js offline', () => {
     expect(verificarGeometriaFinita(bibliotecaRectorado)).toBeGreaterThan(60);
     expect(verificarGeometriaFinita(innovarPev)).toBeGreaterThan(45);
     expect(verificarGeometriaFinita(bloqueA01)).toBeGreaterThan(65);
+    expect(verificarGeometriaFinita(extensionHumanidades)).toBeGreaterThan(70);
+
+    // Vicerrectorado Extensión / Decanato Humanidades (2 pisos) + patio en U + Secretaría / RR. HH. / Aula Extensión (1 piso)
+    extensionHumanidades.updateMatrixWorld(true);
+    const techoVice = extensionHumanidades.getObjectByName('techo-vice-extension');
+    const techoSec = extensionHumanidades.getObjectByName('techo-secretaria-rrhh');
+    const techoAulaExt = extensionHumanidades.getObjectByName('techo-aula-extension');
+    expect(techoVice).toBeDefined();
+    expect(techoSec).toBeDefined();
+    expect(techoAulaExt).toBeDefined();
+    expect(techos).toContain(techoVice);
+    expect(techos).toContain(techoSec);
+    expect(techos).toContain(techoAulaExt);
+    expect(extensionHumanidades.getObjectByName('escalera-vice-extension')).toBeDefined();
+    expect(extensionHumanidades.getObjectByName('patio-extension')).toBeDefined();
+    expect(extensionHumanidades.getObjectByName('puertas-secretaria-rrhh')).toBeDefined();
+    const boxVice = new THREE.Box3().setFromObject(techoVice!);
+    const boxAulaExt = new THREE.Box3().setFromObject(techoAulaExt!);
+    expect(boxVice.max.y).toBeGreaterThan(boxAulaExt.max.y + 3.0);
+    for (const id of ['vicerrectorado-extension', 'decanato-humanidades'] as const) {
+      const reg = base.registros.find((r) => r.lugar.id === id)!;
+      expect(new THREE.Box3().setFromObject(reg.mallaBase).max.y).toBeGreaterThan(7.5);
+    }
+    for (const id of ['secretaria-general', 'recursos-humanos', 'aula-extension'] as const) {
+      const reg = base.registros.find((r) => r.lugar.id === id)!;
+      expect(new THREE.Box3().setFromObject(reg.mallaBase).max.y).toBeLessThan(4.2);
+    }
+    const regInnovar = base.registros.find((r) => r.lugar.id === 'innovar')!;
+    const minZInnovar = new THREE.Box3().setFromObject(regInnovar.mallaBase).min.z;
+    for (const id of ['secretaria-general', 'aula-extension'] as const) {
+      const reg = base.registros.find((r) => r.lugar.id === id)!;
+      expect(new THREE.Box3().setFromObject(reg.mallaBase).max.z).toBeLessThan(minZInnovar - 6.0);
+    }
+    let usaTejaSec = false;
+    techoSec!.traverse((obj) => {
+      if (obj instanceof THREE.Mesh && obj.material === mat.tejaSec) {
+        usaTejaSec = true;
+      }
+    });
+    expect(usaTejaSec).toBe(false);
 
     // Bloque A-01 a 04 / Lab. 4 / Decanatos: techo curvo continuo, esquina SW retranqueada y Lab. 4 al sur
     bloqueA01.updateMatrixWorld(true);

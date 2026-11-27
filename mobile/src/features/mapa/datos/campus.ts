@@ -12,6 +12,7 @@ import type { Lugar, Punto } from '../types';
  * - Bloque A-01 a 04 (3 pisos con PB; distribución exacta pendiente).
  * - Bloque Innovar / PEV / Consejo Superior (2 pisos con PB).
  * - Bloque Rectorado / Uniradio (2 pisos: Uniradio en PB y Rectorado en Piso 1).
+ * - Bloque Vicerrectorado de Extensión / Decanato de Humanidades (2 pisos: Decanato en PB y Vicerrectorado en Piso 1).
  * - Bloque A-20 y A-21 (2 pisos: PB administrativa + aulas 18–21 en Piso 1).
  * - A-05 y A-06 (2 pisos, una sobre la otra).
  */
@@ -287,16 +288,16 @@ export const LUGARES: readonly Lugar[] = [
     referente: true,
     poligono: rect(119, 492, 189, 642),
   },
-  { id: 'vicerrectorado-extension', nombre: 'Vicerrectorado de Extensión', rotulo: 'Vice. Ext.', tipo: 'ADMINISTRATIVO', poligono: rect(307, 577, 345, 613) },
-  { id: 'decanato-humanidades', nombre: 'Decanato de Humanidades y Arte', rotulo: 'Dec. Hum.', tipo: 'ADMINISTRATIVO', poligono: rect(345, 577, 380, 613) },
-  { id: 'recursos-humanos', nombre: 'Recursos Humanos', rotulo: 'RR. HH.', tipo: 'ADMINISTRATIVO', poligono: rect(307, 613, 355, 695) },
-  { id: 'secretaria-general', nombre: 'Secretaría General', rotulo: 'Secretaría', tipo: 'ADMINISTRATIVO', poligono: rect(355, 613, 400, 695) },
+  { id: 'vicerrectorado-extension', nombre: 'Vicerrectorado de Extensión', rotulo: 'Vice. Ext.', tipo: 'ADMINISTRATIVO', pisos: 2, piso: 1, poligono: rect(307, 577, 345, 613) },
+  { id: 'decanato-humanidades', nombre: 'Decanato de Humanidades y Arte', rotulo: 'Dec. Hum.', tipo: 'ADMINISTRATIVO', pisos: 2, piso: 0, poligono: rect(345, 577, 380, 613) },
+  { id: 'recursos-humanos', nombre: 'Recursos Humanos', rotulo: 'RR. HH.', tipo: 'ADMINISTRATIVO', poligono: rect(307, 613, 355, 650) },
+  { id: 'secretaria-general', nombre: 'Secretaría General', rotulo: 'Secretaría', tipo: 'ADMINISTRATIVO', poligono: rect(355, 613, 400, 650) },
   {
     id: 'aula-extension',
     nombre: 'Aula Extensión',
     tipo: 'SALA',
     referente: true,
-    poligono: rect(404, 580, 483, 695),
+    poligono: rect(404, 580, 448, 650),
   },
   { id: 'cst', nombre: 'CST', tipo: 'SERVICIOS', pisos: 3, poligono: rect(511, 577, 548, 606) },
   {
