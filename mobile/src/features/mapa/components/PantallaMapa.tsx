@@ -237,19 +237,18 @@ export function PantallaMapa({ aula, lugar: lugarInicial }: { aula?: string; lug
                 <MinusIcon size={20} color={colors.brand.primary} weight="bold" />
               </BotonCircular>
             </>
-          ) : (
-            <BotonCircular
-              label={vista3D ? 'Cambiar a vista plana 2D' : 'Cambiar a vista 3D'}
-              onPress={() => {
-                const proximo = mapa.current?.alternarVista3D();
-                if (typeof proximo === 'boolean') setVista3D(proximo);
-              }}
-              style={estilos.botonControl}>
-              <ThemedText variant="caption" weight="bold" style={estilos.textoVista}>
-                {vista3D ? '2D' : '3D'}
-              </ThemedText>
-            </BotonCircular>
-          )}
+          ) : null}
+          <BotonCircular
+            label={vista3D ? 'Cambiar a vista plana 2D' : 'Cambiar a vista 3D'}
+            onPress={() => {
+              const proximo = mapa.current?.alternarVista3D();
+              if (typeof proximo === 'boolean') setVista3D(proximo);
+            }}
+            style={estilos.botonControl}>
+            <ThemedText variant="caption" weight="bold" style={estilos.textoVista}>
+              {vista3D ? '2D' : '3D'}
+            </ThemedText>
+          </BotonCircular>
           <BotonCircular
             label="Ver todo el campus"
             onPress={() => {
@@ -319,7 +318,7 @@ function FilaLugar({ lugar, onPress }: { lugar: Lugar; onPress: () => void }) {
 }
 
 const estilos = StyleSheet.create({
-  pantalla: { flex: 1, backgroundColor: '#E4ECE1' },
+  pantalla: { flex: 1, backgroundColor: '#ECF4E8' },
   flex: { flex: 1 },
   superior: {
     position: 'absolute',

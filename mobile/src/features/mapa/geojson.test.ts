@@ -1,10 +1,13 @@
 import { LUGARES } from './datos/campus';
 import {
   BOUNDS_CAMPUS,
+  COLOR_LOSA_OSCURA,
+  COLOR_LOSA_ROJA,
   ESTILO_MAPA_OFFLINE,
   GEOJSON_ARBOLES_3D,
   GEOJSON_ARQUITECTURA,
   GEOJSON_EDIFICIOS,
+  GEOJSON_ENTORNO,
   GEOJSON_ETIQUETAS,
   GEOJSON_SOMBRAS,
   GEOJSON_ZONAS_PLANAS,
@@ -100,11 +103,34 @@ describe('modelo GeoJSON 3D offline', () => {
     const entrada = tier1.find((f) => f.properties?.id === '__entrada__');
     expect(entrada).toBeDefined();
     expect(String(entrada?.properties?.etiqueta)).toContain('Entrada');
+    expect(entrada?.properties?.prioridad).toBe(0);
 
     const idsEtiquetas = new Set(GEOJSON_ETIQUETAS.features.map((f) => String(f.properties?.id)));
     for (const lugar of LUGARES) {
       expect(idsEtiquetas.has(lugar.id)).toBe(true);
     }
+  });
+
+  it('Sector 1 incluye entorno vial/punto de encuentro, techos diferenciados y portal prominente', () => {
+    const clasesEntorno = new Set(GEOJSON_ENTORNO.features.map((f) => String(f.properties?.clase)));
+    expect(clasesEntorno.has('punto-encuentro')).toBe(true);
+    expect(clasesEntorno.has('cruz-blanca')).toBe(true);
+    expect(clasesEntorno.has('bahia-bus')).toBe(true);
+
+    const coloresTecho = new Set(
+      GEOJSON_ARQUITECTURA.features
+        .filter((f) => f.properties?.grupo === 'techo')
+        .map((f) => String(f.properties?.color)),
+    );
+    expect(coloresTecho.has(COLOR_LOSA_OSCURA)).toBe(true);
+    expect(coloresTecho.has(COLOR_LOSA_ROJA)).toBe(true);
+
+    const maxAlturaHitos = Math.max(
+      ...GEOJSON_ARQUITECTURA.features
+        .filter((f) => f.properties?.grupo === 'hito')
+        .map((f) => Number(f.properties?.altura)),
+    );
+    expect(maxAlturaHitos).toBeGreaterThan(7);
   });
 
   it('ESTILO_MAPA_OFFLINE es 100 % offline sin URLs remotas', () => {

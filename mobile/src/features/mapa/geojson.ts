@@ -1,3 +1,4 @@
+import type * as GeoJSON from 'geojson';
 import type { StyleSpecification } from '@maplibre/maplibre-gl-style-spec';
 
 import { LUGARES } from './datos/campus';
@@ -40,10 +41,35 @@ export const COLOR_ZOCALO_UNIMAR = '#144589';
 export const COLOR_MURO_COLONIAL = '#F5F2EA';
 export const COLOR_ENTREPISO_MADERA = '#3A312B';
 export const COLOR_BALCON_ESTUCO = '#EFECE3';
-export const COLOR_TEJA_ALERO = '#B54B27';
-export const COLOR_TEJA_MEDIA = '#C95B34';
-export const COLOR_TEJA_ALTA = '#D4673E';
-export const COLOR_TEJA_CUMBRERA = '#9E3E1D';
+export const COLOR_TEJA_ALERO = '#B24B28';
+export const COLOR_TEJA_MEDIA = '#C55B35';
+export const COLOR_TEJA_ALTA = '#D26B44';
+export const COLOR_TEJA_CUMBRERA = '#963B1D';
+
+/** Jerarquía tonal: teja más calma para bloques comunes y más viva para hitos. */
+const PALETA_TEJA_SEC: readonly [string, string, string, string] = [
+  '#A6583B',
+  '#B66748',
+  '#C17556',
+  '#8F482F',
+];
+const PALETA_TEJA_HITO: readonly [string, string, string, string] = [
+  COLOR_TEJA_ALERO,
+  COLOR_TEJA_MEDIA,
+  COLOR_TEJA_ALTA,
+  COLOR_TEJA_CUMBRERA,
+];
+
+/** Materiales arquitectónicos y urbanos específicos del campus. */
+export const COLOR_GRAVILLA = '#DCD9CF';
+export const COLOR_LOSA_ROJA = '#BD5445';
+export const COLOR_LOSA_OSCURA = '#4B525A';
+export const COLOR_PARAPETO = '#F4F1E8';
+export const COLOR_EQUIPO_AC = '#D7DCE2';
+export const COLOR_MADERA_OSCURA = '#2B2420';
+export const COLOR_VIDRIO_OSCURO = '#1E293B';
+export const COLOR_CAICO = '#B35840';
+export const COLOR_PUNTO_ENCUENTRO = '#A8443C';
 
 /** Paleta por categoría para filtros activos y referencias en Web. */
 export const COLOR_EDIFICIO_3D: Record<TipoLugar, string> = {
@@ -63,7 +89,7 @@ export const COLOR_ATENUADO_3D = '#DCE2E8';
 
 const COLOR_SUPERFICIE_ZONA: Readonly<Record<string, string>> = {
   canchas: '#4B8E5C',
-  estacionamiento: '#DDD8CB',
+  estacionamiento: COLOR_GRAVILLA,
   'estacionamiento-estudiantes': '#DDD4C0',
 };
 
@@ -282,10 +308,21 @@ function construirCirculoCancha(): Punto[] {
 /** Rayado peatonal frente al portal principal en la Av. Concepción Mariño. */
 function construirRayadoPeatonal(): GeoJSON.Feature<GeoJSON.Polygon>[] {
   const franjas: GeoJSON.Feature<GeoJSON.Polygon>[] = [];
-  for (let y = 352; y <= 402; y += 10) {
-    franjas.push(polyFeature(rectPts(936, y, 956, y + 5), { clase: 'paso-peatonal' }));
+  for (let y = 356; y <= 406; y += 10) {
+    franjas.push(polyFeature(rectPts(942, y, 962, y + 5), { clase: 'paso-peatonal' }));
   }
   return franjas;
+}
+
+/** Franjas transversales rojas de dilatación en la caminería de Caja. */
+function construirJuntasCamineriaCaja(): GeoJSON.Feature<GeoJSON.Polygon>[] {
+  const juntas: GeoJSON.Feature<GeoJSON.Polygon>[] = [
+    polyFeature(rectPts(712, 292.5, 890, 294), { clase: 'junta-roja' }),
+  ];
+  for (let x = 720; x <= 884; x += 26) {
+    juntas.push(polyFeature(rectPts(x, 276, x + 1.6, 293.5), { clase: 'junta-roja' }));
+  }
+  return juntas;
 }
 
 export const GEOJSON_ENTORNO: GeoJSON.FeatureCollection = {
@@ -297,22 +334,37 @@ export const GEOJSON_ENTORNO: GeoJSON.FeatureCollection = {
     polyFeature(ribbonPts(QUEBRADA, 42), { clase: 'bosque' }),
     polyFeature(rectPts(126, 14, 244, 468), { clase: 'cesped' }),
     polyFeature(rectPts(672, 294, 914, 628), { clase: 'cesped' }),
+    // Gravilla continua del Estacionamiento Profesores hasta caminería de Caja y portal
+    polyFeature(rectPts(712, 294, 896, 560), { clase: 'gravilla-estacionamiento' }),
     polyFeature(rectPts(12, 436, 248, 728), { clase: 'bosque' }),
     // Vialidad principal (Av. Concepción Mariño al este) y acceso oeste
     polyFeature(rectPts(-26, 254, 12, 302), { clase: 'acceso-tierra' }),
     polyFeature(rectPts(922, -10, 932, 756), { clase: 'acera' }),
     polyFeature(rectPts(932, -10, 998, 756), { clase: 'avenida' }),
     polyFeature(rectPts(878, 338, 932, 416), { clase: 'avenida' }),
-    // Isleta amarilla con árbol en la entrada (foto dron)
-    polyFeature(rectPts(922, 368, 934, 388), { clase: 'isleta-amarilla' }),
+    // Bahías de parada de autobús en la Av. Concepción Mariño (foto dron)
+    polyFeature(rectPts(924, 266, 944, 326), { clase: 'bahia-bus' }),
+    polyFeature(rectPts(920, 424, 934, 514), { clase: 'bahia-bus' }),
+    // Isleta triangular amarilla al norte del acceso e isleta del árbol al sur (foto dron)
+    polyFeature(
+      [
+        [934, 336],
+        [954, 350],
+        [934, 362],
+      ],
+      { clase: 'isleta-triangulo' },
+    ),
+    polyFeature(rectPts(926, 396, 944, 418), { clase: 'isleta-amarilla' }),
     ...construirRayadoPeatonal(),
     // Río El Valle (orilla vegetal, cauce y agua)
     polyFeature(ribbonPts(QUEBRADA, 14), { clase: 'quebrada-orilla' }),
     polyFeature(ribbonPts(QUEBRADA, 7.5), { clase: 'quebrada' }),
-    // Caminerías peatonales, puente sobre el río y plazas de gravilla
+    // Caminerías peatonales, corredor de caico en Caja, puente y plazas
     ...CAMINERIAS.map(([x1, y1, x2, y2]) =>
       polyFeature(rectPts(x1, y1, x2, y2), { clase: 'camineria' }),
     ),
+    polyFeature(rectPts(768, 262, 852, 275), { clase: 'porche-caico' }),
+    ...construirJuntasCamineriaCaja(),
     polyFeature(rectPts(156, 416, 204, 436), { clase: 'puente' }),
     ...PLAZAS_GRAVILLA.map(([x1, y1, x2, y2]) =>
       polyFeature(rectPts(x1, y1, x2, y2), { clase: 'plaza' }),
@@ -321,16 +373,42 @@ export const GEOJSON_ENTORNO: GeoJSON.FeatureCollection = {
     polyFeature(rectPts(18, 270, 112, 286), { clase: 'mediana-verde' }),
     // Suelo interior de la Cancha Techada (junto a la cancha abierta)
     polyFeature(rectPts(26, 500, 104, 632), { clase: 'cancha-techada-suelo' }),
-    // Puestos azules de movilidad reducida frente al acceso central (foto dron)
-    polyFeature(rectPts(718, 360, 742, 374), { clase: 'puesto-azul' }),
-    polyFeature(rectPts(718, 380, 742, 394), { clase: 'puesto-azul' }),
-    // Línea vial central de la Av. Concepción Mariño
+    // Puestos azules de movilidad reducida y paso peatonal central frente al acceso (foto dron)
+    polyFeature(rectPts(716, 356, 742, 376), { clase: 'puesto-azul' }),
+    polyFeature(rectPts(716, 392, 742, 412), { clase: 'puesto-azul' }),
+    polyFeature(rectPts(704, 378, 744, 390), { clase: 'escalera-acceso' }),
+    // Punto de encuentro (cuadro rojo + cruz blanca, fotos 2, 3 y 4)
+    polyFeature(rectPts(852, 298, 876, 320), { clase: 'punto-encuentro' }),
+    polyFeature(rectPts(862, 303, 866, 315), { clase: 'cruz-blanca' }),
+    polyFeature(rectPts(858, 307, 870, 311), { clase: 'cruz-blanca' }),
+    // Línea vial central de la Av. Concepción Mariño y demarcaciones de entrada/parada
     lineFeature(
       [
         [965, -4],
         [965, 750],
       ],
       { clase: 'linea-vial' },
+    ),
+    lineFeature(
+      [
+        [925, 268],
+        [925, 324],
+      ],
+      { clase: 'marca-amarilla' },
+    ),
+    lineFeature(
+      [
+        [921, 426],
+        [921, 512],
+      ],
+      { clase: 'marca-amarilla' },
+    ),
+    lineFeature(
+      [
+        [894, 377],
+        [940, 377],
+      ],
+      { clase: 'marca-blanca' },
     ),
     // Marcas deportivas de la cancha abierta
     lineFeature(
@@ -399,7 +477,16 @@ export const GEOJSON_ENTORNO: GeoJSON.FeatureCollection = {
 };
 
 // ── 2. Pabellones arquitectónicos (techos coloniales, entrepisos e hitos) ─
-type EstiloTecho = 'colonial' | 'emblematico' | 'terraza';
+type EstiloTecho =
+  | 'colonial'
+  | 'colonial-hito'
+  | 'administracion'
+  | 'caja'
+  | 'seguridad'
+  | 'ceu'
+  | 'servicios-generales'
+  | 'emblematico'
+  | 'terraza';
 
 interface Pabellon {
   rect: readonly [number, number, number, number];
@@ -407,6 +494,14 @@ interface Pabellon {
   estilo: EstiloTecho;
   /** Lado opcional donde se adosa una escalera exterior de ladrillo. */
   escalera?: readonly [number, number, number, number];
+  alero?: AlerosTecho;
+}
+
+interface AlerosTecho {
+  n?: number;
+  s?: number;
+  e?: number;
+  o?: number;
 }
 
 const PABELLONES: readonly Pabellon[] = [
@@ -419,16 +514,18 @@ const PABELLONES: readonly Pabellon[] = [
     estilo: 'colonial',
     escalera: [404, 40, 411, 68],
   },
-  { rect: [703, 50, 888, 102], pisos: 1, estilo: 'colonial' },
+  { rect: [703, 50, 888, 102], pisos: 1, estilo: 'colonial-hito' },
 
   // Bloques centrales
   { rect: [274, 124, 390, 212], pisos: 1, estilo: 'colonial' },
   { rect: [411, 117, 566, 212], pisos: 1, estilo: 'colonial' },
   { rect: [588, 106, 683, 248], pisos: 1, estilo: 'colonial' },
-  { rect: [703, 106, 888, 186], pisos: 1, estilo: 'colonial' },
-  // Caja (teja) + Seguridad (terraza plana tras el muro, foto dron)
-  { rect: [768, 191, 852, 272], pisos: 1, estilo: 'colonial' },
-  { rect: [852, 191, 888, 272], pisos: 1, estilo: 'terraza' },
+  // Contabilidad (teja dos aguas) + Administración (techo plano gris con parapeto y A/C, foto 4)
+  { rect: [703, 106, 805, 186], pisos: 1, estilo: 'colonial-hito', alero: { e: 0 } },
+  { rect: [805, 106, 888, 186], pisos: 1, estilo: 'administracion' },
+  // Caja (galería colonial + extensión roja) + Seguridad (terraza roja + dos aguas sur, foto 4)
+  { rect: [768, 191, 852, 272], pisos: 1, estilo: 'caja' },
+  { rect: [852, 191, 888, 272], pisos: 1, estilo: 'seguridad' },
 
   // Biblioteca, Rectorado, Uniradio e Idiomas (2 pisos en U con patio interno)
   {
@@ -474,9 +571,236 @@ const PABELLONES: readonly Pabellon[] = [
     escalera: [617, 592, 624, 620],
   },
   { rect: [452, 698, 567, 737], pisos: 2, estilo: 'colonial' },
-  { rect: [872, 532, 920, 637], pisos: 1, estilo: 'colonial' },
-  { rect: [782, 637, 920, 684], pisos: 1, estilo: 'colonial' },
+  { rect: [872, 532, 920, 637], pisos: 1, estilo: 'ceu' },
+  { rect: [782, 637, 920, 684], pisos: 1, estilo: 'servicios-generales' },
 ];
+
+function construirTechoDosAguas(
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  hWall: number,
+  opciones: {
+    eje?: 'x' | 'y';
+    alero?: AlerosTecho;
+    alturaTecho?: number;
+    grupo?: 'techo' | 'hito';
+    paleta?: readonly [string, string, string, string];
+    hastiales?: boolean;
+  } = {},
+): GeoJSON.Feature<GeoJSON.Polygon>[] {
+  const eje = opciones.eje ?? (x2 - x1 >= y2 - y1 ? 'x' : 'y');
+  const alero = {
+    n: opciones.alero?.n ?? 1.2,
+    s: opciones.alero?.s ?? 1.2,
+    e: opciones.alero?.e ?? 1.2,
+    o: opciones.alero?.o ?? 1.2,
+  };
+  const rx1 = x1 - alero.o;
+  const rx2 = x2 + alero.e;
+  const ry1 = y1 - alero.n;
+  const ry2 = y2 + alero.s;
+  const alturaTecho = opciones.alturaTecho ?? 2.1;
+  const grupo = opciones.grupo ?? 'techo';
+  const paleta = opciones.paleta ?? PALETA_TEJA_SEC;
+  const half = (eje === 'x' ? ry2 - ry1 : rx2 - rx1) / 2;
+
+  const bandas: readonly [number, number, number, string][] = [
+    [0, -0.12, 0.18, paleta[0]],
+    [0.18, 0.16, 0.42, paleta[1]],
+    [0.38, 0.4, 0.68, paleta[1]],
+    [0.58, 0.66, 0.88, paleta[2]],
+    [0.78, 0.86, 1.0, paleta[3]],
+  ];
+
+  const piezas = bandas.map(([frac, bFrac, aFrac, color]) => {
+    const inset = Math.min(frac * half, half - 0.8);
+    const pts =
+      eje === 'x'
+        ? rectPts(rx1, ry1 + inset, rx2, ry2 - inset)
+        : rectPts(rx1 + inset, ry1, rx2 - inset, ry2);
+    const base = bFrac < 0 ? hWall + bFrac : hWall + alturaTecho * bFrac;
+    const altura = hWall + alturaTecho * aFrac;
+    return polyFeature(pts, { grupo, base, altura, color });
+  });
+
+  if (opciones.hastiales) {
+    const pasosHastial: readonly [number, number, number][] = [
+      [0.22, -0.05, 0.44],
+      [0.52, 0.4, 0.78],
+    ];
+    for (const [frac, bFrac, aFrac] of pasosHastial) {
+      const inset = Math.min(frac * half, half - 1.0);
+      const base = bFrac < 0 ? hWall + bFrac : hWall + alturaTecho * bFrac;
+      const altura = hWall + alturaTecho * aFrac;
+      if (eje === 'x') {
+        if (alero.o > 0) {
+          piezas.push(
+            polyFeature(rectPts(x1 - 0.3, ry1 + inset, x1 + 1.2, ry2 - inset), {
+              grupo,
+              base,
+              altura,
+              color: COLOR_MURO_COLONIAL,
+            }),
+          );
+        }
+        if (alero.e > 0) {
+          piezas.push(
+            polyFeature(rectPts(x2 - 1.2, ry1 + inset, x2 + 0.3, ry2 - inset), {
+              grupo,
+              base,
+              altura,
+              color: COLOR_MURO_COLONIAL,
+            }),
+          );
+        }
+      } else {
+        if (alero.n > 0) {
+          piezas.push(
+            polyFeature(rectPts(rx1 + inset, y1 - 0.3, rx2 - inset, y1 + 1.2), {
+              grupo,
+              base,
+              altura,
+              color: COLOR_MURO_COLONIAL,
+            }),
+          );
+        }
+        if (alero.s > 0) {
+          piezas.push(
+            polyFeature(rectPts(rx1 + inset, y2 - 1.2, rx2 - inset, y2 + 0.3), {
+              grupo,
+              base,
+              altura,
+              color: COLOR_MURO_COLONIAL,
+            }),
+          );
+        }
+      }
+    }
+  }
+
+  return piezas;
+}
+
+function construirTechoUnAgua(
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  hWall: number,
+  hacia: 'N' | 'S' | 'E' | 'O',
+  opciones: {
+    alero?: AlerosTecho;
+    alturaTecho?: number;
+    grupo?: 'techo' | 'hito';
+    paleta?: readonly [string, string, string, string];
+  } = {},
+): GeoJSON.Feature<GeoJSON.Polygon>[] {
+  const alero = {
+    n: opciones.alero?.n ?? 1.0,
+    s: opciones.alero?.s ?? 1.0,
+    e: opciones.alero?.e ?? 1.0,
+    o: opciones.alero?.o ?? 1.0,
+  };
+  const rx1 = x1 - alero.o;
+  const rx2 = x2 + alero.e;
+  const ry1 = y1 - alero.n;
+  const ry2 = y2 + alero.s;
+  const w = rx2 - rx1;
+  const h = ry2 - ry1;
+  const alturaTecho = opciones.alturaTecho ?? 1.5;
+  const grupo = opciones.grupo ?? 'techo';
+  const paleta = opciones.paleta ?? PALETA_TEJA_HITO;
+
+  const franjas: readonly [number, number, number, string][] = [
+    [0, -0.08, 0.28, paleta[0]],
+    [0.25, 0.25, 0.54, paleta[1]],
+    [0.5, 0.5, 0.78, paleta[2]],
+    [0.75, 0.75, 1.0, paleta[3]],
+  ];
+
+  return franjas.map(([frac, bFrac, aFrac, color]) => {
+    const pts =
+      hacia === 'O'
+        ? rectPts(rx1 + frac * w, ry1, rx2, ry2)
+        : hacia === 'E'
+          ? rectPts(rx1, ry1, rx2 - frac * w, ry2)
+          : hacia === 'N'
+            ? rectPts(rx1, ry1 + frac * h, rx2, ry2)
+            : rectPts(rx1, ry1, rx2, ry2 - frac * h);
+    const base = bFrac < 0 ? hWall + bFrac : hWall + alturaTecho * bFrac;
+    const altura = hWall + alturaTecho * aFrac;
+    return polyFeature(pts, { grupo, base, altura, color });
+  });
+}
+
+function construirTechoPlano(
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  hWall: number,
+  opciones: {
+    colorLosa?: string;
+    equiposAC?: readonly [number, number, number, number, number][];
+    grupo?: 'techo' | 'hito';
+  } = {},
+): GeoJSON.Feature<GeoJSON.Polygon>[] {
+  const grupo = opciones.grupo ?? 'techo';
+  const colorLosa = opciones.colorLosa ?? COLOR_LOSA_OSCURA;
+  const grosor = 2.2;
+  const piezas: GeoJSON.Feature<GeoJSON.Polygon>[] = [
+    polyFeature(rectPts(x1 + 0.5, y1 + 0.5, x2 - 0.5, y2 - 0.5), {
+      grupo,
+      base: hWall - 0.05,
+      altura: hWall + 0.18,
+      color: colorLosa,
+    }),
+    polyFeature(rectPts(x1, y1, x2, y1 + grosor), {
+      grupo,
+      base: hWall - 0.05,
+      altura: hWall + 0.72,
+      color: COLOR_PARAPETO,
+    }),
+    polyFeature(rectPts(x1, y2 - grosor, x2, y2), {
+      grupo,
+      base: hWall - 0.05,
+      altura: hWall + 0.72,
+      color: COLOR_PARAPETO,
+    }),
+    polyFeature(rectPts(x1, y1 + grosor, x1 + grosor, y2 - grosor), {
+      grupo,
+      base: hWall - 0.05,
+      altura: hWall + 0.72,
+      color: COLOR_PARAPETO,
+    }),
+    polyFeature(rectPts(x2 - grosor, y1 + grosor, x2, y2 - grosor), {
+      grupo,
+      base: hWall - 0.05,
+      altura: hWall + 0.72,
+      color: COLOR_PARAPETO,
+    }),
+  ];
+
+  for (const [cx, cy, w, d, h] of opciones.equiposAC ?? []) {
+    piezas.push(
+      polyFeature(rectPts(cx - w / 2, cy - d / 2, cx + w / 2, cy + d / 2), {
+        grupo,
+        base: hWall + 0.16,
+        altura: hWall + 0.16 + h,
+        color: COLOR_EQUIPO_AC,
+      }),
+      polyFeature(rectPts(cx - w * 0.35, cy - d * 0.35, cx + w * 0.35, cy + d * 0.35), {
+        grupo,
+        base: hWall + 0.16 + h,
+        altura: hWall + 0.22 + h,
+        color: '#B8C1CC',
+      }),
+    );
+  }
+  return piezas;
+}
 
 function construirTechoColonial(
   x1: number,
@@ -485,18 +809,258 @@ function construirTechoColonial(
   y2: number,
   hWall: number,
   grupo: 'techo' | 'hito' = 'techo',
-  alturaTecho = 2.15,
+  alturaTecho = 2.1,
+  paleta: readonly [string, string, string, string] = PALETA_TEJA_SEC,
+  alero?: AlerosTecho,
 ): GeoJSON.Feature<GeoJSON.Polygon>[] {
-  const menor = Math.min(x2 - x1, y2 - y1);
-  const niveles: readonly [number, number, number, string][] = [
-    [-1.6, hWall - 0.12, hWall + alturaTecho * 0.2, COLOR_TEJA_ALERO],
-    [menor * 0.08, hWall + alturaTecho * 0.18, hWall + alturaTecho * 0.5, COLOR_TEJA_MEDIA],
-    [menor * 0.21, hWall + alturaTecho * 0.48, hWall + alturaTecho * 0.78, COLOR_TEJA_ALTA],
-    [menor * 0.34, hWall + alturaTecho * 0.76, hWall + alturaTecho, COLOR_TEJA_CUMBRERA],
+  return construirTechoDosAguas(x1, y1, x2, y2, hWall, {
+    grupo,
+    alturaTecho,
+    paleta,
+    alero,
+  });
+}
+
+function construirAdministracion(
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  hWall: number,
+): GeoJSON.Feature<GeoJSON.Polygon>[] {
+  return [
+    ...construirTechoPlano(x1, y1, x2, y2, hWall, {
+      colorLosa: COLOR_LOSA_OSCURA,
+      equiposAC: [
+        [828, 128, 8, 7, 0.85],
+        [860, 128, 6, 6, 0.75],
+        [834, 160, 7, 6, 0.75],
+        [866, 162, 5, 5, 0.7],
+      ],
+    }),
+    // Ventanales oscuros modernos en fachadas este y sur
+    polyFeature(rectPts(x2 - 0.2, 116, x2 + 1.1, 144), {
+      grupo: 'entrepiso',
+      base: 1.4,
+      altura: 3.1,
+      color: COLOR_VIDRIO_OSCURO,
+    }),
+    polyFeature(rectPts(x2 - 0.2, 152, x2 + 1.1, 176), {
+      grupo: 'entrepiso',
+      base: 1.4,
+      altura: 3.1,
+      color: COLOR_VIDRIO_OSCURO,
+    }),
+    polyFeature(rectPts(816, y2 - 0.2, 844, y2 + 1.1), {
+      grupo: 'entrepiso',
+      base: 1.4,
+      altura: 3.1,
+      color: COLOR_VIDRIO_OSCURO,
+    }),
+    polyFeature(rectPts(852, y2 - 0.2, 878, y2 + 1.1), {
+      grupo: 'entrepiso',
+      base: 1.4,
+      altura: 3.1,
+      color: COLOR_VIDRIO_OSCURO,
+    }),
   ];
-  return niveles.map(([inset, base, altura, color]) =>
-    polyFeature(insetRectPts(x1, y1, x2, y2, inset), { grupo, base, altura, color }),
-  );
+}
+
+function construirCaja(
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  hWall: number,
+): GeoJSON.Feature<GeoJSON.Polygon>[] {
+  const piezas: GeoJSON.Feature<GeoJSON.Polygon>[] = [
+    ...construirTechoDosAguas(x1, y1, 834, y2, hWall, {
+      eje: 'x',
+      alero: { n: 1.2, s: 3.0, e: 0, o: 1.2 },
+      alturaTecho: 2.2,
+      paleta: PALETA_TEJA_HITO,
+      hastiales: true,
+    }),
+    ...construirTechoPlano(834, y1, x2, y2 - 2, hWall, {
+      colorLosa: COLOR_LOSA_ROJA,
+      equiposAC: [
+        [843, 212, 5, 5, 0.75],
+        [843, 244, 5, 5, 0.75],
+      ],
+    }),
+    // Murete bajo azul UNIMAR de la galería frontal sur (fotos 2 y 3)
+    polyFeature(rectPts(770, y2 + 0.2, 850, y2 + 2.5), {
+      grupo: 'entrepiso',
+      base: 0,
+      altura: 0.9,
+      color: COLOR_ZOCALO_UNIMAR,
+    }),
+  ];
+
+  // Columnas oscuras con pedestal azul del corredor de Caja
+  for (const cx of [774, 792, 810, 828, 846]) {
+    piezas.push(
+      polyFeature(rectPts(cx - 1.4, y2 + 0.1, cx + 1.4, y2 + 2.7), {
+        grupo: 'entrepiso',
+        base: 0,
+        altura: 0.95,
+        color: COLOR_ZOCALO_UNIMAR,
+      }),
+      polyFeature(rectPts(cx - 1.1, y2 + 0.2, cx + 1.1, y2 + 2.4), {
+        grupo: 'entrepiso',
+        base: 0.95,
+        altura: 3.9,
+        color: COLOR_MADERA_OSCURA,
+      }),
+    );
+  }
+
+  // Ventanillas y puertas oscuras en la fachada sur de Caja
+  for (const wx of [778, 796, 816, 836]) {
+    piezas.push(
+      polyFeature(rectPts(wx, y2 - 0.2, wx + 8, y2 + 0.7), {
+        grupo: 'entrepiso',
+        base: 1.3,
+        altura: 3.1,
+        color: COLOR_VIDRIO_OSCURO,
+      }),
+    );
+  }
+  return piezas;
+}
+
+function construirSeguridad(
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  hWall: number,
+): GeoJSON.Feature<GeoJSON.Polygon>[] {
+  return [
+    ...construirTechoPlano(x1, y1, x2, 224, hWall, {
+      colorLosa: COLOR_LOSA_ROJA,
+      equiposAC: [[870, 207, 6, 5, 0.8]],
+    }),
+    ...construirTechoDosAguas(x1, 224, x2, y2, hWall, {
+      eje: 'y',
+      alero: { n: 0, s: 1.4, e: 1.2, o: 0 },
+      alturaTecho: 1.9,
+      paleta: PALETA_TEJA_HITO,
+      hastiales: true,
+    }),
+    // Viga de madera oscura bajo el alero sur y este
+    polyFeature(rectPts(x1, y2 - 0.2, x2 + 1.2, y2 + 1.4), {
+      grupo: 'techo',
+      base: hWall - 0.35,
+      altura: hWall - 0.05,
+      color: COLOR_MADERA_OSCURA,
+    }),
+  ];
+}
+
+function construirCeu(
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  hWall: number,
+): GeoJSON.Feature<GeoJSON.Polygon>[] {
+  const piezas = construirTechoUnAgua(x1, y1, x2, y2, hWall, 'O', {
+    alero: { n: 1.0, s: 1.0, e: 0.6, o: 2.2 },
+    alturaTecho: 1.55,
+    paleta: PALETA_TEJA_HITO,
+  });
+  for (const cy of [540, 562, 584, 606, 628]) {
+    piezas.push(
+      polyFeature(rectPts(x1 - 2.0, cy - 1.2, x1 + 0.2, cy + 1.2), {
+        grupo: 'entrepiso',
+        base: 0,
+        altura: 0.9,
+        color: COLOR_ZOCALO_UNIMAR,
+      }),
+      polyFeature(rectPts(x1 - 1.7, cy - 0.9, x1, cy + 0.9), {
+        grupo: 'entrepiso',
+        base: 0.9,
+        altura: 3.9,
+        color: COLOR_MADERA_OSCURA,
+      }),
+    );
+  }
+  for (const wy of [546, 574, 604]) {
+    piezas.push(
+      polyFeature(rectPts(x1 - 0.6, wy, x1 + 0.2, wy + 12), {
+        grupo: 'entrepiso',
+        base: 1.2,
+        altura: 2.9,
+        color: COLOR_VIDRIO_OSCURO,
+      }),
+    );
+  }
+  return piezas;
+}
+
+function construirServiciosGenerales(
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  hWall: number,
+): GeoJSON.Feature<GeoJSON.Polygon>[] {
+  const piezas = construirTechoUnAgua(x1, y1, x2, y2, hWall, 'S', {
+    alero: { n: 1.2, s: 0.8, e: 0.8, o: 0.8 },
+    alturaTecho: 0.75,
+    paleta: PALETA_TEJA_SEC,
+  });
+  for (const dx of [798, 834, 872]) {
+    piezas.push(
+      polyFeature(rectPts(dx, y1 - 0.8, dx + 14, y1 + 0.2), {
+        grupo: 'entrepiso',
+        base: 0.1,
+        altura: 2.8,
+        color: COLOR_VIDRIO_OSCURO,
+      }),
+    );
+  }
+  return piezas;
+}
+
+function construirFachadaSector1(p: Pabellon): GeoJSON.Feature<GeoJSON.Polygon>[] {
+  const [x1, y1, x2, y2] = p.rect;
+  const piezas: GeoJSON.Feature<GeoJSON.Polygon>[] = [];
+  if (x1 === 703 && y1 === 50) {
+    // Postgrado y Simarca: ventanas en fachadas este y sur
+    piezas.push(
+      polyFeature(rectPts(x2 - 0.2, 62, x2 + 0.8, 90), {
+        grupo: 'entrepiso',
+        base: 1.3,
+        altura: 2.8,
+        color: COLOR_VIDRIO_OSCURO,
+      }),
+      polyFeature(rectPts(722, y2 - 0.2, 774, y2 + 0.8), {
+        grupo: 'entrepiso',
+        base: 1.3,
+        altura: 2.8,
+        color: COLOR_VIDRIO_OSCURO,
+      }),
+      polyFeature(rectPts(814, y2 - 0.2, 868, y2 + 0.8), {
+        grupo: 'entrepiso',
+        base: 1.3,
+        altura: 2.8,
+        color: COLOR_VIDRIO_OSCURO,
+      }),
+    );
+  } else if (x1 === 703 && y1 === 106) {
+    // Contabilidad: puertas/ventanas sur
+    piezas.push(
+      polyFeature(rectPts(724, y2 - 0.2, 782, y2 + 0.8), {
+        grupo: 'entrepiso',
+        base: 1.3,
+        altura: 2.8,
+        color: COLOR_VIDRIO_OSCURO,
+      }),
+    );
+  }
+  return piezas;
 }
 
 function construirTechoEmblematico(
@@ -604,72 +1168,364 @@ function construirEntrepisos(p: Pabellon): GeoJSON.Feature<GeoJSON.Polygon>[] {
 
 function construirMuroYPortalEntrada(): GeoJSON.Feature<GeoJSON.Polygon>[] {
   const piezas: GeoJSON.Feature<GeoJSON.Polygon>[] = [];
-  const segmentos: readonly [number, number][] = [
-    [52, 266],
-    [296, 342],
-    [412, 534],
-  ];
-  for (const [y1, y2] of segmentos) {
-    piezas.push(
-      polyFeature(rectPts(916, y1, 922, y2), {
-        grupo: 'hito',
-        base: 0,
-        altura: 0.55,
-        color: COLOR_ZOCALO_UNIMAR,
-      }),
-      polyFeature(rectPts(916, y1, 922, y2), {
-        grupo: 'hito',
-        base: 0.55,
-        altura: 2.1,
-        color: COLOR_MURO_COLONIAL,
-      }),
-      polyFeature(rectPts(915, y1, 923, y2), {
-        grupo: 'hito',
-        base: 2.1,
-        altura: 2.6,
-        color: COLOR_TEJA_MEDIA,
-      }),
-    );
-  }
 
-  // Pilares del portal y garita central de control (foto dron)
-  const pilares: readonly [number, number][] = [
-    [914, 344],
-    [914, 404],
-    [895, 344],
-    [895, 404],
-  ];
-  for (const [px, py] of pilares) {
+  // 1. Muro perimetral norte (y: 52..334, zócalo azul + muro blanco + remate azul + postes)
+  piezas.push(
+    polyFeature(rectPts(916, 52, 921, 334), {
+      grupo: 'hito',
+      base: 0,
+      altura: 0.55,
+      color: COLOR_ZOCALO_UNIMAR,
+    }),
+    polyFeature(rectPts(916, 52, 921, 334), {
+      grupo: 'hito',
+      base: 0.55,
+      altura: 1.85,
+      color: COLOR_MURO_COLONIAL,
+    }),
+    polyFeature(rectPts(915.5, 52, 921.5, 334), {
+      grupo: 'hito',
+      base: 1.85,
+      altura: 2.08,
+      color: COLOR_ZOCALO_UNIMAR,
+    }),
+  );
+  for (let py = 64; py <= 324; py += 20) {
     piezas.push(
-      polyFeature(rectPts(px, py, px + 6, py + 6), {
+      polyFeature(rectPts(917.2, py, 919.8, py + 2.4), {
         grupo: 'hito',
-        base: 0,
-        altura: 0.65,
-        color: COLOR_ZOCALO_UNIMAR,
-      }),
-      polyFeature(rectPts(px, py, px + 6, py + 6), {
-        grupo: 'hito',
-        base: 0.65,
-        altura: 3.4,
-        color: COLOR_MURO_COLONIAL,
+        base: 2.08,
+        altura: 2.75,
+        color: '#1E2E4A',
       }),
     );
   }
+  // Garita/kiosko de esquina en el muro norte (frente a Administración/Seguridad)
   piezas.push(
-    polyFeature(rectPts(901, 369, 914, 385), {
+    polyFeature(rectPts(909, 186, 922, 200), {
       grupo: 'hito',
       base: 0,
       altura: 0.6,
       color: COLOR_ZOCALO_UNIMAR,
     }),
-    polyFeature(rectPts(901, 369, 914, 385), {
+    polyFeature(rectPts(909, 186, 922, 200), {
       grupo: 'hito',
       base: 0.6,
-      altura: 2.75,
+      altura: 2.65,
       color: COLOR_MURO_COLONIAL,
     }),
-    ...construirTechoColonial(892, 344, 923, 410, 3.4, 'hito', 2.2),
+    ...construirTechoDosAguas(909, 186, 922, 200, 2.65, {
+      eje: 'y',
+      alturaTecho: 1.2,
+      grupo: 'hito',
+      paleta: PALETA_TEJA_HITO,
+    }),
   );
+
+  // 2. Muro perimetral sur: tramo junto al portal + muro "Alma Mater del Caribe" + portón con escudo + tramo CEU
+  piezas.push(
+    polyFeature(rectPts(916, 418, 921, 464), {
+      grupo: 'hito',
+      base: 0,
+      altura: 0.55,
+      color: COLOR_ZOCALO_UNIMAR,
+    }),
+    polyFeature(rectPts(916, 418, 921, 464), {
+      grupo: 'hito',
+      base: 0.55,
+      altura: 2.05,
+      color: COLOR_MURO_COLONIAL,
+    }),
+    polyFeature(rectPts(915, 418, 922, 464), {
+      grupo: 'hito',
+      base: 2.05,
+      altura: 2.55,
+      color: COLOR_TEJA_MEDIA,
+    }),
+    // Muro institucional remetido "Alma Mater del Caribe"
+    polyFeature(rectPts(913, 464, 918, 510), {
+      grupo: 'hito',
+      base: 0,
+      altura: 0.7,
+      color: COLOR_ZOCALO_UNIMAR,
+    }),
+    polyFeature(rectPts(913, 464, 918, 510), {
+      grupo: 'hito',
+      base: 0.7,
+      altura: 2.3,
+      color: COLOR_MURO_COLONIAL,
+    }),
+    polyFeature(rectPts(912.5, 464, 918.5, 510), {
+      grupo: 'hito',
+      base: 2.3,
+      altura: 2.55,
+      color: COLOR_ZOCALO_UNIMAR,
+    }),
+    // Portón oscuro con escudo circular UNIMAR (foto 4)
+    polyFeature(rectPts(913, 510, 918, 534), {
+      grupo: 'hito',
+      base: 0,
+      altura: 2.55,
+      color: '#2A323D',
+    }),
+    polyFeature(rectPts(917.5, 520, 919.2, 524), {
+      grupo: 'hito',
+      base: 1.0,
+      altura: 1.9,
+      color: '#F8FAFC',
+    }),
+    // Tramo frente a CEU
+    polyFeature(rectPts(918, 534, 922, 637), {
+      grupo: 'hito',
+      base: 0,
+      altura: 0.55,
+      color: COLOR_ZOCALO_UNIMAR,
+    }),
+    polyFeature(rectPts(918, 534, 922, 637), {
+      grupo: 'hito',
+      base: 0.55,
+      altura: 1.85,
+      color: COLOR_MURO_COLONIAL,
+    }),
+    polyFeature(rectPts(917.5, 534, 922.5, 637), {
+      grupo: 'hito',
+      base: 1.85,
+      altura: 2.08,
+      color: COLOR_ZOCALO_UNIMAR,
+    }),
+  );
+  for (let py = 544; py <= 628; py += 20) {
+    piezas.push(
+      polyFeature(rectPts(918.8, py, 921.2, py + 2.4), {
+        grupo: 'hito',
+        base: 2.08,
+        altura: 2.75,
+        color: '#1E2E4A',
+      }),
+    );
+  }
+
+  // 3. Portal monumental de Entrada Principal (columnas altas + gran techo a dos aguas + alas)
+  const pilaresPortal: readonly [number, number][] = [
+    [888, 350],
+    [888, 400],
+    [919, 350],
+    [919, 400],
+  ];
+  for (const [px, py] of pilaresPortal) {
+    piezas.push(
+      polyFeature(rectPts(px, py, px + 5, py + 5), {
+        grupo: 'hito',
+        base: 0,
+        altura: 0.95,
+        color: COLOR_ZOCALO_UNIMAR,
+      }),
+      polyFeature(rectPts(px + 0.5, py + 0.5, px + 4.5, py + 4.5), {
+        grupo: 'hito',
+        base: 0.95,
+        altura: 4.6,
+        color: COLOR_MADERA_OSCURA,
+      }),
+    );
+  }
+  // Viga perimetral oscura del pórtico
+  piezas.push(
+    polyFeature(rectPts(887, 349, 925, 352), {
+      grupo: 'hito',
+      base: 4.4,
+      altura: 4.8,
+      color: COLOR_MADERA_OSCURA,
+    }),
+    polyFeature(rectPts(887, 402, 925, 405), {
+      grupo: 'hito',
+      base: 4.4,
+      altura: 4.8,
+      color: COLOR_MADERA_OSCURA,
+    }),
+    ...construirTechoDosAguas(885, 348, 927, 406, 4.75, {
+      eje: 'x',
+      alero: { n: 1.5, s: 1.5, e: 1.5, o: 1.5 },
+      alturaTecho: 2.95,
+      grupo: 'hito',
+      paleta: PALETA_TEJA_HITO,
+      hastiales: true,
+    }),
+  );
+
+  // Ala norte del portal: garita de vigilancia
+  piezas.push(
+    polyFeature(rectPts(892, 334, 918, 351), {
+      grupo: 'hito',
+      base: 0,
+      altura: 1.05,
+      color: COLOR_ZOCALO_UNIMAR,
+    }),
+    polyFeature(rectPts(892, 334, 918, 351), {
+      grupo: 'hito',
+      base: 1.05,
+      altura: 2.95,
+      color: COLOR_MURO_COLONIAL,
+    }),
+    polyFeature(rectPts(896, 333.2, 912, 334.4), {
+      grupo: 'hito',
+      base: 1.35,
+      altura: 2.45,
+      color: COLOR_VIDRIO_OSCURO,
+    }),
+    ...construirTechoUnAgua(892, 334, 918, 351, 2.9, 'N', {
+      alero: { n: 1.2, s: 0, e: 1.0, o: 1.0 },
+      alturaTecho: 1.05,
+      grupo: 'hito',
+      paleta: PALETA_TEJA_HITO,
+    }),
+  );
+
+  // Ala sur del portal: paso peatonal techado
+  for (const px of [896, 915]) {
+    piezas.push(
+      polyFeature(rectPts(px, 412, px + 3.5, 416), {
+        grupo: 'hito',
+        base: 0,
+        altura: 0.9,
+        color: COLOR_ZOCALO_UNIMAR,
+      }),
+      polyFeature(rectPts(px + 0.4, 412.4, px + 3.1, 415.6), {
+        grupo: 'hito',
+        base: 0.9,
+        altura: 2.9,
+        color: COLOR_MADERA_OSCURA,
+      }),
+    );
+  }
+  piezas.push(
+    ...construirTechoUnAgua(895, 403, 920, 418, 2.9, 'S', {
+      alero: { n: 0, s: 1.2, e: 1.0, o: 1.0 },
+      alturaTecho: 1.0,
+      grupo: 'hito',
+      paleta: PALETA_TEJA_HITO,
+    }),
+    // Isleta divisoria amarilla bajo el portal + 2 talanqueras
+    polyFeature(rectPts(893, 375, 919, 379), {
+      grupo: 'hito',
+      base: 0,
+      altura: 0.38,
+      color: '#E5BE4B',
+    }),
+    polyFeature(rectPts(904, 355, 906, 375), {
+      grupo: 'hito',
+      base: 0.95,
+      altura: 1.12,
+      color: '#F8FAFC',
+    }),
+    polyFeature(rectPts(904, 379, 906, 399), {
+      grupo: 'hito',
+      base: 0.95,
+      altura: 1.12,
+      color: '#F8FAFC',
+    }),
+  );
+
+  // 4. Isleta del árbol en la entrada (bordillo amarillo 3D + tierra)
+  piezas.push(
+    polyFeature(rectPts(926, 396, 944, 418), {
+      grupo: 'hito',
+      base: 0,
+      altura: 0.42,
+      color: '#E5BE4B',
+    }),
+    polyFeature(rectPts(928.5, 398.5, 941.5, 415.5), {
+      grupo: 'hito',
+      base: 0.38,
+      altura: 0.48,
+      color: '#5C4A3D',
+    }),
+  );
+
+  // 5. Parada de autobús + minibús blanco universitario (foto 4)
+  for (const py of [280, 294, 308]) {
+    piezas.push(
+      polyFeature(rectPts(924, py, 925.5, py + 1.5), {
+        grupo: 'hito',
+        base: 0,
+        altura: 2.7,
+        color: '#334155',
+      }),
+    );
+  }
+  piezas.push(
+    polyFeature(rectPts(925.5, 282, 928, 306), {
+      grupo: 'hito',
+      base: 0,
+      altura: 0.55,
+      color: '#64748B',
+    }),
+    polyFeature(rectPts(923, 278, 930, 310), {
+      grupo: 'hito',
+      base: 2.65,
+      altura: 3.05,
+      color: '#E2E8F0',
+    }),
+    // Minibús blanco en la bahía
+    polyFeature(rectPts(936, 278, 948, 312), {
+      grupo: 'hito',
+      base: 0.25,
+      altura: 2.15,
+      color: '#F8FAFC',
+    }),
+    polyFeature(rectPts(935.7, 279, 948.3, 311), {
+      grupo: 'hito',
+      base: 1.0,
+      altura: 1.3,
+      color: COLOR_ZOCALO_UNIMAR,
+    }),
+    polyFeature(rectPts(935.7, 280, 948.3, 310), {
+      grupo: 'hito',
+      base: 1.3,
+      altura: 1.95,
+      color: '#253244',
+    }),
+  );
+
+  // 6. Cuatro astas de bandera con pedestal azul UNIMAR (fotos 2 y 3)
+  for (const ax of [836, 848, 860, 872]) {
+    piezas.push(
+      polyFeature(rectPts(ax - 1.6, 273.4, ax + 1.6, 276.6), {
+        grupo: 'hito',
+        base: 0,
+        altura: 0.75,
+        color: COLOR_ZOCALO_UNIMAR,
+      }),
+      polyFeature(rectPts(ax - 0.45, 274.55, ax + 0.45, 275.45), {
+        grupo: 'hito',
+        base: 0.75,
+        altura: 6.8,
+        color: '#E2E8F0',
+      }),
+    );
+  }
+
+  // 7. Torre de iluminación en el borde sur del Estacionamiento Profesores (fotos 1 y 4)
+  piezas.push(
+    polyFeature(rectPts(783.5, 555.5, 788.5, 560.5), {
+      grupo: 'hito',
+      base: 0,
+      altura: 0.6,
+      color: '#94A3B8',
+    }),
+    polyFeature(rectPts(785, 557, 787, 559), {
+      grupo: 'hito',
+      base: 0.6,
+      altura: 8.4,
+      color: '#475569',
+    }),
+    polyFeature(rectPts(781.5, 556.5, 790.5, 559.5), {
+      grupo: 'hito',
+      base: 8.2,
+      altura: 8.7,
+      color: '#E2E8F0',
+    }),
+  );
+
   return piezas;
 }
 
@@ -757,13 +1613,16 @@ function construirMobiliarioYCarros(): GeoJSON.Feature<GeoJSON.Polygon>[] {
 
   // Carros 3D (carrocería + cabina oscura) en ambos estacionamientos
   const carros: readonly [number, number, string][] = [
-    // Estacionamiento Profesores y Personal
-    [774, 366, '#E2E8F0'],
-    [838, 366, '#475569'],
-    [774, 402, '#9AD0C2'],
-    [838, 438, '#6B82B8'],
-    [774, 474, '#9E4B4B'],
-    [838, 510, '#F1F5F9'],
+    // Estacionamiento Profesores y Personal (fila oeste junto a palmeras + fila central, foto 4)
+    [762, 344, '#1E293B'],
+    [762, 376, '#F59E0B'],
+    [762, 412, '#64748B'],
+    [762, 444, '#3B82F6'],
+    [762, 478, '#9E4B4B'],
+    [826, 360, '#F8FAFC'],
+    [826, 400, '#475569'],
+    [826, 444, '#E2E8F0'],
+    [826, 488, '#334155'],
     // Estacionamiento Estudiantes (norte y sur de la mediana de palmeras)
     [38, 208, '#64748B'],
     [74, 208, '#E2E8F0'],
@@ -800,13 +1659,41 @@ export const GEOJSON_ARQUITECTURA: GeoJSON.FeatureCollection<GeoJSON.Polygon> = 
       const hWall = p.pisos * METROS_POR_PISO;
       const [x1, y1, x2, y2] = p.rect;
       const entrepisos = construirEntrepisos(p);
-      const techo =
-        p.estilo === 'emblematico'
-          ? construirTechoEmblematico(x1, y1, x2, y2, hWall)
-          : p.estilo === 'terraza'
-            ? construirTechoTerraza(x1, y1, x2, y2, hWall)
-            : construirTechoColonial(x1, y1, x2, y2, hWall);
-      return [...entrepisos, ...techo];
+      const fachada = construirFachadaSector1(p);
+      let techo: GeoJSON.Feature<GeoJSON.Polygon>[];
+      switch (p.estilo) {
+        case 'emblematico':
+          techo = construirTechoEmblematico(x1, y1, x2, y2, hWall);
+          break;
+        case 'terraza':
+          techo = construirTechoTerraza(x1, y1, x2, y2, hWall);
+          break;
+        case 'colonial-hito':
+          techo = construirTechoDosAguas(x1, y1, x2, y2, hWall, {
+            alero: p.alero,
+            paleta: PALETA_TEJA_HITO,
+            hastiales: true,
+          });
+          break;
+        case 'administracion':
+          techo = construirAdministracion(x1, y1, x2, y2, hWall);
+          break;
+        case 'caja':
+          techo = construirCaja(x1, y1, x2, y2, hWall);
+          break;
+        case 'seguridad':
+          techo = construirSeguridad(x1, y1, x2, y2, hWall);
+          break;
+        case 'ceu':
+          techo = construirCeu(x1, y1, x2, y2, hWall);
+          break;
+        case 'servicios-generales':
+          techo = construirServiciosGenerales(x1, y1, x2, y2, hWall);
+          break;
+        default:
+          techo = construirTechoColonial(x1, y1, x2, y2, hWall, 'techo', 2.1, PALETA_TEJA_SEC, p.alero);
+      }
+      return [...entrepisos, ...fachada, ...techo];
     }),
     ...construirMuroYPortalEntrada(),
     ...construirCanchaTechada(),
@@ -845,17 +1732,21 @@ const ARBOLES_DATA: readonly [number, number, number, TipoArbol][] = [
   [68, 278, 10, 'palmera'],
   [88, 278, 10, 'palmera'],
   [106, 278, 10, 'palmera'],
-  // Palmeras y sombra frente al pabellón emblemático y entrada (foto dron)
-  [688, 336, 11, 'palmera'],
-  [696, 364, 10, 'palmera'],
-  [686, 404, 11, 'palmera'],
-  [696, 444, 11, 'palmera'],
+  // Palmeras y sombra frente al pabellón emblemático y Sector 1 (fotos 2, 3 y 4)
+  [688, 332, 11, 'palmera'],
+  [696, 356, 10, 'palmera'],
+  [686, 412, 11, 'palmera'],
+  [696, 448, 11, 'palmera'],
   [688, 492, 12, 'frondoso'],
   [696, 536, 11, 'palmera'],
-  [896, 474, 10, 'palmera'],
-  [850, 594, 12, 'frondoso'],
-  // Árbol icónico en la isleta de la Entrada Principal (foto dron)
-  [928, 378, 9, 'frondoso'],
+  [754, 286, 11, 'frondoso'],
+  [822, 282, 8.5, 'frondoso'],
+  [864, 280, 6.5, 'palmera'],
+  [896, 434, 8.5, 'frondoso'],
+  [862, 524, 8.5, 'frondoso'],
+  [898, 694, 13, 'frondoso'],
+  // Árbol icónico en la isleta de la Entrada Principal (foto 4)
+  [935, 407, 9.5, 'frondoso'],
   // Árboles de mango y palmeras en plazas y patios internos (fotos 8, 9 y 10)
   [318, 82, 12, 'frondoso'],
   [358, 80, 10, 'palmera'],
@@ -949,8 +1840,12 @@ export const GEOJSON_SOMBRAS: GeoJSON.FeatureCollection<GeoJSON.Polygon> = {
         clase: 'sombra-edificio',
       });
     }),
-    // Sombra de la cancha techada
+    // Sombra de la cancha techada, portal principal, parada de bus y muro perimetral
     polyFeature(desplazarPts(rectPts(22, 495, 108, 637), 9, 7), { clase: 'sombra-edificio' }),
+    polyFeature(desplazarPts(rectPts(885, 348, 927, 406), 9, 7), { clase: 'sombra-edificio' }),
+    polyFeature(desplazarPts(rectPts(923, 278, 930, 310), 5, 4), { clase: 'sombra-edificio' }),
+    polyFeature(desplazarPts(rectPts(916, 52, 921, 334), 4, 3), { clase: 'sombra-edificio' }),
+    polyFeature(desplazarPts(rectPts(913, 418, 922, 637), 4, 3), { clase: 'sombra-edificio' }),
     // Sombras de árboles
     ...ARBOLES_DATA.map(([x, y, radio]) =>
       polyFeature(poligonoRegular(x + 5, y + 4, radio * 0.85, 8), { clase: 'sombra-arbol' }),
@@ -1084,28 +1979,33 @@ export const GEOJSON_ETIQUETAS: GeoJSON.FeatureCollection<GeoJSON.Point> = {
         id: '__entrada__',
         tipo: 'ENTRADA',
         tier: 1,
+        prioridad: 0,
         etiqueta: 'Entrada\nprincipal',
         referente: true,
       },
       geometry: {
         type: 'Point',
-        coordinates: plantaAGeo(908, 377),
+        coordinates: plantaAGeo(942, 382),
       },
     },
-    ...LUGARES.map((lugar) => ({
-      type: 'Feature' as const,
-      id: lugar.id,
-      properties: {
+    ...LUGARES.map((lugar) => {
+      const tier = tierDeLugar(lugar);
+      return {
+        type: 'Feature' as const,
         id: lugar.id,
-        tipo: lugar.tipo,
-        tier: tierDeLugar(lugar),
-        etiqueta: etiquetaMapaDe(lugar),
-        referente: Boolean(lugar.referente),
-      },
-      geometry: {
-        type: 'Point' as const,
-        coordinates: centroGeoDe(lugar),
-      },
-    })),
+        properties: {
+          id: lugar.id,
+          tipo: lugar.tipo,
+          tier,
+          prioridad: tier,
+          etiqueta: etiquetaMapaDe(lugar),
+          referente: Boolean(lugar.referente),
+        },
+        geometry: {
+          type: 'Point' as const,
+          coordinates: centroGeoDe(lugar),
+        },
+      };
+    }),
   ],
 };

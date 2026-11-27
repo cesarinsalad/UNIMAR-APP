@@ -8,7 +8,17 @@ const FEATURES = ['academico', 'calendario', 'comunicaciones', 'identidad', 'map
 const TRANSVERSAL = 'identidad';
 
 export default defineConfig([
-  { ignores: ['node_modules/**', '.expo/**', 'dist/**', 'web-build/**', 'assets/**', '*.config.*'] },
+  {
+    ignores: [
+      'node_modules/**',
+      '.expo/**',
+      'dist/**',
+      'web-build/**',
+      'assets/**',
+      '*.config.*',
+      'src/features/mapa/escena3d/visor.generated.ts',
+    ],
+  },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
@@ -48,6 +58,26 @@ export default defineConfig([
     files: ['scripts/**/*.{js,mjs}'],
     languageOptions: {
       globals: { console: 'readonly', process: 'readonly' },
+    },
+  },
+  // Motor 3D del mapa (corre en DOM de WebView / navegador Web).
+  {
+    files: ['src/features/mapa/escena3d/**/*.ts'],
+    languageOptions: {
+      globals: {
+        document: 'readonly',
+        performance: 'readonly',
+        ResizeObserver: 'readonly',
+        HTMLCanvasElement: 'readonly',
+        HTMLElement: 'readonly',
+        HTMLDivElement: 'readonly',
+        CanvasRenderingContext2D: 'readonly',
+        TouchEvent: 'readonly',
+        PointerEvent: 'readonly',
+        WheelEvent: 'readonly',
+        MessageEvent: 'readonly',
+        devicePixelRatio: 'readonly',
+      },
     },
   },
   // Frontera de la arquitectura móvil: `app → pantallas → features → shared`.

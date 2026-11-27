@@ -111,10 +111,17 @@ export const LUGARES: readonly Lugar[] = [
     nombre: 'Administración',
     tipo: 'ADMINISTRATIVO',
     referente: true,
-    poligono: rect(805, 106, 888, 186),
+    poligono: [
+      [805, 106],
+      [888, 106],
+      [888, 272],
+      [834, 272],
+      [834, 186],
+      [805, 186],
+    ],
   },
-  { id: 'caja', nombre: 'Caja', tipo: 'ADMINISTRATIVO', referente: true, poligono: rect(768, 191, 852, 272) },
-  { id: 'seguridad', nombre: 'Seguridad', tipo: 'SERVICIOS', poligono: rect(852, 191, 888, 272) },
+  { id: 'caja', nombre: 'Caja', tipo: 'ADMINISTRATIVO', referente: true, poligono: rect(768, 191, 834, 272) },
+  { id: 'seguridad', nombre: 'Seguridad', tipo: 'SERVICIOS', poligono: rect(892, 260, 918, 334) },
 
   // ── Biblioteca y rectorado (2 pisos) ────────────────────────────────
   {

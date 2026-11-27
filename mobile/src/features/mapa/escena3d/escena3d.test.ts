@@ -1,0 +1,287 @@
+import * as THREE from 'three';
+
+import { LUGARES } from '../datos/campus';
+import { cajaDe } from '../geometria';
+import {
+  ANCLA_ENTRADA,
+  COLOR_ESTUCO,
+  COLOR_HIERRO_NEGRO,
+  COLOR_MADERA_OSCURA,
+  COLOR_TEJA_CUMBRERA,
+  COLOR_TEJA_HITO,
+  COLOR_TEJA_SEC,
+  COLOR_ZOCALO_UNIMAR,
+  METROS_POR_PISO,
+  aMundo,
+  calcularDeltaPanMundo,
+  etiqueta3DDe,
+  tier3DDe,
+} from './constantes';
+import { construirBaseCampus } from './edificiosBase';
+import {
+  crearArbustoLowPoly,
+  crearBandera,
+  crearExtrusionPoligono,
+  crearMuroConTeja,
+  crearMuroRejaEnX,
+  crearPortonHierro,
+  crearTechoDosAguasMesh,
+  crearTechoPlanoMesh,
+} from './primitivas';
+import { construirSector1, type MaterialesSector1 } from './sector1';
+import { VISOR_MAPA_3D_HTML } from './visor.generated';
+
+function materialesDummy(): MaterialesSector1 {
+  return {
+    estuco: new THREE.MeshStandardMaterial({ color: COLOR_ESTUCO }),
+    zocalo: new THREE.MeshStandardMaterial({ color: COLOR_ZOCALO_UNIMAR }),
+    tejaHito: new THREE.MeshStandardMaterial({ color: COLOR_TEJA_HITO, flatShading: true }),
+    tejaCumbrera: new THREE.MeshStandardMaterial({ color: COLOR_TEJA_CUMBRERA, flatShading: true }),
+    tejaSec: new THREE.MeshStandardMaterial({ color: COLOR_TEJA_SEC, flatShading: true }),
+    madera: new THREE.MeshStandardMaterial({ color: COLOR_MADERA_OSCURA }),
+    hierro: new THREE.MeshStandardMaterial({ color: COLOR_HIERRO_NEGRO }),
+    vidrio: new THREE.MeshStandardMaterial({ color: '#2C4968' }),
+    tronco: new THREE.MeshStandardMaterial({ color: '#8F6444', flatShading: true }),
+    copaOscura: new THREE.MeshStandardMaterial({ color: '#3E8E46', flatShading: true }),
+    copaClara: new THREE.MeshStandardMaterial({ color: '#62B551', flatShading: true }),
+    copaBrillante: new THREE.MeshStandardMaterial({ color: '#78C759', flatShading: true }),
+    copaFlor: new THREE.MeshStandardMaterial({ color: '#F27649', flatShading: true }),
+    palma: new THREE.MeshStandardMaterial({ color: '#5DC24E', flatShading: true }),
+    llanta: new THREE.MeshStandardMaterial({ color: '#242C36' }),
+  };
+}
+
+function verificarGeometriaFinita(obj: THREE.Object3D): number {
+  let mallas = 0;
+  obj.traverse((hijo) => {
+    if (hijo instanceof THREE.Mesh) {
+      mallas++;
+      const pos = hijo.geometry.getAttribute('position');
+      expect(pos).toBeDefined();
+      expect(pos.count).toBeGreaterThan(0);
+      for (let i = 0; i < pos.count; i++) {
+        expect(Number.isFinite(pos.getX(i))).toBe(true);
+        expect(Number.isFinite(pos.getY(i))).toBe(true);
+        expect(Number.isFinite(pos.getZ(i))).toBe(true);
+      }
+    }
+  });
+  return mallas;
+}
+
+describe('motor 3D Three.js offline', () => {
+  it('aMundo centra en [0, 0] y orienta +X Este y +Z Sur', () => {
+    const [cx, cz] = aMundo(512, 368.5);
+    expect(cx).toBeCloseTo(0);
+    expect(cz).toBeCloseTo(0);
+
+    const [ex, nz] = aMundo(800, 100);
+    expect(ex).toBeGreaterThan(0);
+    expect(nz).toBeLessThan(0);
+
+    const [ox, sz] = aMundo(200, 600);
+    expect(ox).toBeLessThan(0);
+    expect(sz).toBeGreaterThan(0);
+  });
+
+  it('calcularDeltaPanMundo arrastra el mapa en el mismo sentido del dedo', () => {
+    const pitch = (50 * Math.PI) / 180;
+    // Con yaw = 0: arrastrar a la derecha (+dx) disminuye tx; arrastrar arriba (-dy) aumenta tz
+    const [dxDer, dzDer] = calcularDeltaPanMundo(20, 0, 0, 200, pitch);
+    expect(dxDer).toBeLessThan(0);
+    expect(dzDer).toBeCloseTo(0);
+
+    const [dxArr, dzArr] = calcularDeltaPanMundo(0, -20, 0, 200, pitch);
+    expect(dxArr).toBeCloseTo(0);
+    expect(dzArr).toBeGreaterThan(0);
+
+    const [, dzAbajo] = calcularDeltaPanMundo(0, 20, 0, 200, pitch);
+    expect(dzAbajo).toBeLessThan(0);
+
+    // Con yaw = -28° conserva signo consistente sin NaN
+    const [dxDiag, dzDiag] = calcularDeltaPanMundo(12, -16, (-28 * Math.PI) / 180, 200, pitch);
+    expect(Number.isFinite(dxDiag)).toBe(true);
+    expect(Number.isFinite(dzDiag)).toBe(true);
+    expect(dzDiag).toBeGreaterThan(0);
+  });
+
+  it('cubre los 77 lugares con etiquetas y tiers válidos y prioriza Entrada principal', () => {
+    expect(ANCLA_ENTRADA.prioridad).toBe(0);
+    expect(ANCLA_ENTRADA.tier).toBe(1);
+
+    const tier1 = LUGARES.filter((l) => tier3DDe(l) === 1);
+    expect(tier1.length).toBeLessThanOrEqual(9);
+
+    for (const lugar of LUGARES) {
+      expect(etiqueta3DDe(lugar).length).toBeGreaterThan(0);
+      expect([1, 2, 3]).toContain(tier3DDe(lugar));
+    }
+  });
+
+  it('primitivas 3D low-poly generan mallas válidas para techos, reja, portón, arbustos y banderas', () => {
+    const mat = materialesDummy();
+    const techo = crearTechoDosAguasMesh(883, 349, 922, 405, 4.55, {
+      abierto: true,
+      materialTecho: mat.tejaHito,
+      materialCumbrera: mat.tejaCumbrera,
+      materialHastial: mat.estuco,
+      materialMadera: mat.madera,
+    });
+    expect(verificarGeometriaFinita(techo)).toBeGreaterThanOrEqual(10);
+
+    const reja = crearMuroRejaEnX(
+      [
+        [918, 348],
+        [924, 306],
+        [920, 200],
+      ],
+      { materialZocalo: mat.zocalo, materialMuro: mat.estuco, materialReja: mat.hierro },
+    );
+    expect(verificarGeometriaFinita(reja)).toBeGreaterThan(10);
+
+    const porton = crearPortonHierro(917, 354, 16, 2.55, 1.8, mat.hierro);
+    expect(verificarGeometriaFinita(porton)).toBeGreaterThanOrEqual(10);
+
+    const losa = crearTechoPlanoMesh(805, 106, 888, 186, 4.2, {
+      materialLosa: mat.hierro,
+      materialParapeto: mat.estuco,
+      materialEquipo: mat.madera,
+      materialRejilla: mat.vidrio,
+      equiposAC: [[828, 128, 8, 7, 0.85]],
+    });
+    expect(verificarGeometriaFinita(losa)).toBeGreaterThanOrEqual(7);
+
+    const arbusto = crearArbustoLowPoly(779, 276, 2.4, mat.copaBrillante);
+    expect(verificarGeometriaFinita(arbusto)).toBe(3);
+
+    const bandera = crearBandera(836, 275, 6.9, '#1856B0', mat.hierro, mat.zocalo);
+    expect(verificarGeometriaFinita(bandera)).toBe(3);
+
+    const muroTeja = crearMuroConTeja(917, 426, 917, 512, {
+      materialZocalo: mat.zocalo,
+      materialMuro: mat.estuco,
+      materialTeja: mat.tejaHito,
+      materialMadera: mat.madera,
+      alturaMuro: 2.35,
+      voladizoCalle: 1.5,
+      banca: true,
+    });
+    expect(verificarGeometriaFinita(muroTeja)).toBeGreaterThanOrEqual(6);
+    muroTeja.updateMatrixWorld(true);
+    const local = muroTeja.children[0]!;
+    const tejaMesh = local.children[2] as THREE.Mesh;
+    const cajaTeja = new THREE.Box3().setFromObject(tejaMesh);
+    expect(cajaTeja.min.y).toBeGreaterThan(1.5);
+    const [xMuro] = aMundo(917, 469);
+    expect(cajaTeja.max.x).toBeGreaterThan(xMuro + 0.8);
+
+    const extrRect = crearExtrusionPoligono(
+      [
+        [805, 106],
+        [888, 106],
+        [888, 186],
+        [805, 186],
+      ],
+      4.2,
+      0.5,
+      mat.estuco,
+    );
+    const extrL = crearExtrusionPoligono(
+      [
+        [834.4, 186],
+        [887.6, 186],
+        [887.6, 223.6],
+        [851.6, 223.6],
+        [851.6, 271.6],
+        [834.4, 271.6],
+      ],
+      4.15,
+      0.22,
+      mat.tejaHito,
+    );
+    for (const mesh of [extrRect, extrL]) {
+      const pos = mesh.geometry.getAttribute('position');
+      let arriba = 0;
+      let abajo = 0;
+      let lados = 0;
+      for (let i = 0; i < pos.count; i += 3) {
+        const a = new THREE.Vector3().fromBufferAttribute(pos, i);
+        const b = new THREE.Vector3().fromBufferAttribute(pos, i + 1);
+        const c = new THREE.Vector3().fromBufferAttribute(pos, i + 2);
+        const n = new THREE.Vector3().subVectors(b, a).cross(new THREE.Vector3().subVectors(c, a)).normalize();
+        if (n.y > 0.9) arriba++;
+        else if (n.y < -0.9) abajo++;
+        else lados++;
+      }
+      expect(arriba).toBeGreaterThanOrEqual(2);
+      expect(abajo).toBe(arriba);
+      expect(lados).toBeGreaterThanOrEqual(8);
+    }
+  });
+
+  it('construye Sector 1 y los 77 lugares interactivos con vértices finitos', () => {
+    const mat = materialesDummy();
+    const techos: THREE.Object3D[] = [];
+    const base = construirBaseCampus(mat, (o) => techos.push(o));
+    const sector1 = construirSector1(mat, (o) => techos.push(o));
+
+    expect(base.registros).toHaveLength(LUGARES.length);
+    expect(base.mallasInteractivas).toHaveLength(LUGARES.length);
+    expect(techos.length).toBeGreaterThan(20);
+
+    expect(verificarGeometriaFinita(base.grupo)).toBeGreaterThan(100);
+    expect(verificarGeometriaFinita(sector1)).toBeGreaterThan(80);
+
+    // Losa roja de Administración existe y tiene tapa superior sólida alrededor de METROS_POR_PISO + 0.17
+    sector1.updateMatrixWorld(true);
+    const losaRoja = sector1.getObjectByName('techo-losa-roja-admin') as THREE.Mesh | undefined;
+    expect(losaRoja).toBeInstanceOf(THREE.Mesh);
+    const boxLosa = new THREE.Box3().setFromObject(losaRoja!);
+    expect(boxLosa.max.y).toBeCloseTo(METROS_POR_PISO + 0.17, 2);
+    const posLosa = losaRoja!.geometry.getAttribute('position');
+    let tapasArribaLosa = 0;
+    for (let i = 0; i < posLosa.count; i += 3) {
+      const a = new THREE.Vector3().fromBufferAttribute(posLosa, i);
+      const b = new THREE.Vector3().fromBufferAttribute(posLosa, i + 1);
+      const c = new THREE.Vector3().fromBufferAttribute(posLosa, i + 2);
+      const n = new THREE.Vector3().subVectors(b, a).cross(new THREE.Vector3().subVectors(c, a)).normalize();
+      if (n.y > 0.9) tapasArribaLosa++;
+    }
+    expect(tapasArribaLosa).toBeGreaterThanOrEqual(4);
+
+    // Caja y Administración retranquean al sur; Seguridad retranquea al oeste y queda al este de Administración
+    base.grupo.updateMatrixWorld(true);
+    for (const id of ['caja', 'administracion'] as const) {
+      const reg = base.registros.find((r) => r.lugar.id === id);
+      expect(reg).toBeDefined();
+      const cajaPoligono = cajaDe(reg!.lugar.poligono);
+      const [, maxZTecho] = aMundo(cajaPoligono.maxX, cajaPoligono.maxY);
+      const boxMuro = new THREE.Box3().setFromObject(reg!.mallaBase);
+      expect(boxMuro.max.z).toBeLessThan(maxZTecho - 3.5);
+    }
+
+    const regAdmin = base.registros.find((r) => r.lugar.id === 'administracion')!;
+    const regSeg = base.registros.find((r) => r.lugar.id === 'seguridad')!;
+    const cajaAdmin = cajaDe(regAdmin.lugar.poligono);
+    const cajaSeg = cajaDe(regSeg.lugar.poligono);
+    expect(cajaSeg.minX).toBeGreaterThanOrEqual(cajaAdmin.maxX);
+    expect(cajaSeg.maxX).toBeLessThanOrEqual(920);
+    const [minXSeg] = aMundo(cajaSeg.minX, cajaSeg.minY);
+    const boxMuroSeg = new THREE.Box3().setFromObject(regSeg.mallaBase);
+    expect(boxMuroSeg.min.x).toBeGreaterThan(minXSeg + 2.0);
+  });
+
+  it('VISOR_MAPA_3D_HTML es 100 % offline, válido y sin </script> sin escapar', () => {
+    expect(VISOR_MAPA_3D_HTML).toContain('<!DOCTYPE html>');
+    const urls = VISOR_MAPA_3D_HTML.match(/https?:\/\/[^\s"'`)\\]+/gi) ?? [];
+    const urlsExternas = urls.filter((u) => !u.startsWith('http://www.w3.org/'));
+    expect(urlsExternas).toEqual([]);
+    const inicioScript = VISOR_MAPA_3D_HTML.indexOf('<script>');
+    const finScript = VISOR_MAPA_3D_HTML.lastIndexOf('</script>');
+    expect(inicioScript).toBeGreaterThan(0);
+    expect(finScript).toBeGreaterThan(inicioScript);
+    const cuerpoJs = VISOR_MAPA_3D_HTML.slice(inicioScript + 8, finScript);
+    expect(cuerpoJs).not.toMatch(/<\/script/i);
+    expect(cuerpoJs.length).toBeGreaterThan(50_000);
+  });
+});

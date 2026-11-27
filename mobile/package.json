@@ -17,7 +17,9 @@
     "lint": "eslint .",
     "test": "jest",
     "pensum:gen": "node scripts/generar-pensum.mjs",
-    "pensum:check": "node scripts/generar-pensum.mjs --check"
+    "pensum:check": "node scripts/generar-pensum.mjs --check",
+    "mapa3d:gen": "node scripts/generar-mapa3d.mjs",
+    "mapa3d:check": "node scripts/generar-mapa3d.mjs --check"
   },
   "dependencies": {
     "@lodev09/react-native-true-sheet": "^4.0.1",
@@ -56,7 +58,9 @@
     "react-native-screens": "~4.26.0",
     "react-native-svg": "15.15.4",
     "react-native-web": "~0.21.0",
+    "react-native-webview": "^13.16.1",
     "react-native-worklets": "0.10.1",
+    "three": "^0.175.0",
     "zustand": "^5.0.2"
   },
   "devDependencies": {
@@ -64,7 +68,9 @@
     "@expo/ngrok": "^4.1.3",
     "@types/jest": "~29.5.14",
     "@types/react": "~19.2.2",
+    "@types/three": "^0.175.0",
     "eas-cli": "^25.3.0",
+    "esbuild": "^0.25.0",
     "eslint": "^10.8.1",
     "eslint-config-expo": "~57.0.2",
     "jest": "^29.7.0",
