@@ -49,7 +49,6 @@ const PABELLONES_BASE: readonly PabellonBase[] = [
   { rect: [307, 613, 400, 695], pisos: 1 },
   { rect: [404, 580, 483, 695], pisos: 1 },
   { rect: [511, 577, 617, 635], pisos: 3, escalera: [617, 592, 624, 620] },
-  { rect: [452, 698, 567, 737], pisos: 2 },
 ];
 
 const QUEBRADA: readonly Punto[] = [
@@ -157,6 +156,22 @@ const POLIGONO_MURO_GALERIA: Readonly<Record<string, readonly Punto[]>> = {
     [315, 361],
     [282, 361],
   ],
+  innovar: [
+    [452, 698],
+    [492, 698],
+    [492, 714],
+    [510, 714],
+    [510, 720],
+    [452, 720],
+  ],
+  pev: [
+    [510, 714],
+    [552, 714],
+    [552, 698],
+    [567, 698],
+    [567, 720],
+    [510, 720],
+  ],
 };
 
 const ALTURA_MURO_PERSONALIZADA: Readonly<Record<string, number>> = {
@@ -165,6 +180,14 @@ const ALTURA_MURO_PERSONALIZADA: Readonly<Record<string, number>> = {
   'servicio-comunitario': 3.75,
   'centro-idiomas': 3.75,
 };
+
+const COLOR_MURO_PERSONALIZADO: Readonly<Record<string, string>> = {
+  innovar: '#B39872',
+  pev: '#B39872',
+  'consejo-superior': '#B39872',
+};
+
+const SIN_ZOCALO_AZUL = new Set(['innovar', 'pev', 'consejo-superior']);
 
 export interface RegistroLugarMesh {
   lugar: Lugar;
@@ -309,19 +332,24 @@ export function construirBaseCampus(
     }
 
     const poligonoMuro = POLIGONO_MURO_GALERIA[lugar.id] ?? lugar.poligono;
+    const colorMuro = COLOR_MURO_PERSONALIZADO[lugar.id] ?? COLOR_ESTUCO;
+    const sinZocalo = SIN_ZOCALO_AZUL.has(lugar.id);
 
-    const zocalo = crearExtrusionPoligono(poligonoMuro, 0, 0.66, mat.zocalo);
-    zocalo.userData.esZocalo = true;
-    grupo.add(zocalo);
+    if (!sinZocalo) {
+      const zocalo = crearExtrusionPoligono(poligonoMuro, 0, 0.66, mat.zocalo);
+      zocalo.userData.esZocalo = true;
+      grupo.add(zocalo);
+    }
 
     const materialBase = new THREE.MeshStandardMaterial({
-      color: COLOR_ESTUCO,
+      color: colorMuro,
       roughness: 0.84,
     });
-    const mallaBase = crearExtrusionPoligono(poligonoMuro, 0.66, Math.max(0.5, h - 0.66), materialBase);
+    const baseY = sinZocalo ? 0 : 0.66;
+    const mallaBase = crearExtrusionPoligono(poligonoMuro, baseY, Math.max(0.5, h - baseY), materialBase);
     mallaBase.userData.lugarId = lugar.id;
     grupo.add(mallaBase);
-    registros.push({ lugar, mallaBase, materialBase, colorNormal: COLOR_ESTUCO });
+    registros.push({ lugar, mallaBase, materialBase, colorNormal: colorMuro });
     mallasInteractivas.push(mallaBase);
   }
 

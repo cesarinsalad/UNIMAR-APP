@@ -21,6 +21,7 @@ import {
   tier3DDe,
 } from './constantes';
 import { construirBaseCampus } from './edificiosBase';
+import { construirInnovarPev } from './innovarPev';
 import {
   crearArbustoLowPoly,
   crearBancaParque,
@@ -238,6 +239,7 @@ describe('motor 3D Three.js offline', () => {
     const aulaAbierta = construirAulaAbierta(mat, (o) => techos.push(o));
     const copiadoBanos = construirCopiadoBanos(mat, (o) => techos.push(o));
     const bibliotecaRectorado = construirBibliotecaRectorado(mat, (o) => techos.push(o));
+    const innovarPev = construirInnovarPev(mat, (o) => techos.push(o));
 
     expect(base.registros).toHaveLength(LUGARES.length);
     expect(base.mallasInteractivas).toHaveLength(LUGARES.length);
@@ -248,6 +250,21 @@ describe('motor 3D Three.js offline', () => {
     expect(verificarGeometriaFinita(aulaAbierta)).toBeGreaterThan(40);
     expect(verificarGeometriaFinita(copiadoBanos)).toBeGreaterThan(45);
     expect(verificarGeometriaFinita(bibliotecaRectorado)).toBeGreaterThan(60);
+    expect(verificarGeometriaFinita(innovarPev)).toBeGreaterThan(45);
+
+    // INNOVAR/PEV/Consejo Superior: 2 pisos en piedra arenisca, loggia abierta y techo > 9 m
+    innovarPev.updateMatrixWorld(true);
+    const techoInnovar = innovarPev.getObjectByName('techo-innovar-pev');
+    expect(techoInnovar).toBeDefined();
+    expect(techos).toContain(techoInnovar);
+    expect(new THREE.Box3().setFromObject(techoInnovar!).max.y).toBeGreaterThan(9.0);
+    expect(innovarPev.getObjectByName('loggia-innovar-pev')).toBeDefined();
+    expect(innovarPev.getObjectByName('fachada-piedra-innovar')).toBeDefined();
+    for (const id of ['innovar', 'pev', 'consejo-superior'] as const) {
+      const reg = base.registros.find((r) => r.lugar.id === id)!;
+      expect(reg.colorNormal).toBe('#B39872');
+      expect(new THREE.Box3().setFromObject(reg.mallaBase).max.y).toBeGreaterThan(7.5);
+    }
 
     // Biblioteca/Idiomas/Serv. Comunitario (1 piso) vs Rectorado/Uniradio (2 pisos + escalera este)
     bibliotecaRectorado.updateMatrixWorld(true);
