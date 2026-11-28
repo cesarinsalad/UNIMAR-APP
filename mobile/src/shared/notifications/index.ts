@@ -8,16 +8,12 @@ import { emitirTapNotificacion, guardarRutaPendiente } from './pendingLink';
 import { rutaParaNotificacion } from './rutas';
 
 Notifications.setNotificationHandler({
-  handleNotification: async (notification) => {
-    const data = notification.request.content.data as PushDataPayload | undefined;
-    const esAlertaUrgente = data?.tipo === 'ALERTA_URGENTE';
-    return {
-      shouldShowBanner: true,
-      shouldShowList: true,
-      shouldPlaySound: esAlertaUrgente,
-      shouldSetBadge: true,
-    };
-  },
+  handleNotification: async () => ({
+    shouldShowBanner: true,
+    shouldShowList: true,
+    shouldPlaySound: true,
+    shouldSetBadge: true,
+  }),
 });
 
 export { rutaParaNotificacion } from './rutas';
