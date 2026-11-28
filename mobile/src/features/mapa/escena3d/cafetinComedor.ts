@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 import type { Punto } from '../types';
-import { COLOR_GRAVILLA, aMundo } from './constantes';
+import { COLOR_CAICO, COLOR_GRAVILLA, aMundo } from './constantes';
 import {
   crearArbolRealista,
   crearArbustoLowPoly,
@@ -133,6 +133,121 @@ function crearTinajaBarro(x: number, y: number, yBase: number, escala: number, m
   return g;
 }
 
+function crearChuruataMesa(
+  x: number,
+  y: number,
+  yBase: number,
+  rotY: number,
+  mats: {
+    zocalo: THREE.Material;
+    piedra: THREE.Material;
+    poste: THREE.Material;
+    madera: THREE.Material;
+    paja: THREE.Material;
+    pajaOscura: THREE.Material;
+    pajaSombra: THREE.Material;
+    tablero: THREE.Material;
+    pata: THREE.Material;
+  },
+): THREE.Group {
+  const g = new THREE.Group();
+  const [wx, wz] = aMundo(x, y);
+  g.position.set(wx, yBase, wz);
+  g.rotation.y = rotY;
+
+  const coordPostes: readonly [number, number][] = [
+    [-1.35, -1.35],
+    [1.35, -1.35],
+    [1.35, 1.35],
+    [-1.35, 1.35],
+  ];
+  for (const [px, pz] of coordPostes) {
+    const pedestal = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.28, 0.32), mats.zocalo);
+    pedestal.position.set(px, 0.14, pz);
+    pedestal.castShadow = true;
+    pedestal.receiveShadow = true;
+    g.add(pedestal);
+
+    for (let i = 0; i < 3; i++) {
+      const ang = (i / 3) * Math.PI * 2 + (px + pz) * 0.4;
+      const piedrita = new THREE.Mesh(new THREE.IcosahedronGeometry(0.15, 0), mats.piedra);
+      piedrita.position.set(px + Math.cos(ang) * 0.22, 0.08, pz + Math.sin(ang) * 0.22);
+      piedrita.rotation.y = ang;
+      piedrita.castShadow = true;
+      g.add(piedrita);
+    }
+
+    const poste = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.075, 2.38, 6), mats.poste);
+    poste.position.set(px, 1.47, pz);
+    poste.castShadow = true;
+    poste.receiveShadow = true;
+    g.add(poste);
+  }
+
+  for (const pz of [-1.35, 1.35]) {
+    const vigaX = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.1, 0.09), mats.madera);
+    vigaX.position.set(0, 2.62, pz);
+    vigaX.castShadow = true;
+    g.add(vigaX);
+  }
+  for (const px of [-1.35, 1.35]) {
+    const vigaZ = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.1, 2.8), mats.madera);
+    vigaZ.position.set(px, 2.62, 0);
+    vigaZ.castShadow = true;
+    g.add(vigaZ);
+  }
+
+  const faldon = new THREE.Mesh(new THREE.ConeGeometry(2.55, 0.78, 8), mats.pajaOscura);
+  faldon.position.y = 2.86;
+  faldon.castShadow = true;
+  faldon.receiveShadow = true;
+
+  const conoPrincipal = new THREE.Mesh(new THREE.ConeGeometry(2.38, 1.35, 8), mats.paja);
+  conoPrincipal.position.y = 3.36;
+  conoPrincipal.rotation.y = Math.PI / 8;
+  conoPrincipal.castShadow = true;
+  conoPrincipal.receiveShadow = true;
+
+  const remate = new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.36, 8), mats.pajaOscura);
+  remate.position.y = 4.12;
+  remate.castShadow = true;
+
+  const cieloRaso = new THREE.Mesh(new THREE.CircleGeometry(2.35, 8), mats.pajaSombra);
+  cieloRaso.position.y = 2.52;
+  cieloRaso.rotation.x = Math.PI / 2;
+  cieloRaso.receiveShadow = true;
+
+  g.add(faldon, conoPrincipal, remate, cieloRaso);
+
+  const pedestalMesa = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.17, 0.74, 8), mats.zocalo);
+  pedestalMesa.position.y = 0.37;
+  pedestalMesa.castShadow = true;
+  pedestalMesa.receiveShadow = true;
+
+  const tablero = new THREE.Mesh(new THREE.CylinderGeometry(0.66, 0.66, 0.08, 8), mats.tablero);
+  tablero.position.y = 0.76;
+  tablero.castShadow = true;
+  tablero.receiveShadow = true;
+  g.add(pedestalMesa, tablero);
+
+  for (const bz of [-0.92, 0.92]) {
+    const asiento = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.07, 0.26), mats.tablero);
+    asiento.position.set(0, 0.44, bz);
+    asiento.castShadow = true;
+    asiento.receiveShadow = true;
+    g.add(asiento);
+
+    for (const px of [-0.32, 0.32]) {
+      const pata = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.42, 0.2), mats.pata);
+      pata.position.set(px, 0.21, bz);
+      pata.castShadow = true;
+      g.add(pata);
+    }
+  }
+
+  return g;
+}
+
 /**
  * Esculpe el complejo completo del Cafetín grande, Comedor, Baños y plaza de mesas:
  * - `muro-25-aniversario`: muro conmemorativo frente al pasillo hacia el puente (Foto 4).
@@ -161,6 +276,11 @@ export function construirCafetinComedor(
   const concretoPisoMat = new THREE.MeshLambertMaterial({ color: '#DFD6C3' });
   const farolFocoMat = new THREE.MeshLambertMaterial({ color: '#FFF7D6' });
   const trinitariaMat = new THREE.MeshLambertMaterial({ color: '#C42D7A' });
+  const caicoMat = new THREE.MeshLambertMaterial({ color: COLOR_CAICO });
+  const arbustoRojizoMat = new THREE.MeshLambertMaterial({ color: '#6E2D38' });
+  const pajaChuruataMat = new THREE.MeshLambertMaterial({ color: '#7D6340' });
+  const pajaOscuraMat = new THREE.MeshLambertMaterial({ color: '#5F4A2F' });
+  const pajaSombraMat = new THREE.MeshLambertMaterial({ color: '#3B2E1F' });
 
   // =========================================================================
   // 1. MURO Y JARDÍN FRONTAL (`288..324, 458.5..464.0`, SIN TAPAR VENTANA/PUERTA)
@@ -343,11 +463,8 @@ export function construirCafetinComedor(
   registrarTechoColonial(techoCafetin);
   grupo.add(techoCafetin);
 
-  // Farol colonial con pedestal azul en la esquina sureste del Cafetín (sin palmeras en el frente)
-  cafetinGrupo.add(
-    crearArbustoLowPoly(343, 559, 2.4, mat.copaClara),
-    crearCajaPlanta(343, 557, 346, 560, 0, 0.42, mat.zocalo),
-  );
+  // Farol colonial con pedestal azul en la esquina sureste del Cafetín (sin arbusto que estorbe el paso)
+  cafetinGrupo.add(crearCajaPlanta(343, 557, 346, 560, 0, 0.42, mat.zocalo));
   const [wxFar, wzFar] = aMundo(344.5, 558.5);
   cafetinGrupo.add(
     crearBarraEntre([wxFar, 0.42, wzFar], [wxFar, 3.3, wzFar], 0.075, aceroPosteMat, true),
@@ -458,8 +575,152 @@ export function construirCafetinComedor(
     crearArbolRealista(262, 582, 11, 'frondoso', 100, mat),
     crearArbolRealista(288, 674, 11, 'frondoso', 101, mat),
   );
+  // =========================================================================
+  // 6. JARDÍN DISTRIBUIDOR DE CAMINOS AL FRENTE ESTE DEL CAFETÍN (FOTO 1 IZQ.)
+  // =========================================================================
+  const jardinDistribuidorGrupo = new THREE.Group();
+  jardinDistribuidorGrupo.name = 'jardin-distribuidor-cafetin';
+
+  jardinDistribuidorGrupo.add(
+    crearExtrusionPoligono(
+      [
+        [342, 543],
+        [357, 543],
+        [353, 550],
+        [357, 561.5],
+        [346, 561.5],
+        [342, 555],
+      ],
+      0,
+      0.05,
+      concretoPisoMat,
+    ),
+    crearExtrusionPoligono(
+      [
+        [375, 543],
+        [392, 543],
+        [392, 561.5],
+        [373, 561.5],
+        [377, 553],
+      ],
+      0,
+      0.05,
+      concretoPisoMat,
+    ),
+    // Franjas transversales de ladrillo/caico sobre las aceras de acceso
+    crearCajaPlanta(345.0, 524, 346.2, 542, 0.05, 0.008, caicoMat),
+    crearCajaPlanta(350.0, 524, 351.2, 542, 0.05, 0.008, caicoMat),
+    crearCajaPlanta(348.5, 546, 350.0, 559, 0.05, 0.008, caicoMat),
+    crearCajaPlanta(381.0, 545, 382.2, 560, 0.05, 0.008, caicoMat),
+    // Isla ajardinada redondeada con borde de grama y cama interior de gravilla
+    crearExtrusionPoligono(
+      [
+        [354.5, 549.5],
+        [357.5, 545],
+        [364, 544],
+        [371.5, 545.5],
+        [375.5, 550.5],
+        [374.5, 557],
+        [369, 560],
+        [360, 560],
+        [355, 556],
+      ],
+      0,
+      0.06,
+      mat.copaClara,
+    ),
+    crearExtrusionPoligono(
+      [
+        [357, 550],
+        [359.5, 546.8],
+        [364.5, 546],
+        [370, 547.2],
+        [373, 551],
+        [372, 555.5],
+        [368, 558],
+        [361.5, 558],
+        [357.5, 554.5],
+      ],
+      0.06,
+      0.025,
+      gravillaPlazaMat,
+    ),
+    crearPiedraLowPoly(358, 555.5, 0.9, 0.06, 311, piedraOscuraMat),
+    crearPiedraLowPoly(362, 558, 1.0, 0.06, 312, piedraOscuraMat),
+    crearPiedraLowPoly(368.5, 557.8, 0.9, 0.06, 313, piedraOscuraMat),
+    crearPiedraLowPoly(372.8, 553, 1.0, 0.06, 314, piedraOscuraMat),
+    crearPiedraLowPoly(371, 547.2, 0.85, 0.06, 315, piedraOscuraMat),
+    crearPiedraLowPoly(360, 546.8, 0.9, 0.06, 316, piedraOscuraMat),
+    crearArbolRealista(362.5, 552.5, 7.5, 'palmera', 110, mat),
+    crearArbolRealista(366, 551, 8, 'palmera', 111, mat),
+    crearArbolRealista(364.5, 548.5, 7.5, 'palmera', 112, mat),
+    crearArbustoLowPoly(368.5, 549.5, 2.2, mat.copaBrillante),
+    crearArbustoLowPoly(362, 547.5, 1.8, arbustoRojizoMat),
+    crearArbustoLowPoly(371, 555, 1.5, mat.copaClara),
+    crearCajaPlanta(374.5, 558, 376.5, 560, 0, 0.42, mat.zocalo),
+  );
+  const [wxFarJ, wzFarJ] = aMundo(375.5, 559);
+  const lampJardin = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.13, 7), farolFocoMat);
+  lampJardin.position.set(wxFarJ, 3.22, wzFarJ + 0.28);
+  jardinDistribuidorGrupo.add(
+    crearBarraEntre([wxFarJ, 0.42, wzFarJ], [wxFarJ, 3.25, wzFarJ], 0.065, aceroPosteMat, true),
+    crearBarraEntre([wxFarJ, 3.22, wzFarJ], [wxFarJ, 3.34, wzFarJ + 0.28], 0.035, aceroPosteMat),
+    lampJardin,
+  );
+
+  // =========================================================================
+  // 7. DOS CHURUATAS CON MESAS PEQUEÑAS FRENTE AL CAFETÍN (FOTO 1 DER.)
+  // =========================================================================
+  const churuatasGrupo = new THREE.Group();
+  churuatasGrupo.name = 'churuatas-cafetin';
+
+  churuatasGrupo.add(
+    crearExtrusionPoligono(
+      [
+        [354, 580],
+        [357, 577.5],
+        [394, 577.5],
+        [397, 580],
+        [397, 609.5],
+        [394, 612],
+        [357, 612],
+        [354, 609.5],
+      ],
+      0,
+      0.045,
+      gravillaPlazaMat,
+    ),
+    crearChuruataMesa(365, 594, 0.045, 0.08, {
+      zocalo: mat.zocalo,
+      piedra: piedraOscuraMat,
+      poste: aceroPosteMat,
+      madera: mat.madera,
+      paja: pajaChuruataMat,
+      pajaOscura: pajaOscuraMat,
+      pajaSombra: pajaSombraMat,
+      tablero: mesaOscuraMat,
+      pata: pataMesaMat,
+    }),
+    crearChuruataMesa(386, 596, 0.045, -0.1, {
+      zocalo: mat.zocalo,
+      piedra: piedraOscuraMat,
+      poste: aceroPosteMat,
+      madera: mat.madera,
+      paja: pajaChuruataMat,
+      pajaOscura: pajaOscuraMat,
+      pajaSombra: pajaSombraMat,
+      tablero: mesaOscuraMat,
+      pata: pataMesaMat,
+    }),
+    crearArbustoLowPoly(375.5, 581, 2.2, mat.copaBrillante),
+    crearArbustoLowPoly(357, 608, 2.0, mat.copaClara),
+    crearArbustoLowPoly(394, 607, 2.2, mat.copaOscura),
+  );
+
   grupo.add(
     plazaMesasGrupo,
+    jardinDistribuidorGrupo,
+    churuatasGrupo,
     // Vegetación discreta en la plaza norte
     crearArbolRealista(310, 398, 10, 'palmera', 102, mat),
     crearArbolRealista(348, 412, 10, 'palmera', 103, mat),

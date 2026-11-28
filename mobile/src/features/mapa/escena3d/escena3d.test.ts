@@ -274,6 +274,8 @@ describe('motor 3D Three.js offline', () => {
     const banosComObj = cafetinComedor.getObjectByName('banos-comedor-bloque');
     const techoBanObj = cafetinComedor.getObjectByName('techo-banos-comedor');
     const plazaMesasObj = cafetinComedor.getObjectByName('plaza-mesas-cafetin');
+    const jardinDistObj = cafetinComedor.getObjectByName('jardin-distribuidor-cafetin');
+    const churuatasObj = cafetinComedor.getObjectByName('churuatas-cafetin');
     expect(muro25Obj).toBeDefined();
     expect(comedorObj).toBeDefined();
     expect(techoComObj).toBeDefined();
@@ -282,6 +284,8 @@ describe('motor 3D Three.js offline', () => {
     expect(banosComObj).toBeDefined();
     expect(techoBanObj).toBeDefined();
     expect(plazaMesasObj).toBeDefined();
+    expect(jardinDistObj).toBeDefined();
+    expect(churuatasObj).toBeDefined();
     expect(techos).toContain(techoComObj);
     expect(techos).toContain(techoCafObj);
     expect(techos).toContain(techoBanObj);
@@ -292,10 +296,14 @@ describe('motor 3D Three.js offline', () => {
     const boxTechoCaf = new THREE.Box3().setFromObject(techoCafObj!);
     const boxBanosCom = new THREE.Box3().setFromObject(banosComObj!);
     const boxCafetinBase = new THREE.Box3().setFromObject(regCafetin.mallaBase);
+    const boxJardinDist = new THREE.Box3().setFromObject(jardinDistObj!);
+    const boxChuruatas = new THREE.Box3().setFromObject(churuatasObj!);
     expect(boxMuro25.max.z).toBeLessThan(boxComedor.min.z + 2);
     expect(boxBanosCom.min.x).toBeGreaterThan(boxComedor.max.x);
     expect(boxTechoCaf.min.z).toBeGreaterThanOrEqual(boxComedor.max.z - 2.0);
     expect(boxBanosCom.max.z).toBeLessThanOrEqual(boxCafetinBase.min.z + 2.0);
+    expect(boxJardinDist.min.x).toBeGreaterThanOrEqual(boxCafetinBase.max.x - 1);
+    expect(boxChuruatas.min.x).toBeGreaterThan(boxCafetinBase.max.x);
 
     // Puente sobre la quebrada + complejo de Canchas (exterior, calistenia, techada, gradas, oficina/duchas)
     puenteCanchas.updateMatrixWorld(true);
@@ -364,6 +372,8 @@ describe('motor 3D Three.js offline', () => {
     const boxPlazaMesas = new THREE.Box3().setFromObject(plazaMesasObj!);
     expect(boxPlazaMesas.max.z).toBeGreaterThan(maxZCafetin + 8.0);
     expect(boxPlazaMesas.min.x).toBeLessThan(boxViceBase.min.x);
+    expect(boxChuruatas.min.z).toBeGreaterThan(maxZCafetin);
+    expect(boxChuruatas.max.z).toBeLessThan(boxViceBase.min.z);
     const regInnovar = base.registros.find((r) => r.lugar.id === 'innovar')!;
     const boxInnovar = new THREE.Box3().setFromObject(regInnovar.mallaBase);
     const regAulaExt = base.registros.find((r) => r.lugar.id === 'aula-extension')!;
