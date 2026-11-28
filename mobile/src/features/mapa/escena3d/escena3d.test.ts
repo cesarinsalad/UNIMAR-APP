@@ -9,6 +9,7 @@ import { construirBloqueA01 } from './bloqueA01';
 import { construirBloqueA24 } from './bloqueA24';
 import { construirBloqueA30 } from './bloqueA30';
 import { construirBloqueLabs356 } from './bloqueLabs356';
+import { construirBloqueSalaConf1 } from './bloqueSalaConf1';
 import { construirCafetinComedor } from './cafetinComedor';
 import { construirCopiadoBanos } from './copiadoBanos';
 import {
@@ -258,6 +259,7 @@ describe('motor 3D Three.js offline', () => {
     const bloqueA30 = construirBloqueA30(mat, (o) => techos.push(o));
     const bloqueA24 = construirBloqueA24(mat, (o) => techos.push(o));
     const bloqueLabs356 = construirBloqueLabs356(mat, (o) => techos.push(o));
+    const bloqueSalaConf1 = construirBloqueSalaConf1(mat, (o) => techos.push(o));
 
     expect(base.registros).toHaveLength(LUGARES.length);
     expect(base.mallasInteractivas).toHaveLength(LUGARES.length);
@@ -278,6 +280,22 @@ describe('motor 3D Three.js offline', () => {
     expect(verificarGeometriaFinita(bloqueA30)).toBeGreaterThan(100);
     expect(verificarGeometriaFinita(bloqueA24)).toBeGreaterThan(80);
     expect(verificarGeometriaFinita(bloqueLabs356)).toBeGreaterThan(100);
+    expect(verificarGeometriaFinita(bloqueSalaConf1)).toBeGreaterThan(100);
+
+    // Bloque Sala de Conferencias 1, A-22, A-23 y Salón de Dibujo: pasillo central entre alas
+    bloqueSalaConf1.updateMatrixWorld(true);
+    const techoSC1 = bloqueSalaConf1.getObjectByName('techo-sala-conf-1');
+    const fachadaSC1 = bloqueSalaConf1.getObjectByName('fachada-sala-conf-1');
+    const jardinSC1 = bloqueSalaConf1.getObjectByName('jardin-sala-conf-1');
+    expect(techoSC1).toBeDefined();
+    expect(techos).toContain(techoSC1);
+    expect(fachadaSC1).toBeDefined();
+    expect(jardinSC1).toBeDefined();
+    const regSC1 = base.registros.find((r) => r.lugar.id === 'sala-conferencias-1')!;
+    const regA22 = base.registros.find((r) => r.lugar.id === 'a-22')!;
+    const boxSC1 = new THREE.Box3().setFromObject(regSC1.mallaBase);
+    const boxA22 = new THREE.Box3().setFromObject(regA22.mallaBase);
+    expect(boxSC1.max.x).toBeLessThan(boxA22.min.x - 3.0);
 
     // Bloque Labs 3, 5/6 y Aulas 27..29: cuerpo central Lab. 5/6 de 2 pisos y alas de 1 piso
     bloqueLabs356.updateMatrixWorld(true);

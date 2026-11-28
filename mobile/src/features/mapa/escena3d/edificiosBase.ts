@@ -32,7 +32,6 @@ interface PabellonBase {
 
 /** Pabellones restantes (Sectores 2–8) en estilo low-poly cálido. */
 const PABELLONES_BASE: readonly PabellonBase[] = [
-  { rect: [588, 106, 683, 248], pisos: 1 },
   { rect: [525, 400, 667, 466], pisos: 1, emblematico: true },
   { rect: [525, 482, 667, 561], pisos: 2, escalera: [667, 504, 674, 532] },
   // Franja sur: bloques restantes aún sin modelado propio
@@ -235,6 +234,20 @@ const POLIGONO_MURO_GALERIA: Readonly<Record<string, readonly Punto[]>> = {
     [488, 96],
     [465, 96],
   ],
+  'sala-conferencias-1': [
+    [588, 175],
+    [626, 175],
+    [626, 248],
+    [588, 248],
+  ],
+  'a-22': [
+    [642, 175],
+    [683, 175],
+    [683, 248],
+    [652, 248],
+    [652, 238],
+    [642, 238],
+  ],
 };
 
 const ALTURA_MURO_PERSONALIZADA: Readonly<Record<string, number>> = {
@@ -271,6 +284,10 @@ const ALTURA_MURO_PERSONALIZADA: Readonly<Record<string, number>> = {
   'a-28': 3.65,
   'lab-5-6': 6.95,
   'a-27': 3.65,
+  'salon-dibujo': 3.65,
+  'a-23': 3.65,
+  'sala-conferencias-1': 3.65,
+  'a-22': 3.65,
 };
 
 const COLOR_MURO_PERSONALIZADO: Readonly<Record<string, string>> = {

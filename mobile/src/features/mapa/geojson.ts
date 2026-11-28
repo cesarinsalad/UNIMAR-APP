@@ -519,7 +519,9 @@ const PABELLONES: readonly Pabellon[] = [
   { rect: [411, 117, 458, 212], pisos: 1, estilo: 'colonial' },
   { rect: [458, 117, 519, 167], pisos: 1, estilo: 'colonial' },
   { rect: [519, 117, 566, 212], pisos: 1, estilo: 'colonial' },
-  { rect: [588, 106, 683, 248], pisos: 1, estilo: 'colonial' },
+  { rect: [588, 106, 683, 175], pisos: 1, estilo: 'colonial' },
+  { rect: [588, 175, 626, 248], pisos: 1, estilo: 'colonial' },
+  { rect: [642, 175, 683, 248], pisos: 1, estilo: 'colonial' },
   // Contabilidad (teja dos aguas) + Administración (techo plano gris con parapeto y A/C, foto 4)
   { rect: [703, 106, 805, 186], pisos: 1, estilo: 'colonial-hito', alero: { e: 0 } },
   { rect: [805, 106, 888, 186], pisos: 1, estilo: 'administracion' },
