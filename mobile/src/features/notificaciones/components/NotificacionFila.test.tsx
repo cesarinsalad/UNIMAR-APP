@@ -138,6 +138,27 @@ describe('NotificacionFila', () => {
     expect(json).not.toContain(PALETA_ESTADO_PUBLICACION.DEVUELTO.bgLight);
   });
 
+  it('firma el aviso de decanato distinto del comunicado', () => {
+    const { arbol } = montar({
+      notificacion: makeNotificacion({
+        tipo: 'COMUNICADO_PUBLICADO',
+        rolDestino: 'ESTUDIANTE',
+      }),
+    });
+    expect(JSON.stringify(arbol.toJSON())).toContain('Aviso de decanato');
+  });
+
+  it('firma el comunicado devuelto con lenguaje de ajuste', () => {
+    const { arbol } = montar({
+      notificacion: makeNotificacion({
+        tipo: 'COMUNICADO_RECHAZADO',
+        titulo: 'Tu comunicado necesita un ajuste',
+        cuerpo: 'Falta el enlace de inscripción',
+      }),
+    });
+    expect(JSON.stringify(arbol.toJSON())).toContain('Comunicado devuelto');
+  });
+
   it('usa presentación de fallback cuando llega un tipo desconocido del BFF', () => {
     const { arbol } = montar({
       notificacion: makeNotificacion({

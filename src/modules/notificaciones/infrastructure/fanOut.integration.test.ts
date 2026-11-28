@@ -233,7 +233,7 @@ describe.skipIf(!RUN_DB_TESTS)('FanOut segmentación 3 niveles (PostgreSQL + RLS
         'sis5',
         'sisEgr',
       ]);
-      expect(res.titulos).toEqual(['Nuevo comunicado publicado']);
+      expect(res.titulos).toEqual(['Hay un comunicado nuevo para ti']);
     });
   });
 
@@ -366,7 +366,7 @@ describe.skipIf(!RUN_DB_TESTS)('FanOut segmentación 3 niveles (PostgreSQL + RLS
 
       const res = await receptoresEnCohorte(c, cohorte, comId);
       expect(res.claves).toEqual(['sis12', 'sisEgr']);
-      expect(res.titulos).toEqual(['Nuevo comunicado publicado']);
+      expect(res.titulos).toEqual(['Hay un comunicado nuevo para ti']);
     });
   });
 
@@ -405,11 +405,11 @@ describe.skipIf(!RUN_DB_TESTS)('FanOut segmentación 3 niveles (PostgreSQL + RLS
 
       const resDec = await receptoresEnCohorte(c, cohorte, avisoDec);
       expect(resDec.claves).toEqual(['ind12', 'sis12', 'sis5', 'sisEgr']);
-      expect(resDec.titulos).toEqual(['Nuevo aviso de decanato']);
+      expect(resDec.titulos).toEqual(['Tu decanato tiene un aviso']);
 
       const res3 = await receptoresEnCohorte(c, cohorte, aviso3Niv);
       expect(res3.claves).toEqual(['sis12', 'sisEgr']);
-      expect(res3.titulos).toEqual(['Nuevo aviso de decanato']);
+      expect(res3.titulos).toEqual(['Tu decanato tiene un aviso']);
     });
   });
 

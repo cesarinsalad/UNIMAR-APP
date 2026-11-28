@@ -29,8 +29,8 @@ export class FanOutNotaPublicada {
   ) {}
 
   async manejar(evento: EventoNotaPublicada): Promise<TrabajoPostCommit | null> {
-    const titulo = `Nueva nota publicada: ${evento.materiaNombre}`;
-    const cuerpo = `Tu nota en ${evento.materiaNombre} (${evento.periodo}) es ${evento.nota}`;
+    const titulo = `Ya tienes tu nota de ${evento.materiaNombre}`;
+    const cuerpo = `Tu nota del periodo ${evento.periodo} es ${evento.nota} de 20`;
 
     await this.notificacionRepo.crearMasivo(evento.tx, {
       usuarioIds: [evento.usuarioId],

@@ -280,7 +280,7 @@ describe('FanOutComunicadoPublicado', () => {
       rolDestino: Role | null;
     };
     expect(args.usuarioIds).toEqual(['u2']);
-    expect(args.titulo).toBe('Nuevo aviso de decanato');
+    expect(args.titulo).toBe('Tu decanato tiene un aviso');
     expect(args.rolDestino).toBe('ESTUDIANTE');
 
     await job!();
@@ -340,7 +340,7 @@ describe('FanOutComunicadoPublicado', () => {
     const mensajes = enviar.mock.calls[0]![0] as PushMensaje[];
     expect(mensajes.map((m) => m.to)).toEqual(['tok-1', 'tok-2']);
     expect(mensajes[0]).toMatchObject({
-      title: 'Nuevo comunicado publicado',
+      title: 'Hay un comunicado nuevo para ti',
       body: 'Titulo',
       data: { tipo: 'COMUNICADO_PUBLICADO', referencia_id: 'com-id' },
     });
@@ -532,7 +532,7 @@ describe('FanOutComunicadoRechazado', () => {
     const mensajes = enviar.mock.calls[0]![0] as PushMensaje[];
     expect(mensajes.map((m) => m.to)).toEqual(['tok-a']);
     expect(mensajes[0]).toMatchObject({
-      title: 'Comunicado rechazado',
+      title: 'Tu comunicado necesita un ajuste',
       body: 'ajusta el título',
       data: {
         tipo: 'COMUNICADO_RECHAZADO',
@@ -563,8 +563,8 @@ describe('FanOutNotaPublicada', () => {
     expect(crearMasivo).toHaveBeenCalledWith(expect.anything(), {
       usuarioIds: ['est-1'],
       tipo: 'NOTA_PUBLICADA',
-      titulo: 'Nueva nota publicada: Sistemas Distribuidos',
-      cuerpo: 'Tu nota en Sistemas Distribuidos (2026-3) es 19',
+      titulo: 'Ya tienes tu nota de Sistemas Distribuidos',
+      cuerpo: 'Tu nota del periodo 2026-3 es 19 de 20',
       referenciaId: 'mat-1',
       rolDestino: 'ESTUDIANTE',
     });

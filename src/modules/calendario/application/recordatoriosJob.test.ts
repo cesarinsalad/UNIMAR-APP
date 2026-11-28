@@ -86,20 +86,20 @@ function makeDeps(pendientes: RecordatorioPendiente[] = []) {
 describe('textoRecordatorio', () => {
   it('devuelve los cuerpos esperados para las 4 combinaciones de diaCompleto × hito', () => {
     expect(textoRecordatorio({ titulo: 'Parcial', diaCompleto: false }, 'DIA_ANTES')).toEqual({
-      titulo: 'Recordatorio: Parcial',
-      cuerpo: 'El evento comienza mañana',
+      titulo: 'Un recordatorio: Parcial',
+      cuerpo: 'Empieza mañana',
     });
     expect(textoRecordatorio({ titulo: 'Parcial', diaCompleto: false }, 'PROXIMO')).toEqual({
-      titulo: 'Recordatorio: Parcial',
-      cuerpo: 'El evento comienza en 2 horas',
+      titulo: 'Un recordatorio: Parcial',
+      cuerpo: 'Empieza en 2 horas',
     });
     expect(textoRecordatorio({ titulo: 'Feriado', diaCompleto: true }, 'DIA_ANTES')).toEqual({
-      titulo: 'Recordatorio: Feriado',
-      cuerpo: 'El evento es mañana',
+      titulo: 'Un recordatorio: Feriado',
+      cuerpo: 'Es mañana',
     });
     expect(textoRecordatorio({ titulo: 'Feriado', diaCompleto: true }, 'PROXIMO')).toEqual({
-      titulo: 'Recordatorio: Feriado',
-      cuerpo: 'El evento es hoy',
+      titulo: 'Un recordatorio: Feriado',
+      cuerpo: 'Es hoy',
     });
   });
 });
@@ -145,22 +145,22 @@ describe('RecordatoriosJob', () => {
     expect(spies.crearMasivo).toHaveBeenNthCalledWith(1, fakeTx, {
       usuarioIds: ['u-1', 'u-2'],
       tipo: 'EVENTO_RECORDATORIO',
-      titulo: 'Recordatorio: Charla IA',
-      cuerpo: 'El evento comienza mañana',
+      titulo: 'Un recordatorio: Charla IA',
+      cuerpo: 'Empieza mañana',
       referenciaId: 'evt-hora',
     });
     expect(spies.crearMasivo).toHaveBeenNthCalledWith(2, fakeTx, {
       usuarioIds: ['u-1', 'u-2'],
       tipo: 'EVENTO_RECORDATORIO',
-      titulo: 'Recordatorio: Charla IA',
-      cuerpo: 'El evento comienza en 2 horas',
+      titulo: 'Un recordatorio: Charla IA',
+      cuerpo: 'Empieza en 2 horas',
       referenciaId: 'evt-hora',
     });
     expect(spies.crearMasivo).toHaveBeenNthCalledWith(3, fakeTx, {
       usuarioIds: ['u-1', 'u-2'],
       tipo: 'EVENTO_RECORDATORIO',
-      titulo: 'Recordatorio: Día del Campus',
-      cuerpo: 'El evento es mañana',
+      titulo: 'Un recordatorio: Día del Campus',
+      cuerpo: 'Es mañana',
       referenciaId: 'evt-dia',
     });
 
@@ -168,14 +168,14 @@ describe('RecordatoriosJob', () => {
     expect(spies.enviar).toHaveBeenNthCalledWith(1, [
       {
         to: 'ExpoPushToken[u1]',
-        title: 'Recordatorio: Charla IA',
-        body: 'El evento comienza mañana',
+        title: 'Un recordatorio: Charla IA',
+        body: 'Empieza mañana',
         data: { tipo: 'EVENTO_RECORDATORIO', referencia_id: 'evt-hora' },
       },
       {
         to: 'ExpoPushToken[u2]',
-        title: 'Recordatorio: Charla IA',
-        body: 'El evento comienza mañana',
+        title: 'Un recordatorio: Charla IA',
+        body: 'Empieza mañana',
         data: { tipo: 'EVENTO_RECORDATORIO', referencia_id: 'evt-hora' },
       },
     ]);

@@ -71,7 +71,7 @@ export function NotificacionesList({
           icon={
             <WarningCircleIcon size={32} color={colors.status.danger} weight="regular" />
           }
-          title="No se pudo cargar la bandeja"
+          title="No pudimos cargar tus notificaciones"
           message="Inténtalo de nuevo en unos segundos."
           action={
             <ThemedButton
@@ -211,8 +211,8 @@ function BandejaVacia() {
   return (
     <EmptyState
       icon={<BellSlashIcon size={32} color={colors.text.secondary} weight="regular" />}
-      title="Sin novedades"
-      message="Cuando se publiquen comunicados o eventos de tu interés, aparecerán aquí."
+      title="Nada nuevo por ahora"
+      message="Cuando haya algo nuevo para ti, aparecerá aquí."
       action={
         <ThemedButton
           title="Ver noticias"
@@ -231,7 +231,7 @@ function SeparadorGrupo() {
 
 function PieDePagina() {
   return (
-    <SkeletonGroup label="Cargando más novedades" style={estilos.pie}>
+    <SkeletonGroup label="Cargando más notificaciones" style={estilos.pie}>
       <SkeletonFila icono="ninguno" lineas={1} />
     </SkeletonGroup>
   );

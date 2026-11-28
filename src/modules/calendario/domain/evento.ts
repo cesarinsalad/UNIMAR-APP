@@ -82,16 +82,16 @@ export function textoRecordatorio(
   evento: Pick<Evento, 'titulo' | 'diaCompleto'>,
   hito: HitoRecordatorio,
 ): { titulo: string; cuerpo: string } {
-  const titulo = `Recordatorio: ${evento.titulo}`;
+  const titulo = `Un recordatorio: ${evento.titulo}`;
   if (evento.diaCompleto) {
     return {
       titulo,
-      cuerpo: hito === 'DIA_ANTES' ? 'El evento es mañana' : 'El evento es hoy',
+      cuerpo: hito === 'DIA_ANTES' ? 'Es mañana' : 'Es hoy',
     };
   }
   return {
     titulo,
-    cuerpo: hito === 'DIA_ANTES' ? 'El evento comienza mañana' : 'El evento comienza en 2 horas',
+    cuerpo: hito === 'DIA_ANTES' ? 'Empieza mañana' : 'Empieza en 2 horas',
   };
 }
 

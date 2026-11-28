@@ -42,7 +42,7 @@ interface PresentacionTipo {
 const TIPOS: Record<TipoNotificacion, PresentacionTipo> = {
   COMUNICADO_PUBLICADO: { etiqueta: 'Comunicado', Icono: MegaphoneIcon },
   COMUNICADO_RECHAZADO: {
-    etiqueta: 'Comunicado rechazado',
+    etiqueta: 'Comunicado devuelto',
     Icono: ProhibitIcon,
     tono: 'rechazo',
   },
@@ -61,6 +61,21 @@ const PRESENTACION_DEFAULT: PresentacionTipo = {
   etiqueta: 'Notificación',
   Icono: BellRingingIcon,
 };
+
+/**
+ * Los avisos de decanato se guardan como `COMUNICADO_PUBLICADO` con
+ * `rolDestino = ESTUDIANTE`: comparten el tipo del comunicado, pero se
+ * firman distinto para que el estudiante sepa que es de su decanato.
+ */
+function presentacionDe(notificacion: Notificacion): PresentacionTipo {
+  if (
+    notificacion.tipo === 'COMUNICADO_PUBLICADO' &&
+    notificacion.rolDestino === 'ESTUDIANTE'
+  ) {
+    return { etiqueta: 'Aviso de decanato', Icono: MegaphoneIcon };
+  }
+  return TIPOS[notificacion.tipo] ?? PRESENTACION_DEFAULT;
+}
 
 interface Props {
   notificacion: Notificacion;
@@ -87,7 +102,7 @@ export function NotificacionFila({
   onIniciarSeleccion,
 }: Props) {
   const noLeida = !notificacion.leida;
-  const { etiqueta, Icono, tono } = TIPOS[notificacion.tipo] ?? PRESENTACION_DEFAULT;
+  const { etiqueta, Icono, tono } = presentacionDe(notificacion);
   const hora = horaNotificacion(notificacion.createdAt);
 
   function manejarPress() {

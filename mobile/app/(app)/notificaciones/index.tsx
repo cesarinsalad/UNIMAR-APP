@@ -231,7 +231,9 @@ export default function NotificacionesScreen() {
       if (e instanceof ApiError) {
         setErrorEliminacion(e.message);
       } else {
-        setErrorEliminacion('No se pudieron eliminar las notificaciones. Verifica tu conexión.');
+        setErrorEliminacion(
+          'No pudimos eliminar las notificaciones. Revisa tu conexión e inténtalo de nuevo.',
+        );
       }
     }
   }
@@ -288,7 +290,7 @@ export default function NotificacionesScreen() {
               tone={cantidadSeleccionada > 0 ? undefined : 'secondary'}
               style={cantidadSeleccionada > 0 ? styles.accionTexto : undefined}>
               {cantidadSeleccionada === 0
-                ? 'Toca las notificaciones que deseas eliminar'
+                ? 'Selecciona las notificaciones que quieras eliminar'
                 : cantidadSeleccionada === 1
                   ? '1 seleccionada'
                   : `${cantidadSeleccionada} seleccionadas`}
@@ -303,7 +305,7 @@ export default function NotificacionesScreen() {
                   variant="bodySm"
                   weight={total > 0 ? 'medium' : 'regular'}
                   tone="secondary">
-                  {total > 0 ? `${total} sin leer` : 'Todo leído'}
+                  {total > 0 ? `${total} sin leer` : 'Estás al día'}
                 </ThemedText>
               ) : null}
             </>
@@ -339,8 +341,8 @@ export default function NotificacionesScreen() {
         }
         mensaje={
           cantidadSeleccionada === 1
-            ? 'Esta notificación se eliminará permanentemente de tu bandeja.'
-            : `Las ${cantidadSeleccionada} notificaciones seleccionadas se eliminarán permanentemente de tu bandeja.`
+            ? 'Esta notificación se eliminará de tu bandeja y no podrás recuperarla.'
+            : `Las ${cantidadSeleccionada} notificaciones seleccionadas se eliminarán de tu bandeja y no podrás recuperarlas.`
         }
         textoConfirmar="Eliminar"
         destructive
@@ -354,7 +356,7 @@ export default function NotificacionesScreen() {
       <ModalConfirmacion
         visible={cambioPendiente !== null}
         titulo={`Cambiar a perfil ${etiquetaRol(cambioPendiente?.perfilDestino.rol)}`}
-        mensaje={`Esta notificación pertenece a tu perfil de ${etiquetaRol(cambioPendiente?.perfilDestino.rol)}. ¿Cambiar ahora?`}
+        mensaje={`Esta notificación es para tu perfil de ${etiquetaRol(cambioPendiente?.perfilDestino.rol)}. ¿Quieres cambiar a ese perfil para verla?`}
         textoConfirmar="Cambiar"
         cargando={cambiandoPerfil}
         onConfirmar={() => void confirmarCambioPerfil()}
@@ -408,7 +410,7 @@ function AccionMarcarTodo({
             variant="bodySm"
             weight="semibold"
             style={styles.accionTexto}>
-            Marcar todo leído
+            Marcar todo como leído
           </ThemedText>
         </>
       )}

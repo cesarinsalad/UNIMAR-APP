@@ -55,7 +55,7 @@ export class FanOutEventoOficialCreado {
 
     if (destinatarios.length === 0) return null;
 
-    const titulo = 'Nuevo evento en el calendario';
+    const titulo = 'Se sumó un evento al calendario';
     const cuerpo = evento.titulo;
 
     await this.notificacionRepo.crearMasivo(evento.tx, {

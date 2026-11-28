@@ -182,7 +182,7 @@ export default function AppLayout() {
     <ModalConfirmacion
       visible={cambioNotif !== null}
       titulo={`Cambiar a perfil ${etiquetaRol(cambioNotif?.perfilDestino.rol)}`}
-      mensaje={`Esta notificación pertenece a tu perfil de ${etiquetaRol(cambioNotif?.perfilDestino.rol)}. ¿Cambiar ahora?`}
+      mensaje={`Esta notificación es para tu perfil de ${etiquetaRol(cambioNotif?.perfilDestino.rol)}. ¿Quieres cambiar a ese perfil para verla?`}
       textoConfirmar="Cambiar"
       cargando={cambiandoPerfil}
       onConfirmar={() => {

@@ -29,7 +29,7 @@ export class FanOutComunicadoRechazado {
   ) {}
 
   async manejar(evento: EventoComunicadoRechazado): Promise<TrabajoPostCommit | null> {
-    const titulo = 'Comunicado rechazado';
+    const titulo = 'Tu comunicado necesita un ajuste';
     const cuerpo = evento.motivo;
 
     await this.notificacionRepo.crearMasivo(evento.tx, {

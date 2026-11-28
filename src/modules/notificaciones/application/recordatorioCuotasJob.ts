@@ -10,9 +10,9 @@ import type {
 
 export const DIA_RECORDATORIO_CUOTA = 15;
 export const HORA_RECORDATORIO_CUOTA = 9;
-export const TITULO_RECORDATORIO_CUOTA = 'Recordatorio de pago de cuota';
+export const TITULO_RECORDATORIO_CUOTA = 'Hoy toca tu cuota universitaria';
 export const CUERPO_RECORDATORIO_CUOTA =
-  'Hoy es día 15. Recuerda realizar el pago de tu cuota mensual.';
+  'Es día 15. Si aún no has pagado tu cuota, este es buen momento para hacerlo.';
 
 const CARACAS_FORMATTER = new Intl.DateTimeFormat('en-CA', {
   timeZone: 'America/Caracas',

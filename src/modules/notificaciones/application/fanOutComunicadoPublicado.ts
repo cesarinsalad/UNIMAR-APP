@@ -39,7 +39,9 @@ export class FanOutComunicadoPublicado {
 
     if (destinatarios.length === 0) return null;
 
-    const titulo = esAviso ? 'Nuevo aviso de decanato' : 'Nuevo comunicado publicado';
+    const titulo = esAviso
+      ? 'Tu decanato tiene un aviso'
+      : 'Hay un comunicado nuevo para ti';
     const cuerpo = evento.titulo;
     const rolDestino = esAviso ? ('ESTUDIANTE' as const) : null;
 
