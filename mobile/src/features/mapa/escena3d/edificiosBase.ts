@@ -32,7 +32,6 @@ interface PabellonBase {
 
 /** Pabellones restantes (Sectores 2–8) en estilo low-poly cálido. */
 const PABELLONES_BASE: readonly PabellonBase[] = [
-  { rect: [209, 66, 274, 111], pisos: 1 },
   { rect: [411, 10, 598, 96], pisos: 3, escalera: [404, 40, 411, 68] },
   { rect: [274, 124, 390, 212], pisos: 1 },
   { rect: [411, 117, 566, 212], pisos: 1 },
@@ -86,7 +85,8 @@ const CAMINERIAS: readonly [number, number, number, number][] = [
   [684, 48, 702, 312],
   [668, 376, 686, 576],
   [88, 395, 114, 434],
-  [250, 97, 702, 115],
+  [250, 108, 406, 121],
+  [391, 97, 702, 115],
   [250, 214, 586, 231],
   [380, 274, 586, 313],
   [250, 364, 526, 388],
@@ -221,6 +221,12 @@ const POLIGONO_MURO_GALERIA: Readonly<Record<string, readonly Punto[]>> = {
     [384, 50],
     [351, 50],
   ],
+  'cafetin-norte': [
+    [233, 70],
+    [264, 70],
+    [264, 106],
+    [233, 106],
+  ],
 };
 
 const ALTURA_MURO_PERSONALIZADA: Readonly<Record<string, number>> = {
@@ -247,6 +253,7 @@ const ALTURA_MURO_PERSONALIZADA: Readonly<Record<string, number>> = {
   'a-42': 8.0,
   'a-41': 8.0,
   'a-40': 8.0,
+  'cafetin-norte': 3.3,
 };
 
 const COLOR_MURO_PERSONALIZADO: Readonly<Record<string, string>> = {

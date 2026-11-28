@@ -276,8 +276,13 @@ describe('motor 3D Three.js offline', () => {
     const galeriaSC2 = salaConf2.getObjectByName('galeria-sala-conf-2');
     const escSC2 = salaConf2.getObjectByName('escalera-sala-conf-2');
     const plazaSC2 = salaConf2.getObjectByName('plaza-sala-conf-2');
+    const cafNorteObj = salaConf2.getObjectByName('cafetin-norte-bloque');
+    const techoCafNorte = salaConf2.getObjectByName('techo-cafetin-norte');
     expect(techoSC2).toBeDefined();
     expect(techos).toContain(techoSC2);
+    expect(techoCafNorte).toBeDefined();
+    expect(techos).toContain(techoCafNorte);
+    expect(cafNorteObj).toBeDefined();
     expect(galeriaSC2).toBeDefined();
     expect(escSC2).toBeDefined();
     expect(plazaSC2).toBeDefined();
@@ -285,9 +290,14 @@ describe('motor 3D Three.js offline', () => {
       const reg = base.registros.find((r) => r.lugar.id === id)!;
       expect(new THREE.Box3().setFromObject(reg.mallaBase).max.y).toBeGreaterThan(7.5);
     }
+    const regCafNorte = base.registros.find((r) => r.lugar.id === 'cafetin-norte')!;
+    const regSC2 = base.registros.find((r) => r.lugar.id === 'sala-conferencias-2')!;
+    const boxCafNorte = new THREE.Box3().setFromObject(regCafNorte.mallaBase);
+    const boxSC2 = new THREE.Box3().setFromObject(regSC2.mallaBase);
+    expect(boxCafNorte.max.y).toBeLessThan(4.0);
+    expect(boxCafNorte.max.x).toBeLessThanOrEqual(boxSC2.min.x + 1);
     const regA41 = base.registros.find((r) => r.lugar.id === 'a-41')!;
     const regA42 = base.registros.find((r) => r.lugar.id === 'a-42')!;
-    const regSC2 = base.registros.find((r) => r.lugar.id === 'sala-conferencias-2')!;
     const [, maxZSurA41] = aMundo(328, 60);
     expect(new THREE.Box3().setFromObject(regA41.mallaBase).max.z).toBeLessThan(maxZSurA41 - 2.0);
     expect(new THREE.Box3().setFromObject(regA42.mallaBase).max.z).toBeGreaterThanOrEqual(maxZSurA41 - 0.5);

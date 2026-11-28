@@ -2,11 +2,14 @@ import * as THREE from 'three';
 
 import { COLOR_CAICO, COLOR_GRAVILLA, aMundo } from './constantes';
 import {
+  crearArbolRealista,
   crearArbustoLowPoly,
   crearBarraEntre,
   crearCajaPlanta,
   crearQuad3D,
   crearTechoCuatroAguasMesh,
+  crearTechoDosAguasMesh,
+  crearTriangulo3D,
 } from './primitivas';
 import type { MaterialesSector1 } from './sector1';
 
@@ -98,6 +101,36 @@ function crearMesaSalaConf2(
       g.add(pataB);
     }
   }
+  return g;
+}
+
+function crearBanquitoMostrador(
+  x: number,
+  y: number,
+  yBase: number,
+  asientoMat: THREE.Material,
+  pataMat: THREE.Material,
+): THREE.Group {
+  const g = new THREE.Group();
+  const [wx, wz] = aMundo(x, y);
+  g.position.set(wx, yBase, wz);
+
+  const asiento = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.06, 8), asientoMat);
+  asiento.position.y = 0.62;
+  asiento.castShadow = true;
+  asiento.receiveShadow = true;
+
+  const pata = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 0.6, 6), pataMat);
+  pata.position.y = 0.3;
+  pata.castShadow = true;
+
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.2, 0.04, 8), pataMat);
+  base.position.y = 0.02;
+
+  const aro = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.025, 8), pataMat);
+  aro.position.y = 0.22;
+
+  g.add(asiento, pata, base, aro);
   return g;
 }
 
@@ -244,7 +277,7 @@ export function construirSalaConferencias2(
     crearCajaPlanta(367, 49.6, 370, 50.6, 1.2, 0.85, extintorRojoMat),
   );
 
-  // Puertas de A-41 y A-40 en Piso 1, señal verde de salida y disco circular blanco en el balcón
+  // Puertas de A-41 y A-40 en Piso 1 y señal verde de salida
   for (const [px1, px2] of [
     [325, 333],
     [368, 374],
@@ -255,16 +288,10 @@ export function construirSalaConferencias2(
     );
   }
   galeriaGrupo.add(crearCajaPlanta(350, 49.7, 353, 50.4, 6.65, 0.25, verdeSalidaMat));
-  const [wxDisco, wzDisco] = aMundo(372, 57.5);
-  const disco = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.15, 0.08, 16), discoBlancoMat);
-  disco.position.set(wxDisco, 5.35, wzDisco);
-  disco.rotation.x = Math.PI / 2;
-  disco.castShadow = true;
-  galeriaGrupo.add(disco);
   grupo.add(galeriaGrupo);
 
   // =========================================================================
-  // 3. ESCALERA EXTERIOR EN EXTREMO ESTE (`x = 374..389, y = 50..59`)
+  // 3. ESCALERA EXTERIOR SUBIENDO HACIA DENTRO DEL EDIFICIO (`x = 388 → 374`)
   // =========================================================================
   const escaleraGrupo = new THREE.Group();
   escaleraGrupo.name = 'escalera-sala-conf-2';
@@ -277,61 +304,221 @@ export function construirSalaConferencias2(
   const hEscFin = 4.05;
   const dhEsc = (hEscFin - hEscIni) / numEscalones;
   for (let i = 0; i < numEscalones; i++) {
-    const px1 = xEscIni + i * dxEsc;
-    const px2 = px1 + dxEsc;
+    const px2 = xEscFin - i * dxEsc;
+    const px1 = px2 - dxEsc;
     const hSup = hEscIni + (i + 1) * dhEsc;
     escaleraGrupo.add(
-      crearCajaPlanta(px1, 50.5, px2 + 0.12, 56.5, hEscIni, Math.max(0.08, hSup - hEscIni - 0.07), metalOscuroMat),
-      crearCajaPlanta(px1, 50.5, px2 + 0.12, 56.5, hSup - 0.07, 0.07, concretoMat),
+      crearCajaPlanta(px1 - 0.12, 50.5, px2, 56.5, hEscIni, Math.max(0.08, hSup - hEscIni - 0.07), metalOscuroMat),
+      crearCajaPlanta(px1 - 0.12, 50.5, px2, 56.5, hSup - 0.07, 0.07, concretoMat),
     );
   }
-  const [wxEsc1, wzEscBar] = aMundo(xEscIni, 56.4);
-  const [wxEsc2] = aMundo(xEscFin, 56.4);
+  const [wxEscEste, wzEscBar] = aMundo(xEscFin, 56.4);
+  const [wxEscOeste] = aMundo(xEscIni, 56.4);
   escaleraGrupo.add(
-    crearBarraEntre([wxEsc1, hEscIni + 0.9, wzEscBar], [wxEsc2, hEscFin + 0.9, wzEscBar], 0.045, metalOscuroMat),
+    crearBarraEntre([wxEscEste, hEscIni + 0.85, wzEscBar], [wxEscOeste, hEscFin + 0.02, wzEscBar], 0.045, metalOscuroMat),
   );
   grupo.add(escaleraGrupo);
 
   // =========================================================================
-  // 4. FACHADAS EXTERIORES NORTE (`y = 11`), OESTE (`x = 274`) Y ESTE (`384/390`)
+  // 4. FACHADA OESTE HACIA CAFETÍN NORTE (`x = 274`, SIN VENTANAS ATRÁS NI ESTE)
   // =========================================================================
-  for (const vx of [282, 300, 318, 336, 354, 372]) {
-    agregarVentanaReja(grupo, 'N', 11, vx, vx + 9, 0.9, 1.85, mat.vidrio, mat.hierro, mat.madera);
-    agregarVentanaReja(grupo, 'N', 11, vx, vx + 9, 4.95, 1.85, mat.vidrio, mat.hierro, mat.madera);
-  }
-  for (const [vy1, vy2] of [
-    [18, 28],
-    [38, 48],
-  ] as const) {
-    agregarVentanaReja(grupo, 'O', 274, vy1, vy2, 0.9, 1.85, mat.vidrio, mat.hierro, mat.madera);
-    agregarVentanaReja(grupo, 'O', 274, vy1, vy2, 4.95, 1.85, mat.vidrio, mat.hierro, mat.madera);
-  }
-  agregarVentanaReja(grupo, 'E', 390, 18, 28, 0.9, 1.85, mat.vidrio, mat.hierro, mat.madera);
-  agregarVentanaReja(grupo, 'E', 390, 18, 28, 4.95, 1.85, mat.vidrio, mat.hierro, mat.madera);
-  agregarVentanaReja(grupo, 'E', 384, 38, 46, 0.9, 1.85, mat.vidrio, mat.hierro, mat.madera);
-  agregarVentanaReja(grupo, 'E', 384, 38, 46, 4.95, 1.85, mat.vidrio, mat.hierro, mat.madera);
+  agregarVentanaReja(grupo, 'O', 274, 22, 28, 5.4, 1.1, mat.vidrio, mat.hierro, mat.madera);
+  agregarVentanaReja(grupo, 'O', 274, 36, 42, 5.4, 1.1, mat.vidrio, mat.hierro, mat.madera);
+  grupo.add(
+    crearCajaPlanta(273.4, 40, 274.6, 46, 0.1, 2.25, metalOscuroMat),
+    crearCajaPlanta(273.4, 36, 274.1, 38, 1.1, 0.65, extintorRojoMat),
+  );
 
   // =========================================================================
-  // 5. PLAZOLETA FRONTAL DESPEJADA CON MESAS (`278..390, 60..96`)
+  // 5. CAFETÍN NORTE (`233..272, 70..106`, ACORTADO 1/3 + BANQUITOS MOSTRADOR)
+  // =========================================================================
+  const techoCafNorte = crearTechoDosAguasMesh(233, 70, 272, 106, 3.32, {
+    eje: 'x',
+    altura: 1.55,
+    alero: { n: 1.8, s: 1.8, e: 0, o: 1.6 },
+    materialTecho: mat.tejaHito,
+    materialCumbrera: mat.tejaCumbrera,
+    materialHastial: mat.estuco,
+    materialMadera: mat.madera,
+    abierto: false,
+  });
+  techoCafNorte.name = 'techo-cafetin-norte';
+
+  const sofitoBlancoMat = new THREE.MeshLambertMaterial({ color: '#F2EFE6', side: THREE.DoubleSide });
+  const [wxMuroCaf, wzCafNOut] = aMundo(264, 68.2);
+  const [wxPorticoCaf, wzCafSOut] = aMundo(272, 107.8);
+  const wzCafMid = (wzCafNOut + wzCafSOut) / 2;
+  techoCafNorte.add(
+    crearTriangulo3D(
+      [wxMuroCaf, 3.32, wzCafNOut + 0.12],
+      [wxMuroCaf, 3.32, wzCafSOut - 0.12],
+      [wxMuroCaf, 4.85, wzCafMid],
+      [1, 0, 0],
+      mat.estuco,
+    ),
+    crearQuad3D(
+      [wxMuroCaf, 3.3, wzCafNOut],
+      [wxPorticoCaf, 3.3, wzCafNOut],
+      [wxPorticoCaf, 4.82, wzCafMid],
+      [wxMuroCaf, 4.82, wzCafMid],
+      2,
+      2,
+      sofitoBlancoMat,
+    ),
+    crearQuad3D(
+      [wxMuroCaf, 3.3, wzCafSOut],
+      [wxPorticoCaf, 3.3, wzCafSOut],
+      [wxPorticoCaf, 4.82, wzCafMid],
+      [wxMuroCaf, 4.82, wzCafMid],
+      2,
+      2,
+      sofitoBlancoMat,
+    ),
+    crearBarraEntre([wxPorticoCaf, 3.3, wzCafNOut], [wxPorticoCaf, 4.86, wzCafMid], 0.06, mat.madera),
+    crearBarraEntre([wxPorticoCaf, 3.3, wzCafSOut], [wxPorticoCaf, 4.86, wzCafMid], 0.06, mat.madera),
+  );
+  for (const pxR of [264, 266.5, 269, 271.5]) {
+    const [wxR] = aMundo(pxR, 88);
+    techoCafNorte.add(
+      crearBarraEntre([wxR, 3.26, wzCafNOut + 0.05], [wxR, 4.78, wzCafMid], 0.05, mat.madera),
+      crearBarraEntre([wxR, 3.26, wzCafSOut - 0.05], [wxR, 4.78, wzCafMid], 0.05, mat.madera),
+    );
+  }
+  registrarTechoColonial(techoCafNorte);
+  grupo.add(techoCafNorte);
+
+  const cafetinNorteGrupo = new THREE.Group();
+  cafetinNorteGrupo.name = 'cafetin-norte-bloque';
+
+  // Pórtico frontal y barra de despacho al este (x = 264..272)
+  const [wxPCen, wzPCen] = aMundo(271.5, 88);
+  const [, wzPN] = aMundo(271.5, 71.5);
+  const [, wzPS] = aMundo(271.5, 104.5);
+  const trashBin = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.15, 0.65, 8), metalOscuroMat);
+  const [wxBin, wzBin] = aMundo(271, 104.5);
+  trashBin.position.set(wxBin, 0.46, wzBin);
+  trashBin.castShadow = true;
+
+  cafetinNorteGrupo.add(
+    crearCajaPlanta(264, 69.5, 272.5, 106.5, 0, 0.14, concretoMat),
+    crearBarraEntre([wxPCen, 0.14, wzPCen], [wxPCen, 4.82, wzPCen], 0.085, metalOscuroMat, true),
+    crearBarraEntre([wxPCen, 0.14, wzPN], [wxPCen, 3.32, wzPN], 0.075, metalOscuroMat, true),
+    crearBarraEntre([wxPCen, 0.14, wzPS], [wxPCen, 3.32, wzPS], 0.075, metalOscuroMat, true),
+    crearCajaPlanta(263.5, 73, 264.8, 103, 1.05, 1.15, metalOscuroMat),
+    crearCajaPlanta(264.2, 72.5, 265.6, 103.5, 0.96, 0.1, mat.madera),
+    crearCajaPlanta(264.1, 79, 264.9, 85, 2.45, 0.35, discoBlancoMat),
+    crearCajaPlanta(264.1, 92, 264.9, 96, 2.45, 0.35, discoBlancoMat),
+    crearCajaPlanta(264.1, 103.8, 264.9, 105.2, 1.75, 0.35, extintorRojoMat),
+    trashBin,
+  );
+  for (const pyPart of [73, 88, 103]) {
+    cafetinNorteGrupo.add(
+      crearCajaPlanta(263.5, pyPart - 0.3, 264.9, pyPart + 0.3, 0.14, 3.16, metalOscuroMat),
+    );
+  }
+  // 4 banquitos frente a las dos ventanas del mostrador (2 por ventana)
+  for (const by of [77, 83, 93, 99]) {
+    cafetinNorteGrupo.add(crearBanquitoMostrador(266.8, by, 0.14, mesaOscuraMat, pataMesaMat));
+  }
+
+  // Pilastras en parte trasera y costados (sin ventanas), 2 puertas traseras y pasillo posterior (Foto 2)
+  for (const pxPil of [234, 248, 263]) {
+    cafetinNorteGrupo.add(
+      crearCajaPlanta(pxPil - 0.35, 69.45, pxPil + 0.35, 70.55, 0.55, 2.75, metalOscuroMat),
+      crearCajaPlanta(pxPil - 0.35, 105.45, pxPil + 0.35, 106.55, 0.55, 2.75, metalOscuroMat),
+    );
+  }
+  for (const pyPil of [71, 88, 105]) {
+    cafetinNorteGrupo.add(
+      crearCajaPlanta(232.45, pyPil - 0.35, 233.55, pyPil + 0.35, 0.55, 2.75, metalOscuroMat),
+    );
+  }
+  cafetinNorteGrupo.add(
+    crearCajaPlanta(250, 69.4, 255, 70.6, 0.1, 2.25, metalOscuroMat),
+    crearCajaPlanta(256.5, 69.4, 261.5, 70.6, 0.1, 2.25, metalOscuroMat),
+    crearCajaPlanta(253, 69.3, 259, 70.1, 2.55, 0.12, discoBlancoMat),
+    crearCajaPlanta(252, 67.5, 262, 70, 0, 0.12, concretoMat),
+    // Pasillo trasero con franjas de caico y vegetación posterior
+    crearCajaPlanta(254, 34, 273, 70, 0, 0.05, concretoMat),
+    crearCajaPlanta(254, 41.5, 273, 42.5, 0.05, 0.008, caicoMat),
+    crearCajaPlanta(254, 51.5, 273, 52.5, 0.05, 0.008, caicoMat),
+    crearCajaPlanta(254, 61.5, 273, 62.5, 0.05, 0.008, caicoMat),
+    crearArbustoLowPoly(240, 63, 2.0, mat.copaOscura),
+    crearArbustoLowPoly(247, 64, 1.8, mat.copaClara),
+    crearArbolRealista(246, 58, 8.5, 'palmera', 130, mat),
+  );
+  grupo.add(cafetinNorteGrupo);
+
+  // =========================================================================
+  // 6. JARDÍN DEL CAFETÍN CON 4 MESAS POR LADO Y MANGO CENTRAL (`272..390, 69..107`)
   // =========================================================================
   const plazaGrupo = new THREE.Group();
   plazaGrupo.name = 'plaza-sala-conf-2';
 
-  plazaGrupo.add(crearCajaPlanta(278, 60, 390, 96, 0, 0.045, gravillaMat));
+  plazaGrupo.add(crearCajaPlanta(272, 69, 390, 107, 0, 0.045, gravillaMat));
 
-  // 4 juegos de mesa oscura de listones con dos banquitos (sin árboles que tapen la vista)
+  // 4 mesas en el lado norte (y ≈ 77) y 4 mesas en el lado sur (y ≈ 98)
   for (const [mx, my, rot] of [
-    [304, 72, 0.1],
-    [304, 86, -0.08],
-    [348, 84, 0.12],
-    [370, 76, -0.14],
+    [286, 77, 0.05],
+    [310, 76, -0.06],
+    [352, 76, 0.08],
+    [376, 77, -0.08],
+    [286, 98, -0.06],
+    [310, 99, 0.08],
+    [352, 99, -0.08],
+    [376, 98, 0.06],
   ] as const) {
     plazaGrupo.add(crearMesaSalaConf2(mx, my, 0.045, rot, mesaOscuraMat, pataMesaMat));
   }
 
+  // Gran árbol de mango en medio del jardín `(331, 88)` con ramas maestras y papelera
+  const [wxMango, wzMango] = aMundo(331, 88);
+  const troncoMango = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.62, 4.8, 7), mat.tronco);
+  troncoMango.position.set(wxMango, 2.4, wzMango);
+  troncoMango.castShadow = true;
+  troncoMango.receiveShadow = true;
+  plazaGrupo.add(troncoMango);
+
+  for (const [rx, rz, rotX, rotZ] of [
+    [0.65, 0.6, 0.42, -0.4],
+    [-0.55, -0.5, -0.38, 0.42],
+  ] as const) {
+    const rama = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.28, 2.2, 6), mat.tronco);
+    rama.position.set(wxMango + rx, 4.7, wzMango + rz);
+    rama.rotation.set(rotX, 0, rotZ);
+    rama.castShadow = true;
+    plazaGrupo.add(rama);
+  }
+
+  const lobulosMango: readonly [number, number, number, number, THREE.Material][] = [
+    [0, 6.6, 0, 3.2, mat.copaOscura],
+    [2.0, 6.2, 1.4, 2.5, mat.copaClara],
+    [-1.9, 6.3, 1.3, 2.4, mat.copaBrillante],
+    [1.8, 6.4, -1.5, 2.3, mat.copaOscura],
+    [-1.7, 6.1, -1.4, 2.2, mat.copaClara],
+    [0.2, 7.9, 0.3, 2.5, mat.copaBrillante],
+    [0.5, 5.6, 2.1, 2.1, mat.copaOscura],
+    [-0.6, 7.4, -0.7, 2.2, mat.copaClara],
+    [1.2, 7.2, 0.8, 2.0, mat.copaBrillante],
+  ];
+  lobulosMango.forEach(([ox, oy, oz, rad, matM], idx) => {
+    const blob = new THREE.Mesh(new THREE.IcosahedronGeometry(rad, 1), matM);
+    blob.position.set(wxMango + ox, oy, wzMango + oz);
+    blob.scale.set(1.08, 0.76, 1.05);
+    blob.rotation.y = idx * 0.65;
+    blob.castShadow = true;
+    blob.receiveShadow = true;
+    plazaGrupo.add(blob);
+  });
+
+  const [wxBinJ, wzBinJ] = aMundo(335, 86);
+  const binJardin = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.16, 0.65, 8), metalOscuroMat);
+  binJardin.position.set(wxBinJ, 0.37, wzBinJ);
+  binJardin.castShadow = true;
   plazaGrupo.add(
-    crearArbustoLowPoly(280, 64, 2.2, mat.copaClara),
-    crearArbustoLowPoly(386, 88, 2.0, mat.copaOscura),
+    binJardin,
+    crearArbustoLowPoly(278, 71, 1.8, mat.copaClara),
+    crearArbustoLowPoly(386, 103, 1.8, mat.copaOscura),
   );
   grupo.add(plazaGrupo);
 

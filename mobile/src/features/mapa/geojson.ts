@@ -508,7 +508,7 @@ interface AlerosTecho {
 const PABELLONES: readonly Pabellon[] = [
   // Franja norte
   { rect: [274, 11, 390, 60], pisos: 2, estilo: 'colonial' },
-  { rect: [209, 66, 274, 111], pisos: 1, estilo: 'colonial' },
+  { rect: [233, 70, 272, 106], pisos: 1, estilo: 'colonial' },
   {
     rect: [411, 10, 598, 96],
     pisos: 3,

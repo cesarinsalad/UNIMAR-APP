@@ -44,7 +44,7 @@ export const LUGARES: readonly Lugar[] = [
   { id: 'a-42', nombre: 'A-42', tipo: 'AULA', codigos: ['A42'], pisos: 2, poligono: rect(274, 35, 312, 60) },
   { id: 'a-41', nombre: 'A-41', tipo: 'AULA', codigos: ['A41'], pisos: 2, poligono: rect(312, 35, 351, 60) },
   { id: 'a-40', nombre: 'A-40', tipo: 'AULA', codigos: ['A40'], pisos: 2, poligono: rect(351, 35, 390, 60) },
-  { id: 'cafetin-norte', nombre: 'Cafetín', tipo: 'COMIDA', poligono: rect(209, 66, 274, 111) },
+  { id: 'cafetin-norte', nombre: 'Cafetín', tipo: 'COMIDA', poligono: rect(233, 70, 272, 106) },
   {
     id: 'bienestar-estudiantil',
     nombre: 'Bienestar Estudiantil',
