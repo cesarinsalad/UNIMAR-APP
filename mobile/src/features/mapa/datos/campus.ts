@@ -14,7 +14,7 @@ import type { Lugar, Punto } from '../types';
  * - Bloque Rectorado / Uniradio (2 pisos: Uniradio en PB y Rectorado en Piso 1).
  * - Bloque Vicerrectorado de Extensión / Decanato de Humanidades (2 pisos: Decanato en PB y Vicerrectorado en Piso 1).
  * - Bloque A-20 y A-21 (2 pisos: PB administrativa + aulas 18–21 en Piso 1).
- * - A-05 y A-06 (2 pisos, una sobre la otra).
+ * - Bloque Sala de Conferencias 2 / A-40 a 42 (2 pisos).
  */
 export const ANCHO_PLANO = 1024;
 export const ALTO_PLANO = 800;
@@ -36,12 +36,14 @@ export const LUGARES: readonly Lugar[] = [
     nombre: 'Sala de Conferencias 2',
     rotulo: 'S. Conf. 2',
     tipo: 'SALA',
+    pisos: 2,
+    piso: 1,
     referente: true,
-    poligono: rect(205, 11, 390, 35),
+    poligono: rect(274, 11, 390, 35),
   },
-  { id: 'a-42', nombre: 'A-42', tipo: 'AULA', codigos: ['A42'], poligono: rect(205, 35, 267, 60) },
-  { id: 'a-41', nombre: 'A-41', tipo: 'AULA', codigos: ['A41'], poligono: rect(267, 35, 328, 60) },
-  { id: 'a-40', nombre: 'A-40', tipo: 'AULA', codigos: ['A40'], poligono: rect(328, 35, 390, 60) },
+  { id: 'a-42', nombre: 'A-42', tipo: 'AULA', codigos: ['A42'], pisos: 2, poligono: rect(274, 35, 312, 60) },
+  { id: 'a-41', nombre: 'A-41', tipo: 'AULA', codigos: ['A41'], pisos: 2, poligono: rect(312, 35, 351, 60) },
+  { id: 'a-40', nombre: 'A-40', tipo: 'AULA', codigos: ['A40'], pisos: 2, poligono: rect(351, 35, 390, 60) },
   { id: 'cafetin-norte', nombre: 'Cafetín', tipo: 'COMIDA', poligono: rect(209, 66, 274, 111) },
   {
     id: 'bienestar-estudiantil',
@@ -195,26 +197,22 @@ export const LUGARES: readonly Lugar[] = [
   { id: 'comedor', nombre: 'Comedor', tipo: 'COMIDA', referente: true, poligono: rect(264, 466, 316, 508) },
   { id: 'banos-comedor', nombre: 'Baños', tipo: 'BANOS', poligono: rect(318, 466, 344, 508) },
   { id: 'cafetin-sur', nombre: 'Cafetín', tipo: 'COMIDA', referente: true, poligono: rect(266, 508, 342, 558) },
-  { id: 'a-07', nombre: 'A-07', tipo: 'AULA', codigos: ['A7'], poligono: rect(404, 482, 441, 520) },
-  { id: 'a-08', nombre: 'A-08', tipo: 'AULA', codigos: ['A8'], poligono: rect(441, 482, 478, 520) },
-  { id: 'a-09', nombre: 'A-09', tipo: 'AULA', codigos: ['A9'], poligono: rect(478, 482, 508, 520) },
+  { id: 'a-07', nombre: 'A-07', tipo: 'AULA', codigos: ['A7'], poligono: rect(404, 482, 452, 534) },
+  { id: 'a-08', nombre: 'A-08', tipo: 'AULA', codigos: ['A8'], poligono: rect(452, 482, 480, 534) },
+  { id: 'a-09', nombre: 'A-09', tipo: 'AULA', codigos: ['A9'], poligono: rect(480, 482, 508, 534) },
   {
     id: 'a-06',
     nombre: 'A-06',
     tipo: 'AULA',
     codigos: ['A6'],
-    pisos: 2,
-    notaPisos: '2 pisos (A-05 y A-06 están una sobre la otra)',
-    poligono: rect(404, 520, 441, 560),
+    poligono: rect(404, 534, 466, 560),
   },
   {
     id: 'a-05',
     nombre: 'A-05',
     tipo: 'AULA',
     codigos: ['A5'],
-    pisos: 2,
-    notaPisos: '2 pisos (A-05 y A-06 están una sobre la otra)',
-    poligono: rect(441, 520, 508, 560),
+    poligono: rect(466, 534, 508, 560),
   },
   {
     id: 'vicerrectorado-academico',

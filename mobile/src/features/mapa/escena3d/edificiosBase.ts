@@ -32,16 +32,12 @@ interface PabellonBase {
 
 /** Pabellones restantes (Sectores 2–8) en estilo low-poly cálido. */
 const PABELLONES_BASE: readonly PabellonBase[] = [
-  { rect: [205, 11, 390, 60], pisos: 1 },
   { rect: [209, 66, 274, 111], pisos: 1 },
   { rect: [411, 10, 598, 96], pisos: 3, escalera: [404, 40, 411, 68] },
   { rect: [274, 124, 390, 212], pisos: 1 },
   { rect: [411, 117, 566, 212], pisos: 1 },
   { rect: [588, 106, 683, 248], pisos: 1 },
-  { rect: [404, 399, 508, 466], pisos: 1 },
   { rect: [525, 400, 667, 466], pisos: 1, emblematico: true },
-  { rect: [404, 482, 508, 520], pisos: 1 },
-  { rect: [404, 520, 508, 560], pisos: 2, escalera: [397, 526, 404, 552] },
   { rect: [525, 482, 667, 561], pisos: 2, escalera: [667, 504, 674, 532] },
   // Franja sur: bloques restantes aún sin modelado propio
 ];
@@ -205,6 +201,26 @@ const POLIGONO_MURO_GALERIA: Readonly<Record<string, readonly Punto[]>> = {
     [484, 700],
     [442, 700],
   ],
+  'a-42': [
+    [274, 35],
+    [312, 35],
+    [312, 50],
+    [292, 50],
+    [292, 60],
+    [274, 60],
+  ],
+  'a-41': [
+    [312, 35],
+    [351, 35],
+    [351, 50],
+    [312, 50],
+  ],
+  'a-40': [
+    [351, 35],
+    [384, 35],
+    [384, 50],
+    [351, 50],
+  ],
 };
 
 const ALTURA_MURO_PERSONALIZADA: Readonly<Record<string, number>> = {
@@ -217,6 +233,20 @@ const ALTURA_MURO_PERSONALIZADA: Readonly<Record<string, number>> = {
   'aula-extension': 3.85,
   comedor: 3.65,
   'banos-comedor': 3.55,
+  'a-05': 3.65,
+  'a-06': 3.65,
+  'a-07': 3.65,
+  'a-08': 3.65,
+  'a-09': 3.65,
+  'a-10': 3.65,
+  'a-11': 3.65,
+  'a-12': 3.65,
+  'a-13': 3.65,
+  'a-14': 3.65,
+  'sala-conferencias-2': 8.0,
+  'a-42': 8.0,
+  'a-41': 8.0,
+  'a-40': 8.0,
 };
 
 const COLOR_MURO_PERSONALIZADO: Readonly<Record<string, string>> = {
@@ -493,8 +523,6 @@ export function construirBaseCampus(
     [68, 278, 10, 'palmera'],
     [88, 278, 10, 'palmera'],
     [106, 278, 10, 'palmera'],
-    [318, 82, 12, 'frondoso'],
-    [358, 80, 10, 'palmera'],
     [490, 336, 11, 'frondoso'],
     [490, 372, 10, 'palmera'],
     [622, 28, 12, 'frondoso'],

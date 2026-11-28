@@ -11,6 +11,7 @@ import {
   proyectarIso,
   techoIso,
 } from './isometrica';
+import type { Lugar } from './types';
 
 describe('proyección isométrica', () => {
   it('mantiene bases y techos de todo el campus dentro del lienzo 2400×1300', () => {
@@ -77,10 +78,31 @@ describe('proyección isométrica', () => {
   });
 
   it('lugarEnPuntoIso da prioridad al edificio frontal cuando oculta a uno trasero', () => {
-    // El techo de A-05 (2 pisos, y≥520) sube visualmente sobre el techo de
-    // A-08 (1 piso, y≤520): (460, 522, 28) cae en el mismo píxel que (446, 508, 14)
-    // de A-08, y debe ganar el edificio frontal A-05.
+    const trasero: Lugar = {
+      id: 'trasero',
+      nombre: 'Trasero',
+      tipo: 'AULA',
+      pisos: 1,
+      poligono: [
+        [440, 480],
+        [500, 480],
+        [500, 520],
+        [440, 520],
+      ],
+    };
+    const frontal: Lugar = {
+      id: 'frontal',
+      nombre: 'Frontal',
+      tipo: 'AULA',
+      pisos: 2,
+      poligono: [
+        [440, 520],
+        [500, 520],
+        [500, 560],
+        [440, 560],
+      ],
+    };
     const puntoSolapado = proyectarIso(460, 522, 28);
-    expect(lugarEnPuntoIso(puntoSolapado, LUGARES)?.id).toBe('a-05');
+    expect(lugarEnPuntoIso(puntoSolapado, [trasero, frontal])?.id).toBe('frontal');
   });
 });

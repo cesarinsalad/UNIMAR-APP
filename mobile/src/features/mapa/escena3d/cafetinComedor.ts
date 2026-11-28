@@ -723,9 +723,7 @@ export function construirCafetinComedor(
     churuatasGrupo,
     // Vegetación discreta en la plaza norte
     crearArbolRealista(310, 398, 10, 'palmera', 102, mat),
-    crearArbolRealista(348, 412, 10, 'palmera', 103, mat),
     crearArbolRealista(284, 422, 11, 'frondoso', 104, mat),
-    crearArbolRealista(362, 384, 11, 'frondoso', 105, mat),
   );
 
   return grupo;

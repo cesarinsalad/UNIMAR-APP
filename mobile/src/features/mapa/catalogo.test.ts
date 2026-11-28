@@ -137,8 +137,11 @@ describe('catálogo del campus', () => {
     expect(lugarPorId('a-01-04')?.pisos).toBe(3);
     expect(lugarPorId('innovar')?.pisos).toBe(2);
     expect(lugarPorId('uniradio')?.pisos).toBe(2);
-    expect(lugarPorId('a-05')?.pisos).toBe(2);
-    expect(lugarPorId('a-06')?.pisos).toBe(2);
+    expect(lugarPorId('a-05')?.pisos).toBeUndefined();
+    expect(lugarPorId('a-06')?.pisos).toBeUndefined();
+    expect(lugarPorId('vicerrectorado-academico')?.pisos).toBe(2);
+    expect(lugarPorId('sala-conferencias-2')?.pisos).toBe(2);
+    expect(lugarPorId('a-40')?.pisos).toBe(2);
     expect(lugarPorId('canchas')?.pisos).toBe(0);
     expect(lugarPorId('estacionamiento')?.pisos).toBe(0);
   });

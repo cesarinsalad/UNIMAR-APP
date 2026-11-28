@@ -507,7 +507,7 @@ interface AlerosTecho {
 
 const PABELLONES: readonly Pabellon[] = [
   // Franja norte
-  { rect: [205, 11, 390, 60], pisos: 1, estilo: 'colonial' },
+  { rect: [274, 11, 390, 60], pisos: 2, estilo: 'colonial' },
   { rect: [209, 66, 274, 111], pisos: 1, estilo: 'colonial' },
   {
     rect: [411, 10, 598, 96],
@@ -551,13 +551,7 @@ const PABELLONES: readonly Pabellon[] = [
   // Pabellón emblemático con doble techo a dos aguas (Sala de Juicios, A-15..17, Labs 1-2)
   { rect: [525, 400, 667, 466], pisos: 1, estilo: 'emblematico' },
   { rect: [264, 455, 386, 559], pisos: 1, estilo: 'colonial' },
-  { rect: [404, 482, 508, 520], pisos: 1, estilo: 'colonial' },
-  {
-    rect: [404, 520, 508, 560],
-    pisos: 2,
-    estilo: 'colonial',
-    escalera: [397, 526, 404, 552],
-  },
+  { rect: [404, 482, 508, 560], pisos: 1, estilo: 'colonial' },
   {
     rect: [525, 482, 667, 561],
     pisos: 2,

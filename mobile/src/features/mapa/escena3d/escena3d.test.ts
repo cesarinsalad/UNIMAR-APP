@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { LUGARES } from '../datos/campus';
 import { cajaDe } from '../geometria';
 import { construirAulaAbierta } from './aulaAbierta';
+import { construirAulasCentroSur } from './aulasCentroSur';
 import { construirBibliotecaRectorado } from './bibliotecaRectorado';
 import { construirBloqueA01 } from './bloqueA01';
 import { construirCafetinComedor } from './cafetinComedor';
@@ -26,6 +27,7 @@ import { construirBaseCampus } from './edificiosBase';
 import { construirExtensionHumanidades } from './extensionHumanidades';
 import { construirInnovarPev } from './innovarPev';
 import { construirPuenteCanchas } from './puenteCanchas';
+import { construirSalaConferencias2 } from './salaConferencias2';
 import {
   crearArbustoLowPoly,
   crearBancaParque,
@@ -248,6 +250,8 @@ describe('motor 3D Three.js offline', () => {
     const extensionHumanidades = construirExtensionHumanidades(mat, (o) => techos.push(o));
     const puenteCanchas = construirPuenteCanchas(mat, (o) => techos.push(o));
     const cafetinComedor = construirCafetinComedor(mat, (o) => techos.push(o));
+    const aulasCentroSur = construirAulasCentroSur(mat, (o) => techos.push(o));
+    const salaConf2 = construirSalaConferencias2(mat, (o) => techos.push(o));
 
     expect(base.registros).toHaveLength(LUGARES.length);
     expect(base.mallasInteractivas).toHaveLength(LUGARES.length);
@@ -263,6 +267,58 @@ describe('motor 3D Three.js offline', () => {
     expect(verificarGeometriaFinita(extensionHumanidades)).toBeGreaterThan(70);
     expect(verificarGeometriaFinita(puenteCanchas)).toBeGreaterThan(80);
     expect(verificarGeometriaFinita(cafetinComedor)).toBeGreaterThan(90);
+    expect(verificarGeometriaFinita(aulasCentroSur)).toBeGreaterThan(90);
+    expect(verificarGeometriaFinita(salaConf2)).toBeGreaterThan(90);
+
+    // Sala de Conferencias II y A-40..42: 2 pisos, galería sur retranqueada, escalera este y plazoleta
+    salaConf2.updateMatrixWorld(true);
+    const techoSC2 = salaConf2.getObjectByName('techo-sala-conf-2');
+    const galeriaSC2 = salaConf2.getObjectByName('galeria-sala-conf-2');
+    const escSC2 = salaConf2.getObjectByName('escalera-sala-conf-2');
+    const plazaSC2 = salaConf2.getObjectByName('plaza-sala-conf-2');
+    expect(techoSC2).toBeDefined();
+    expect(techos).toContain(techoSC2);
+    expect(galeriaSC2).toBeDefined();
+    expect(escSC2).toBeDefined();
+    expect(plazaSC2).toBeDefined();
+    for (const id of ['sala-conferencias-2', 'a-40', 'a-41', 'a-42'] as const) {
+      const reg = base.registros.find((r) => r.lugar.id === id)!;
+      expect(new THREE.Box3().setFromObject(reg.mallaBase).max.y).toBeGreaterThan(7.5);
+    }
+    const regA41 = base.registros.find((r) => r.lugar.id === 'a-41')!;
+    const regA42 = base.registros.find((r) => r.lugar.id === 'a-42')!;
+    const regSC2 = base.registros.find((r) => r.lugar.id === 'sala-conferencias-2')!;
+    const [, maxZSurA41] = aMundo(328, 60);
+    expect(new THREE.Box3().setFromObject(regA41.mallaBase).max.z).toBeLessThan(maxZSurA41 - 2.0);
+    expect(new THREE.Box3().setFromObject(regA42.mallaBase).max.z).toBeGreaterThanOrEqual(maxZSurA41 - 0.5);
+    expect(regSC2.lugar.piso).toBe(1);
+
+    // Aulas centro-sur A-05..A-14 (ambos bloques en 1 piso), pasillo con pérgola y plaza de espera A-12/13
+    aulasCentroSur.updateMatrixWorld(true);
+    const techoA1014 = aulasCentroSur.getObjectByName('techo-aulas-10-14');
+    const techoA0509 = aulasCentroSur.getObjectByName('techo-aulas-05-09');
+    const fachadaA1014 = aulasCentroSur.getObjectByName('fachada-aulas-10-14');
+    const fachadaA0509 = aulasCentroSur.getObjectByName('fachada-aulas-05-09');
+    const pasilloAulas = aulasCentroSur.getObjectByName('pasillo-aulas-centro');
+    const plazaEsperaA12 = aulasCentroSur.getObjectByName('plaza-espera-a12-13');
+    expect(techoA1014).toBeDefined();
+    expect(techoA0509).toBeDefined();
+    expect(techos).toContain(techoA1014);
+    expect(techos).toContain(techoA0509);
+    expect(fachadaA1014).toBeDefined();
+    expect(fachadaA0509).toBeDefined();
+    expect(pasilloAulas).toBeDefined();
+    expect(plazaEsperaA12).toBeDefined();
+    for (const id of ['a-05', 'a-06'] as const) {
+      const reg = base.registros.find((r) => r.lugar.id === id)!;
+      expect(new THREE.Box3().setFromObject(reg.mallaBase).max.y).toBeLessThan(4.2);
+    }
+    const regA12 = base.registros.find((r) => r.lugar.id === 'a-12')!;
+    const boxA12 = new THREE.Box3().setFromObject(regA12.mallaBase);
+    const boxPlazaEspera = new THREE.Box3().setFromObject(plazaEsperaA12!);
+    const boxPasillo = new THREE.Box3().setFromObject(pasilloAulas!);
+    expect(boxPlazaEspera.max.x).toBeLessThanOrEqual(boxA12.min.x + 1);
+    expect(boxPasillo.max.x - boxPasillo.min.x).toBeGreaterThan(25);
 
     // Cafetín grande, Comedor, Baños con bebederos, Muro 25 Aniversario y Plaza de mesas
     cafetinComedor.updateMatrixWorld(true);
