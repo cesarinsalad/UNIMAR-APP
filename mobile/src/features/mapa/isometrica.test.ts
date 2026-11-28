@@ -29,12 +29,14 @@ describe('proyección isométrica', () => {
 
   it('descompone rectángulos en 1 pieza y las formas en L en 2 piezas', () => {
     const a21 = lugarPorId('a-21')!;
-    const biblioteca = lugarPorId('biblioteca')!;
     const a30 = lugarPorId('a-30-39')!;
+    const biblioteca = lugarPorId('biblioteca')!;
+    const administracion = lugarPorId('administracion')!;
 
     expect(descomponerRects(a21.poligono)).toHaveLength(1);
+    expect(descomponerRects(a30.poligono)).toHaveLength(1);
     expect(descomponerRects(biblioteca.poligono)).toHaveLength(2);
-    expect(descomponerRects(a30.poligono)).toHaveLength(2);
+    expect(descomponerRects(administracion.poligono)).toHaveLength(2);
   });
 
   it('ordenPintor cubre todos los lugares y respeta oclusiones de bloques en L', () => {

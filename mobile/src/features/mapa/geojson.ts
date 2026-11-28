@@ -507,19 +507,17 @@ interface AlerosTecho {
 
 const PABELLONES: readonly Pabellon[] = [
   // Franja norte
-  { rect: [274, 11, 390, 60], pisos: 2, estilo: 'colonial' },
-  { rect: [233, 70, 272, 106], pisos: 1, estilo: 'colonial' },
-  {
-    rect: [411, 10, 598, 96],
-    pisos: 3,
-    estilo: 'colonial',
-    escalera: [404, 40, 411, 68],
-  },
+  { rect: [250, 11, 366, 60], pisos: 2, estilo: 'colonial' },
+  { rect: [209, 70, 248, 106], pisos: 1, estilo: 'colonial' },
+  { rect: [411, 10, 530, 96], pisos: 3, estilo: 'colonial' },
+  { rect: [530, 72, 598, 96], pisos: 1, estilo: 'colonial' },
   { rect: [703, 50, 888, 102], pisos: 1, estilo: 'colonial-hito' },
 
   // Bloques centrales
   { rect: [274, 124, 390, 212], pisos: 1, estilo: 'colonial' },
-  { rect: [411, 117, 566, 212], pisos: 1, estilo: 'colonial' },
+  { rect: [411, 117, 458, 212], pisos: 1, estilo: 'colonial' },
+  { rect: [458, 117, 519, 167], pisos: 1, estilo: 'colonial' },
+  { rect: [519, 117, 566, 212], pisos: 1, estilo: 'colonial' },
   { rect: [588, 106, 683, 248], pisos: 1, estilo: 'colonial' },
   // Contabilidad (teja dos aguas) + Administración (techo plano gris con parapeto y A/C, foto 4)
   { rect: [703, 106, 805, 186], pisos: 1, estilo: 'colonial-hito', alero: { e: 0 } },

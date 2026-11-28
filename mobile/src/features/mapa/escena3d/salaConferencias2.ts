@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-import { COLOR_CAICO, COLOR_GRAVILLA, aMundo } from './constantes';
+import { COLOR_CAICO, COLOR_GRAVILLA, ESCALA, aMundo } from './constantes';
 import {
   crearArbolRealista,
   crearArbustoLowPoly,
@@ -146,6 +146,7 @@ export function construirSalaConferencias2(
 ): THREE.Group {
   const grupo = new THREE.Group();
   grupo.name = 'BloqueSalaConferencias2';
+  grupo.position.x = -24 * ESCALA;
 
   const h1 = 4.0;
   const h2 = 8.0;

@@ -6,6 +6,8 @@ import { construirAulaAbierta } from './aulaAbierta';
 import { construirAulasCentroSur } from './aulasCentroSur';
 import { construirBibliotecaRectorado } from './bibliotecaRectorado';
 import { construirBloqueA01 } from './bloqueA01';
+import { construirBloqueA24 } from './bloqueA24';
+import { construirBloqueA30 } from './bloqueA30';
 import { construirCafetinComedor } from './cafetinComedor';
 import { construirCopiadoBanos } from './copiadoBanos';
 import {
@@ -252,6 +254,8 @@ describe('motor 3D Three.js offline', () => {
     const cafetinComedor = construirCafetinComedor(mat, (o) => techos.push(o));
     const aulasCentroSur = construirAulasCentroSur(mat, (o) => techos.push(o));
     const salaConf2 = construirSalaConferencias2(mat, (o) => techos.push(o));
+    const bloqueA30 = construirBloqueA30(mat, (o) => techos.push(o));
+    const bloqueA24 = construirBloqueA24(mat, (o) => techos.push(o));
 
     expect(base.registros).toHaveLength(LUGARES.length);
     expect(base.mallasInteractivas).toHaveLength(LUGARES.length);
@@ -269,6 +273,53 @@ describe('motor 3D Three.js offline', () => {
     expect(verificarGeometriaFinita(cafetinComedor)).toBeGreaterThan(90);
     expect(verificarGeometriaFinita(aulasCentroSur)).toBeGreaterThan(90);
     expect(verificarGeometriaFinita(salaConf2)).toBeGreaterThan(90);
+    expect(verificarGeometriaFinita(bloqueA30)).toBeGreaterThan(100);
+    expect(verificarGeometriaFinita(bloqueA24)).toBeGreaterThan(80);
+
+    // Bloque A-24, A-25 y A-26: planta en U continua atrás y porche frontal
+    bloqueA24.updateMatrixWorld(true);
+    const techoA24 = bloqueA24.getObjectByName('techo-bloque-a24');
+    const fachadaA24 = bloqueA24.getObjectByName('fachada-bloque-a24');
+    const patioA24 = bloqueA24.getObjectByName('patio-a24-26');
+    expect(techoA24).toBeDefined();
+    expect(techos).toContain(techoA24);
+    expect(fachadaA24).toBeDefined();
+    expect(patioA24).toBeDefined();
+    const regA24 = base.registros.find((r) => r.lugar.id === 'a-24')!;
+    const regA25 = base.registros.find((r) => r.lugar.id === 'a-25')!;
+    const regA26 = base.registros.find((r) => r.lugar.id === 'a-26')!;
+    const boxA24 = new THREE.Box3().setFromObject(regA24.mallaBase);
+    const boxA25 = new THREE.Box3().setFromObject(regA25.mallaBase);
+    const boxA26 = new THREE.Box3().setFromObject(regA26.mallaBase);
+    expect(boxA25.min.z).toBeCloseTo(boxA24.min.z, 1);
+    expect(boxA25.max.z).toBeLessThan(boxA24.max.z - 10.0);
+    expect(boxA26.min.z).toBeCloseTo(boxA24.min.z, 1);
+    expect(boxA26.max.z).toBeCloseTo(boxA24.max.z, 1);
+
+    // Bloque A-30 a 39, Control de Estudios, Bienestar Estudiantil y Baños Norte
+    bloqueA30.updateMatrixWorld(true);
+    const techoA30 = bloqueA30.getObjectByName('techo-bloque-a30');
+    const techoBanosNorte = bloqueA30.getObjectByName('techo-banos-norte');
+    const portalA30 = bloqueA30.getObjectByName('portal-a30-39');
+    const banosNorteObj = bloqueA30.getObjectByName('banos-norte-bloque');
+    const fachadaOesteA30 = bloqueA30.getObjectByName('fachada-oeste-control-bienestar');
+    expect(techoA30).toBeDefined();
+    expect(techoBanosNorte).toBeDefined();
+    expect(techos).toContain(techoA30);
+    expect(techos).toContain(techoBanosNorte);
+    expect(portalA30).toBeDefined();
+    expect(banosNorteObj).toBeDefined();
+    expect(fachadaOesteA30).toBeDefined();
+    for (const id of ['a-30-39', 'control-estudios', 'bienestar-estudiantil'] as const) {
+      const reg = base.registros.find((r) => r.lugar.id === id)!;
+      expect(new THREE.Box3().setFromObject(reg.mallaBase).max.y).toBeGreaterThan(11.5);
+    }
+    const regA30 = base.registros.find((r) => r.lugar.id === 'a-30-39')!;
+    const regBanosNorte = base.registros.find((r) => r.lugar.id === 'banos-norte')!;
+    const boxA30 = new THREE.Box3().setFromObject(regA30.mallaBase);
+    const boxBanosNorte = new THREE.Box3().setFromObject(regBanosNorte.mallaBase);
+    expect(boxBanosNorte.max.y).toBeLessThan(6.0);
+    expect(boxA30.max.x).toBeLessThanOrEqual(boxBanosNorte.min.x + 0.5);
 
     // Sala de Conferencias II y A-40..42: 2 pisos, galería sur retranqueada, escalera este y plazoleta
     salaConf2.updateMatrixWorld(true);
