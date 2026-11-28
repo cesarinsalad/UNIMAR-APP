@@ -52,14 +52,39 @@ describe('TarjetaIdentidad', () => {
     expect(texto).toContain('CG');
     expect(texto).toContain('César García');
     expect(texto).toContain('Ingeniería de Sistemas');
-    expect(texto).toContain('Pensum 17-6');
     expect(texto).toContain('Cédula');
     expect(texto).toContain('V-30.065.516');
+    expect(texto).toContain('Pensum');
+    expect(texto).toContain('17-6');
     expect(texto).toContain('Trimestre');
     expect(texto).toContain('XII');
+    expect(texto.indexOf('Cédula')).toBeLessThan(texto.indexOf('Pensum'));
+    expect(texto.indexOf('Pensum')).toBeLessThan(texto.indexOf('Trimestre'));
     expect(texto).not.toContain('Promedio');
     expect(texto).not.toContain('17.4');
     expect(texto).not.toContain('Ver carnet digital');
+
+    act(() => arbol.unmount());
+  });
+
+  it('no muestra la celda de pensum cuando el estudiante no tiene plan', () => {
+    let arbol!: ReactTestRenderer;
+    act(() => {
+      arbol = create(
+        <TarjetaIdentidad
+          nombre="Elena Egresada"
+          rol="ESTUDIANTE"
+          carrera="Ingeniería de Sistemas"
+          cedula="25123456"
+          semestre={5}
+        />,
+      );
+    });
+
+    const texto = textoCompleto(arbol);
+    expect(texto).toContain('Cédula');
+    expect(texto).toContain('Trimestre');
+    expect(texto).not.toContain('Pensum');
 
     act(() => arbol.unmount());
   });
@@ -96,6 +121,7 @@ describe('TarjetaIdentidad', () => {
           nombre="Flavio Rosales"
           rol="COMUNICADOR"
           carrera="Ingeniería de Sistemas"
+          pensumCodigo="17-6"
           dependencia="Decanato de Ingeniería y Afines"
           cedula="17420667"
           semestre={12}
@@ -109,6 +135,8 @@ describe('TarjetaIdentidad', () => {
     expect(texto).toContain('V-17.420.667');
     expect(texto).not.toContain('Estudiante Regular');
     expect(texto).not.toContain('Ingeniería de Sistemas');
+    expect(texto).not.toContain('Pensum');
+    expect(texto).not.toContain('17-6');
     expect(texto).not.toContain('Trimestre');
     expect(texto).not.toContain('Promedio');
 

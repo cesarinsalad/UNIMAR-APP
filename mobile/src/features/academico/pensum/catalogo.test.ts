@@ -4,6 +4,7 @@ import {
   etiquetaPlan,
   mapaNombresPorCodigo,
   normalizarNombreCarrera,
+  planPorCodigo,
   planesDeCarrera,
   resumenPlan,
 } from './catalogo';
@@ -74,6 +75,30 @@ describe('catálogo del pénsum local', () => {
     expect(plan?.carrera).toBe('Ingeniería de Sistemas');
     expect(buscarPlan('no-existe')).toBeNull();
     expect(buscarPlan(undefined)).toBeNull();
+  });
+
+  it('planPorCodigo resuelve el plan del estudiante y tolera mayúsculas', () => {
+    const sistemas = planesDeCarrera('Ingeniería de Sistemas');
+    expect(planPorCodigo(sistemas, '17-6')?.id).toBe(
+      'ingenieria-de-sistemas-17-6',
+    );
+    expect(planPorCodigo(sistemas, '17-5')?.id).toBe(
+      'ingenieria-de-sistemas-17-5',
+    );
+    expect(planPorCodigo(planesDeCarrera('Idiomas Modernos'), '07-a')?.id).toBe(
+      'idiomas-modernos-07-a',
+    );
+    expect(
+      planPorCodigo(planesDeCarrera('Educación Integral'), 'ÚNICO')?.id,
+    ).toBe('licenciatura-en-educacion-integral');
+  });
+
+  it('planPorCodigo devuelve null si el código no pertenece al catálogo', () => {
+    const sistemas = planesDeCarrera('Ingeniería de Sistemas');
+    expect(planPorCodigo(sistemas, '99-9')).toBeNull();
+    expect(planPorCodigo(sistemas, null)).toBeNull();
+    expect(planPorCodigo(sistemas, '   ')).toBeNull();
+    expect(planPorCodigo(planesDeCarrera('Ingeniería Química'), '17-6')).toBeNull();
   });
 });
 

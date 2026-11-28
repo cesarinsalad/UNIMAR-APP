@@ -42,9 +42,9 @@ interface DatoIdentidad {
  * franja inferior con datos reales).
  *
  * El rol se firma como eyebrow tipográfico —sin pill— dentro del bloque de
- * identidad ("Estudiante", "Comunicador", "Dirección"…). Carrera y trimestre
- * solo se pintan si el rol activo es ESTUDIANTE; bajo el nombre, el staff
- * muestra su adscripción (decanato o unidad).
+ * identidad ("Estudiante", "Comunicador", "Dirección"…). Carrera, pensum y
+ * trimestre solo se pintan si el rol activo es ESTUDIANTE; bajo el nombre, el
+ * staff muestra su adscripción (decanato o unidad).
  */
 export function TarjetaIdentidad({
   nombre,
@@ -70,11 +70,7 @@ export function TarjetaIdentidad({
    * Línea bajo el nombre: para estudiantes es la carrera; para staff, su
    * adscripción (decanato del comunicador, unidad del admin).
    */
-  const lineaSecundaria = esEstudiante
-    ? [carrera, pensumCodigo ? `Pensum ${pensumCodigo}` : null]
-        .filter((v): v is string => Boolean(v))
-        .join(' · ') || null
-    : dependencia;
+  const lineaSecundaria = esEstudiante ? carrera : dependencia;
   const iniciales = inicialesDe(nombre);
 
   const datos: DatoIdentidad[] = [];
@@ -88,6 +84,14 @@ export function TarjetaIdentidad({
         anchoMayor: true,
       });
     }
+  }
+  if (esEstudiante && pensumCodigo) {
+    datos.push({
+      clave: 'pensum',
+      etiqueta: 'Pensum',
+      valor: pensumCodigo,
+      anchoMayor: false,
+    });
   }
   if (esEstudiante && semestre !== null && semestre !== undefined) {
     datos.push({

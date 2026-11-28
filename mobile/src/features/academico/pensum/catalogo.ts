@@ -80,6 +80,43 @@ export function buscarPlan(planId: string | null | undefined): PlanPensum | null
   return PLANES_PENSUM.find((plan) => plan.id === planId) ?? null;
 }
 
+/** Códigos que representan "plan único" cuando el Markdown no declara versión. */
+const CODIGOS_PLAN_UNICO = new Set([
+  'UNICO',
+  'ÚNICO',
+  'SIN VERSION',
+  'SIN VERSIÓN',
+  'S/V',
+]);
+
+/**
+ * Resuelve el plan que cursa el estudiante a partir del `pensumCodigo` de su
+ * perfil (p. ej. "17-6"). Devuelve `null` si no hay código, si no pertenece a
+ * la carrera o si el catálogo local todavía no lo incluye: la pantalla cae al
+ * selector como respaldo.
+ */
+export function planPorCodigo(
+  planes: readonly PlanPensum[],
+  codigo: string | null | undefined,
+): PlanPensum | null {
+  if (!codigo) return null;
+  const normalizado = codigo.trim().toUpperCase();
+  if (!normalizado) return null;
+
+  if (CODIGOS_PLAN_UNICO.has(normalizado)) {
+    const sinVersion = planes.filter((plan) => plan.version === null);
+    if (sinVersion.length === 1) return sinVersion[0]!;
+    return planes.length === 1 ? planes[0]! : null;
+  }
+
+  return (
+    planes.find(
+      (plan) =>
+        plan.version !== null && plan.version.toUpperCase() === normalizado,
+    ) ?? null
+  );
+}
+
 /** Etiqueta visible del plan ("Plan 17-6"); sin versión, solo "Plan". */
 export function etiquetaPlan(plan: PlanPensum): string {
   return plan.version ? `Plan ${plan.version}` : 'Plan';

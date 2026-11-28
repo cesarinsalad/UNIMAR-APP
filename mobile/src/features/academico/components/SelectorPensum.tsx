@@ -14,10 +14,10 @@ import { etiquetaPlan, resumenPlan } from '../pensum/catalogo';
 import type { PlanPensum } from '../pensum/tipos';
 
 /**
- * Selector de plan cuando la carrera tiene más de un pénsum (versiones de
- * cohorte) o varias menciones (Comunicación Social). Las opciones se
- * presentan sin jerarquía: la app no sabe cuál cursa el estudiante, así que
- * da el código de plan, el resumen y una salida clara si no lo reconoce.
+ * Selector de plan cuando no se pudo determinar automáticamente el que cursa
+ * el estudiante (carrera con más de un pénsum o mención y sin `pensumCodigo`
+ * en el perfil). Las opciones se presentan sin jerarquía y con el código de
+ * plan para que el estudiante lo reconozca.
  * El código vive en la línea de metadatos, sin pill.
  */
 export function SelectorPensum({
@@ -41,7 +41,7 @@ export function SelectorPensum({
           </ThemedText>
         ) : null}
         <ThemedText variant="body" tone="secondary">
-          Tu carrera tiene más de un plan o mención. Elige el que cursas.
+          No pudimos identificar tu plan automáticamente. Elige el que cursas.
         </ThemedText>
       </View>
 

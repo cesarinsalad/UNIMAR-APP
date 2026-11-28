@@ -11,7 +11,8 @@ import { SkeletonPensum } from '@/features/academico/components/SkeletonPensum';
 import { agruparPorTrimestre } from '@/features/academico/helpers';
 import { usePensum } from '@/features/academico/hooks/usePensum';
 import { usePerfil } from '@/features/academico/hooks/usePerfil';
-import { planesDeCarrera } from '@/features/academico/pensum/catalogo';
+import { planPorCodigo, planesDeCarrera } from '@/features/academico/pensum/catalogo';
+import { useSesionStore } from '@/features/identidad/store/sesion.store';
 import { volverA } from '@/shared/lib/navegacion';
 import { colors, layout, spacing } from '@/shared/ui';
 import {
@@ -27,8 +28,10 @@ import {
  * `assets/pensum/*.md` → `pensum/datos.generated.ts`; el endpoint
  * `/academico/pensum` queda solo como respaldo para carreras sin archivo.
  *
+ * - Plan del perfil conocido (`pensumCodigo`) → se muestra directo.
  * - Una sola versión → se muestra directo (sin paso intermedio).
- * - Varias versiones/menciones → selector; el detalle va a `[planId]`.
+ * - Varias versiones/menciones sin plan identificado → selector; el detalle
+ *   va a `[planId]`.
  * - Sin archivo local → se conserva el comportamiento del contrato API.
  */
 export default function PensumScreen() {
@@ -36,6 +39,16 @@ export default function PensumScreen() {
   const perfil = usePerfil();
   const carrera = perfil.data?.carrera ?? null;
   const planes = useMemo(() => planesDeCarrera(carrera), [carrera]);
+  const perfiles = useSesionStore((s) => s.perfiles);
+  const usuario = useSesionStore((s) => s.usuario);
+  const perfilActivo = perfiles.find((p) =>
+    usuario?.perfil_id ? p.id === usuario.perfil_id : p.rol === usuario?.rol,
+  );
+  const pensumCodigo = perfilActivo?.pensumCodigo ?? null;
+  const planAuto = useMemo(
+    () => planPorCodigo(planes, pensumCodigo),
+    [planes, pensumCodigo],
+  );
   const sinPlanLocal =
     !perfil.isPending && !perfil.isError && planes.length === 0;
   const pensumApi = usePensum(sinPlanLocal ? carrera : null);
@@ -80,6 +93,8 @@ export default function PensumScreen() {
               onPress={() => void perfil.refetch()}
             />
           </EstadoCentrado>
+        ) : planAuto ? (
+          <DetallePensum plan={planAuto} />
         ) : planes.length > 1 ? (
           <SelectorPensum
             planes={planes}
