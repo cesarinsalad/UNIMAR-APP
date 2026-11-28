@@ -160,8 +160,15 @@ export function Celda({
   children: React.ReactNode;
   style?: StyleProp<ViewStyle>;
 }) {
+  // `overflow: hidden` es la segunda barrera: aunque un hijo se desborde
+  // (texto `numberOfLines={1}` con nowrap, un badge ancho), queda recortado
+  // en el borde de la columna y nunca pinta sobre la vecina. Si algún día
+  // una celda necesita un popover/menú flotante, ese contenido va fuera de
+  // la celda (Portal/capa superior), no dentro.
   return (
-    <View role="cell" style={[estiloColumna({ flex: 1, ...columna }), style]}>
+    <View
+      role="cell"
+      style={[estiloColumna({ flex: 1, ...columna }), estilosCelda.recorte, style]}>
       {children}
     </View>
   );
@@ -171,7 +178,15 @@ export function estiloColumna({ flex, width, align }: ColumnaTabla): ViewStyle {
   // La celda es un flex en COLUMNA: el eje horizontal es `alignItems`;
   // `justifyContent` ahí movería el eje vertical y el `align: 'right'`
   // no alinearía el texto (dejaba el rótulo pegado a la izquierda).
-  const base: ViewStyle = { alignItems: align === 'right' ? 'flex-end' : 'flex-start' };
+  //
+  // `minWidth: 0` vence al mínimo automático de flexbox (`min-content`, que
+  // en un `Text` de una línea es la cadena completa): sin él la columna se
+  // ensancha más de su parte proporcional, desalinea cabecera y filas y el
+  // texto invade la columna siguiente.
+  const base: ViewStyle = {
+    alignItems: align === 'right' ? 'flex-end' : 'flex-start',
+    minWidth: 0,
+  };
   // `width` GANA sobre flex (dato corto: fecha, badge): evita que el flex
   // comprima la columna en pantallas tablet angostas.
   if (width !== undefined) {
@@ -192,6 +207,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.sm,
     borderRadius: 8,
+  },
+});
+
+const estilosCelda = StyleSheet.create({
+  recorte: {
+    overflow: 'hidden',
   },
 });
 

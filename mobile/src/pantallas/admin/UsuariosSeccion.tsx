@@ -395,7 +395,11 @@ export function UsuariosSeccion({
                     <Celda columna={COL_USUARIO}>
                       <View style={estilos.celdaUsuario}>
                         <View style={estilos.filaNombre}>
-                          <ThemedText variant="bodySm" weight="semibold" numberOfLines={1}>
+                          <ThemedText
+                            variant="bodySm"
+                            weight="semibold"
+                            numberOfLines={1}
+                            style={estilos.nombreTexto}>
                             {item.nombre}
                           </ThemedText>
                           {esPropio ? (
@@ -409,7 +413,11 @@ export function UsuariosSeccion({
                             </View>
                           ) : null}
                         </View>
-                        <ThemedText variant="caption" tone="secondary" numberOfLines={1}>
+                        <ThemedText
+                          variant="caption"
+                          tone="secondary"
+                          numberOfLines={1}
+                          style={estilos.nombreTexto}>
                           {item.email ?? 'Sin correo registrado'}
                         </ThemedText>
                       </View>
@@ -436,7 +444,7 @@ export function UsuariosSeccion({
                         {formatearFecha(item.createdAt)}
                       </ThemedText>
                     </Celda>
-                    <Celda columna={COL_ACCION}>
+                    <Celda columna={COL_ACCION} style={estilos.celdaAccion}>
                       {Platform.OS === 'web' ? (
                         <Pressable
                           accessibilityRole="button"
@@ -487,7 +495,11 @@ export function UsuariosSeccion({
                   <View style={estilos.tarjetaCabe}>
                     <View style={estilos.tarjetaTitulos}>
                       <View style={estilos.filaNombre}>
-                        <ThemedText variant="body" weight="semibold" numberOfLines={1}>
+                        <ThemedText
+                          variant="body"
+                          weight="semibold"
+                          numberOfLines={1}
+                          style={estilos.nombreTexto}>
                           {item.nombre}
                         </ThemedText>
                         {esPropio ? (
@@ -501,7 +513,11 @@ export function UsuariosSeccion({
                           </View>
                         ) : null}
                       </View>
-                      <ThemedText variant="caption" tone="secondary" numberOfLines={1}>
+                      <ThemedText
+                        variant="caption"
+                        tone="secondary"
+                        numberOfLines={1}
+                        style={estilos.nombreTexto}>
                         {item.email ?? 'Sin correo registrado'}
                       </ThemedText>
                     </View>
@@ -668,6 +684,10 @@ const estilos = StyleSheet.create({
     padding: spacing.sm,
   },
   celdaUsuario: {
+    // `alignSelf: 'stretch'` ocupa el ancho real de la columna: la celda
+    // alinea a flex-start, así que sin esto el bloque crece con su contenido
+    // y el texto largo se sale por encima de la columna vecina.
+    alignSelf: 'stretch',
     gap: 2,
     minWidth: 0,
   },
@@ -675,6 +695,13 @@ const estilos = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.xs,
+    minWidth: 0,
+  },
+  // Nombre y correo truncan con elipsis (numberOfLines={1}) en vez de
+  // desbordar: como flex item, el Text no baja de su min-content sin esto.
+  nombreTexto: {
+    flexShrink: 1,
+    minWidth: 0,
   },
   badgesLista: {
     flexDirection: 'row',
@@ -682,6 +709,7 @@ const estilos = StyleSheet.create({
     gap: spacing.xs,
   },
   pillTu: {
+    flexShrink: 0,
     backgroundColor: colors.brand.surfaceBlue,
     borderRadius: radius.pill,
     paddingHorizontal: spacing.sm,
@@ -689,6 +717,12 @@ const estilos = StyleSheet.create({
   },
   pillTuTexto: {
     color: colors.brand.primary,
+  },
+  // La celda de acciones no recorta: el anillo de foco del botón "Editar"
+  // se dibuja fuera de la caja y quedaría cortado por el `overflow: hidden`
+  // que `Celda` aplica por defecto.
+  celdaAccion: {
+    overflow: 'visible',
   },
   tabular: {
     fontVariant: ['tabular-nums'],
