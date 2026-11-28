@@ -199,12 +199,13 @@ export function construirSalaConferencias2(
   const galeriaGrupo = new THREE.Group();
   galeriaGrupo.name = 'galeria-sala-conf-2';
 
-  // Piso de concreto con líneas de caico + losa blanca de entrepiso
+  // Piso de concreto con líneas de caico + losa blanca de entrepiso (abierta en hueco de escalera 377.5..390.5, 49.5..54.5)
   galeriaGrupo.add(
     crearCajaPlanta(292, 50, 390.4, 60.2, 0, 0.14, concretoMat),
     crearCajaPlanta(292, 58.6, 390, 59.2, 0.14, 0.012, caicoMat),
     crearCajaPlanta(292, 57.2, 390, 57.6, 0.14, 0.012, caicoMat),
-    crearCajaPlanta(292, 49.5, 390.5, 60.4, 3.82, 0.32, mat.estuco),
+    crearCajaPlanta(292, 54.5, 390.5, 60.4, 3.82, 0.32, mat.estuco),
+    crearCajaPlanta(292, 49.5, 377.5, 54.5, 3.82, 0.32, mat.estuco),
   );
 
   // Columnas metálicas oscuras en ambos niveles a lo largo de y = 59.5 y vigas
@@ -265,7 +266,7 @@ export function construirSalaConferencias2(
     [296, 305],
     [312, 321],
     [340, 349],
-    [356, 365],
+    [353, 361],
   ] as const) {
     agregarVentanaReja(galeriaGrupo, 'S', 50, vx1, vx2, 0.9, 1.85, mat.vidrio, mat.hierro, mat.madera);
     agregarVentanaReja(galeriaGrupo, 'S', 50, vx1, vx2, h1 + 0.95, 1.85, mat.vidrio, mat.hierro, mat.madera);
@@ -274,13 +275,13 @@ export function construirSalaConferencias2(
   galeriaGrupo.add(
     crearCajaPlanta(307, 49.6, 311, 50.4, 1.3, 1.0, discoBlancoMat),
     crearCajaPlanta(307.4, 49.7, 310.6, 50.5, 1.38, 0.84, mat.vidrio),
-    crearCajaPlanta(367, 49.6, 370, 50.6, 1.2, 0.85, extintorRojoMat),
+    crearCajaPlanta(364, 49.6, 367, 50.6, 1.2, 0.85, extintorRojoMat),
   );
 
   // Puertas de A-41 y A-40 en Piso 1 y señal verde de salida
   for (const [px1, px2] of [
     [325, 333],
-    [368, 374],
+    [365, 371],
   ] as const) {
     galeriaGrupo.add(
       crearCajaPlanta(px1, 49.4, px2, 50.6, h1 + 0.14, 2.45, metalOscuroMat),
@@ -291,32 +292,84 @@ export function construirSalaConferencias2(
   grupo.add(galeriaGrupo);
 
   // =========================================================================
-  // 3. ESCALERA EXTERIOR SUBIENDO HACIA DENTRO DEL EDIFICIO (`x = 388 → 374`)
+  // 3. ESCALERA EN U NORTE-SUR HACIA DENTRO Y REGRESANDO AL PISO 1 (`377.5..389.2, 36..58.5`)
   // =========================================================================
   const escaleraGrupo = new THREE.Group();
   escaleraGrupo.name = 'escalera-sala-conf-2';
 
-  const numEscalones = 12;
-  const xEscIni = 374;
-  const xEscFin = 388;
-  const dxEsc = (xEscFin - xEscIni) / numEscalones;
-  const hEscIni = 0.14;
-  const hEscFin = 4.05;
-  const dhEsc = (hEscFin - hEscIni) / numEscalones;
-  for (let i = 0; i < numEscalones; i++) {
-    const px2 = xEscFin - i * dxEsc;
-    const px1 = px2 - dxEsc;
-    const hSup = hEscIni + (i + 1) * dhEsc;
+  // Suelo de concreto bajo el cubo de escalera + muro exterior este cerrando el costado (`389.2..390.2, 35..59.8`)
+  escaleraGrupo.add(
+    crearCajaPlanta(377, 35, 390.4, 50.2, 0, 0.14, concretoMat),
+    crearCajaPlanta(389.2, 35, 390.2, 50.2, 0, 0.66, mat.zocalo),
+    crearCajaPlanta(389.2, 35, 390.2, 50.2, 0.66, h2 - 0.66, mat.estuco),
+    crearCajaPlanta(389.2, 50.2, 390.2, 59.8, 0, 0.66, mat.zocalo),
+    crearCajaPlanta(389.2, 50.2, 390.2, 59.8, 0.66, 3.82 - 0.66, mat.estuco),
+  );
+
+  // Tramo 1: sube al norte (-Y) desde el frente (y = 58.5, h = 0.14) al descanso (y = 41.5, h = 2.10)
+  const tramosPasos = 8;
+  const dyTramo1 = (58.5 - 41.5) / tramosPasos;
+  const dhTramo1 = (2.1 - 0.14) / tramosPasos;
+  for (let i = 0; i < tramosPasos; i++) {
+    const py2 = 58.5 - i * dyTramo1;
+    const py1 = py2 - dyTramo1;
+    const hSup = 0.14 + (i + 1) * dhTramo1;
+    const yBot = Math.max(0.14, hSup - 0.32);
     escaleraGrupo.add(
-      crearCajaPlanta(px1 - 0.12, 50.5, px2, 56.5, hEscIni, Math.max(0.08, hSup - hEscIni - 0.07), metalOscuroMat),
-      crearCajaPlanta(px1 - 0.12, 50.5, px2, 56.5, hSup - 0.07, 0.07, concretoMat),
+      crearCajaPlanta(384, py1 - 0.08, 389.2, py2, yBot, Math.max(0.06, hSup - 0.07 - yBot), metalOscuroMat),
+      crearCajaPlanta(384, py1 - 0.08, 389.2, py2, hSup - 0.07, 0.07, concretoMat),
     );
   }
-  const [wxEscEste, wzEscBar] = aMundo(xEscFin, 56.4);
-  const [wxEscOeste] = aMundo(xEscIni, 56.4);
+  const [wxBar1, wzBar1Ini] = aMundo(384.1, 58.5);
+  const [, wzBar1Fin] = aMundo(384.1, 41.5);
   escaleraGrupo.add(
-    crearBarraEntre([wxEscEste, hEscIni + 0.85, wzEscBar], [wxEscOeste, hEscFin + 0.02, wzEscBar], 0.045, metalOscuroMat),
+    crearBarraEntre([wxBar1, 0.14 + 0.85, wzBar1Ini], [wxBar1, 2.1 + 0.85, wzBar1Fin], 0.045, metalOscuroMat),
   );
+
+  // Descanso intermedio al fondo norte (`y = 36..41.5, x = 377.5..389.2`)
+  escaleraGrupo.add(
+    crearCajaPlanta(377.5, 36, 389.2, 41.6, 1.88, 0.1, metalOscuroMat),
+    crearCajaPlanta(377.5, 36, 389.2, 41.6, 1.98, 0.14, concretoMat),
+  );
+  for (const [pxSop, pySop] of [
+    [377.9, 36.4],
+    [388.8, 36.4],
+    [377.9, 41.2],
+    [388.8, 41.2],
+  ] as const) {
+    const [wxS, wzS] = aMundo(pxSop, pySop);
+    escaleraGrupo.add(crearBarraEntre([wxS, 0.14, wzS], [wxS, 1.98, wzS], 0.065, metalOscuroMat, true));
+  }
+  const [wxDescO, wzDescN] = aMundo(377.5, 36.1);
+  const [wxDescE] = aMundo(389.2, 36.1);
+  escaleraGrupo.add(
+    crearBarraEntre([wxDescO, 2.95, wzDescN], [wxDescE, 2.95, wzDescN], 0.045, metalOscuroMat),
+  );
+
+  // Tramo 2: regresa al sur (+Y) desde el descanso (y = 41.5, h = 2.10) al pasillo Piso 1 (y = 54.5, h = 4.05)
+  const dyTramo2 = (54.5 - 41.5) / tramosPasos;
+  const dhTramo2 = (4.05 - 2.1) / tramosPasos;
+  for (let i = 0; i < tramosPasos; i++) {
+    const py1 = 41.5 + i * dyTramo2;
+    const py2 = py1 + dyTramo2;
+    const hSup = 2.1 + (i + 1) * dhTramo2;
+    const yBot = Math.max(0.14, hSup - 0.32);
+    escaleraGrupo.add(
+      crearCajaPlanta(377.5, py1, 383.2, py2 + 0.08, yBot, Math.max(0.06, hSup - 0.07 - yBot), metalOscuroMat),
+      crearCajaPlanta(377.5, py1, 383.2, py2 + 0.08, hSup - 0.07, 0.07, concretoMat),
+    );
+  }
+  const [wxBar2, wzBar2Ini] = aMundo(383.2, 41.5);
+  const [, wzBar2Fin] = aMundo(383.2, 54.5);
+  const [wxHuecoE, wzHueco] = aMundo(389.5, 54.5);
+  const [wxHuecoO] = aMundo(383.4, 54.5);
+  escaleraGrupo.add(
+    crearBarraEntre([wxBar2, 2.1 + 0.85, wzBar2Ini], [wxBar2, 4.14 + 0.85, wzBar2Fin], 0.045, metalOscuroMat),
+    crearBarraEntre([wxHuecoO, 4.14, wzHueco], [wxHuecoO, 5.3, wzHueco], 0.055, metalOscuroMat, true),
+  );
+  for (const hBar of [4.42, 4.7, 4.98, 5.26]) {
+    escaleraGrupo.add(crearBarraEntre([wxHuecoO, hBar, wzHueco], [wxHuecoE, hBar, wzHueco], 0.034, metalOscuroMat));
+  }
   grupo.add(escaleraGrupo);
 
   // =========================================================================

@@ -217,8 +217,8 @@ const POLIGONO_MURO_GALERIA: Readonly<Record<string, readonly Punto[]>> = {
   ],
   'a-40': [
     [351, 35],
-    [384, 35],
-    [384, 50],
+    [377, 35],
+    [377, 50],
     [351, 50],
   ],
   'cafetin-norte': [
