@@ -515,6 +515,7 @@ const PABELLONES: readonly Pabellon[] = [
 
   // Bloques centrales
   { rect: [274, 124, 390, 212], pisos: 1, estilo: 'colonial' },
+  { rect: [310, 168, 352, 212], pisos: 2, estilo: 'colonial' },
   { rect: [411, 117, 458, 212], pisos: 1, estilo: 'colonial' },
   { rect: [458, 117, 519, 167], pisos: 1, estilo: 'colonial' },
   { rect: [519, 117, 566, 212], pisos: 1, estilo: 'colonial' },

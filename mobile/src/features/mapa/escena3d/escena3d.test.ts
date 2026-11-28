@@ -8,6 +8,7 @@ import { construirBibliotecaRectorado } from './bibliotecaRectorado';
 import { construirBloqueA01 } from './bloqueA01';
 import { construirBloqueA24 } from './bloqueA24';
 import { construirBloqueA30 } from './bloqueA30';
+import { construirBloqueLabs356 } from './bloqueLabs356';
 import { construirCafetinComedor } from './cafetinComedor';
 import { construirCopiadoBanos } from './copiadoBanos';
 import {
@@ -256,6 +257,7 @@ describe('motor 3D Three.js offline', () => {
     const salaConf2 = construirSalaConferencias2(mat, (o) => techos.push(o));
     const bloqueA30 = construirBloqueA30(mat, (o) => techos.push(o));
     const bloqueA24 = construirBloqueA24(mat, (o) => techos.push(o));
+    const bloqueLabs356 = construirBloqueLabs356(mat, (o) => techos.push(o));
 
     expect(base.registros).toHaveLength(LUGARES.length);
     expect(base.mallasInteractivas).toHaveLength(LUGARES.length);
@@ -275,6 +277,23 @@ describe('motor 3D Three.js offline', () => {
     expect(verificarGeometriaFinita(salaConf2)).toBeGreaterThan(90);
     expect(verificarGeometriaFinita(bloqueA30)).toBeGreaterThan(100);
     expect(verificarGeometriaFinita(bloqueA24)).toBeGreaterThan(80);
+    expect(verificarGeometriaFinita(bloqueLabs356)).toBeGreaterThan(100);
+
+    // Bloque Labs 3, 5/6 y Aulas 27..29: cuerpo central Lab. 5/6 de 2 pisos y alas de 1 piso
+    bloqueLabs356.updateMatrixWorld(true);
+    const techoLabs356 = bloqueLabs356.getObjectByName('techo-labs-356');
+    const fachadaLabs356 = bloqueLabs356.getObjectByName('fachada-labs-356');
+    const entornoLabs356 = bloqueLabs356.getObjectByName('entorno-labs-356');
+    expect(techoLabs356).toBeDefined();
+    expect(techos).toContain(techoLabs356);
+    expect(fachadaLabs356).toBeDefined();
+    expect(entornoLabs356).toBeDefined();
+    const regLab56 = base.registros.find((r) => r.lugar.id === 'lab-5-6')!;
+    expect(new THREE.Box3().setFromObject(regLab56.mallaBase).max.y).toBeGreaterThan(6.5);
+    for (const id1Piso of ['a-27', 'a-28', 'a-29', 'lab-3'] as const) {
+      const reg = base.registros.find((r) => r.lugar.id === id1Piso)!;
+      expect(new THREE.Box3().setFromObject(reg.mallaBase).max.y).toBeLessThan(4.5);
+    }
 
     // Bloque A-24, A-25 y A-26: planta en U continua atrás y porche frontal
     bloqueA24.updateMatrixWorld(true);

@@ -32,7 +32,6 @@ interface PabellonBase {
 
 /** Pabellones restantes (Sectores 2–8) en estilo low-poly cálido. */
 const PABELLONES_BASE: readonly PabellonBase[] = [
-  { rect: [274, 124, 390, 212], pisos: 1 },
   { rect: [588, 106, 683, 248], pisos: 1 },
   { rect: [525, 400, 667, 466], pisos: 1, emblematico: true },
   { rect: [525, 482, 667, 561], pisos: 2, escalera: [667, 504, 674, 532] },
@@ -267,6 +266,11 @@ const ALTURA_MURO_PERSONALIZADA: Readonly<Record<string, number>> = {
   'a-24': 3.65,
   'a-25': 3.65,
   'a-26': 3.65,
+  'a-29': 3.65,
+  'lab-3': 3.65,
+  'a-28': 3.65,
+  'lab-5-6': 6.95,
+  'a-27': 3.65,
 };
 
 const COLOR_MURO_PERSONALIZADO: Readonly<Record<string, string>> = {

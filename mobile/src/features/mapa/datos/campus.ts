@@ -15,6 +15,7 @@ import type { Lugar, Punto } from '../types';
  * - Bloque Vicerrectorado de Extensión / Decanato de Humanidades (2 pisos: Decanato en PB y Vicerrectorado en Piso 1).
  * - Bloque A-20 y A-21 (2 pisos: PB administrativa + aulas 18–21 en Piso 1).
  * - Bloque Sala de Conferencias 2 / A-40 a 42 (2 pisos).
+ * - Bloque Labs 3, 5/6 y A-27 a 29 (Lab. 5 en PB y Lab. 6 en Piso 1).
  */
 export const ANCHO_PLANO = 1024;
 export const ALTO_PLANO = 800;
@@ -86,7 +87,15 @@ export const LUGARES: readonly Lugar[] = [
   { id: 'a-29', nombre: 'A-29', tipo: 'AULA', codigos: ['A29'], poligono: rect(274, 124, 330, 168) },
   { id: 'lab-3', nombre: 'Lab. 3', tipo: 'LABORATORIO', codigos: ['L3'], poligono: rect(330, 124, 390, 168) },
   { id: 'a-28', nombre: 'A-28', tipo: 'AULA', codigos: ['A28'], poligono: rect(274, 168, 310, 212) },
-  { id: 'lab-5-6', nombre: 'Lab. 5/6', tipo: 'LABORATORIO', codigos: ['L5', 'L6'], poligono: rect(310, 168, 352, 212) },
+  {
+    id: 'lab-5-6',
+    nombre: 'Lab. 5/6',
+    tipo: 'LABORATORIO',
+    codigos: ['L5', 'L6'],
+    pisos: 2,
+    notaPisos: '2 pisos (Lab. 5 en PB y Lab. 6 en Piso 1)',
+    poligono: rect(310, 168, 352, 212),
+  },
   { id: 'a-27', nombre: 'A-27', tipo: 'AULA', codigos: ['A27'], poligono: rect(352, 168, 390, 212) },
   { id: 'a-24', nombre: 'A-24', tipo: 'AULA', codigos: ['A24'], poligono: rect(411, 117, 458, 212) },
   { id: 'a-25', nombre: 'A-25', tipo: 'AULA', codigos: ['A25'], poligono: rect(458, 117, 519, 167) },
