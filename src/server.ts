@@ -10,8 +10,10 @@ import {
   PostgresUsuarioRepository,
   PostgresDecanatoRepository,
   PostgresCarreraRepository,
+  PostgresPensumRepository,
   ListarDecanatos,
   ListarCarreras,
+  ListarPensums,
   ObtenerPreferencias,
   ActualizarPreferencias,
   ListarUsuariosAdmin,
@@ -20,6 +22,7 @@ import {
   ActualizarUsuarioAdmin,
   decanatosRouter,
   carrerasRouter,
+  pensumsRouter,
   preferenciasRouter,
   adminUsuariosRouter,
 } from './modules/identidad';
@@ -152,6 +155,10 @@ const listarCarreras = new ListarCarreras(
   new PostgresCarreraRepository(),
   uow,
 );
+const listarPensums = new ListarPensums(
+  new PostgresPensumRepository(),
+  uow,
+);
 const obtenerPreferencias = new ObtenerPreferencias(usuarioRepo, uow);
 const actualizarPreferencias = new ActualizarPreferencias(usuarioRepo, uow);
 const listarUsuariosAdmin = new ListarUsuariosAdmin(usuarioRepo, uow);
@@ -165,6 +172,7 @@ const app = createApp({
   uow,
   decanatosRouter: decanatosRouter({ jwtService, listar: listarDecanatos }),
   carrerasRouter: carrerasRouter({ jwtService, listar: listarCarreras }),
+  pensumsRouter: pensumsRouter({ jwtService, listar: listarPensums }),
   preferenciasRouter: preferenciasRouter({
     jwtService,
     obtener: obtenerPreferencias,

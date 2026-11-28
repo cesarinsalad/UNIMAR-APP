@@ -34,6 +34,8 @@ export interface EventoComunicadoPublicado {
   decanatoIds: number[];
   /** Nivel 2 (opcional): `[]` u omitido = todas las carreras de los decanatos. */
   carreraIds?: number[];
+  /** Filtro opcional por pensum: `[]` u omitido = todos los planes. */
+  pensumIds?: number[];
   /** Nivel 3 (opcional): `[]` u omitido = todos los trimestres y egresados. */
   trimestres?: TrimestreSegmentacion[];
 }

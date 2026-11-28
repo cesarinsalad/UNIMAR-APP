@@ -73,6 +73,8 @@ export interface Comunicado {
   decanatoIds: number[];
   /** Audiencia Nivel 2 (opcional); [] = todas las carreras del decanato. */
   carreraIds?: number[];
+  /** Filtro opcional por pensum; [] = todos los planes. */
+  pensumIds?: number[];
   /** Audiencia Nivel 3 (opcional); [] = todos los trimestres y egresados. */
   trimestres?: TrimestreSegmentacion[];
   /**

@@ -63,6 +63,7 @@ function makeComunicado(overrides: Partial<Comunicado> = {}): Comunicado {
     updatedAt: new Date(),
     decanatoIds: [5],
     carreraIds: [],
+    pensumIds: [],
     trimestres: [],
     ...overrides,
   };
@@ -140,8 +141,10 @@ function makeComRepo(initial: Comunicado | null = null): IComunicadoRepository {
     crear: async () => initial ?? makeComunicado(),
     agregarAudiencias: async () => undefined,
     agregarAudienciaCarreras: async () => undefined,
+    agregarAudienciaPensums: async () => undefined,
     agregarAudienciaTrimestres: async () => undefined,
     obtenerDecanatosDeCarreras: async () => new Map(),
+    obtenerCarrerasDePensums: async () => new Map(),
     buscarPorId: async (tx, id) => (initial && initial.id === id ? initial : null),
     listar: async () => (initial ? [initial] : []),
     actualizar: async (tx, id, input) => (initial ? ({ ...initial, ...input } as Comunicado) : null),

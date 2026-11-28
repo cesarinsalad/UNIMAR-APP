@@ -17,6 +17,7 @@ export interface JwtClaims {
     | 'ADMIN_SISTEMA';
   decanato_id: number | null;
   carrera_id?: number | null;
+  pensum_id?: number | null;
   trimestre?: number | null;
   es_egresado?: boolean;
   nombre: string;
@@ -57,6 +58,7 @@ function isJwtClaims(value: unknown): value is JwtClaims {
       v.role === 'ADMIN_SISTEMA') &&
     (typeof v.decanato_id === 'number' || v.decanato_id === null) &&
     (v.carrera_id === undefined || typeof v.carrera_id === 'number' || v.carrera_id === null) &&
+    (v.pensum_id === undefined || typeof v.pensum_id === 'number' || v.pensum_id === null) &&
     (v.trimestre === undefined || typeof v.trimestre === 'number' || v.trimestre === null) &&
     (v.es_egresado === undefined || typeof v.es_egresado === 'boolean') &&
     typeof v.nombre === 'string' &&

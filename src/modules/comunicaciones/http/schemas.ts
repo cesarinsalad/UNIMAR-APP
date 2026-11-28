@@ -32,6 +32,7 @@ export const crearComunicadoSchema = z.object({
     .refine(noDangerousSchemes, 'El contenido tiene enlaces con scheme no permitido'),
   decanato_ids: z.array(z.number().int().positive()).default([]),
   carrera_ids: z.array(z.number().int().positive()).default([]),
+  pensum_ids: z.array(z.number().int().positive()).default([]),
   trimestres: z.array(z.enum(TRIMESTRES_SEGMENTACION)).default([]),
   programado_para: isoDateTime.optional(),
   expira_at: isoDateTime.optional(),
@@ -51,6 +52,7 @@ export const editarComunicadoSchema = z
       .optional(),
     decanato_ids: z.array(z.number().int().positive()).optional(),
     carrera_ids: z.array(z.number().int().positive()).optional(),
+    pensum_ids: z.array(z.number().int().positive()).optional(),
     trimestres: z.array(z.enum(TRIMESTRES_SEGMENTACION)).optional(),
     programado_para: isoDateTime.optional(),
     expira_at: isoDateTime.optional(),
@@ -84,6 +86,8 @@ export const listarComunicadosQuerySchema = z.object({
   decanato_id: z.coerce.number().int().positive('ID de decanato inválido').optional(),
   /** Nivel 2: filtro opcional por carrera en la consola de gestión. */
   carrera_id: z.coerce.number().int().positive('ID de carrera inválido').optional(),
+  /** Filtro opcional por pensum en la consola de gestión. */
+  pensum_id: z.coerce.number().int().positive('ID de pensum inválido').optional(),
   /** Nivel 3: filtro opcional por trimestre (1-12) o egresados en gestión. */
   trimestre: z.enum(TRIMESTRES_SEGMENTACION).optional(),
   /** Recorte exacto por autor (Home editorial). */

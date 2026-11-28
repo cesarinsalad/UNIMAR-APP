@@ -55,21 +55,26 @@ export function ordenarTrimestres(
 }
 
 /**
- * Resume los 3 niveles de segmentación (Decanato → Carreras → Trimestre/Egresados).
- * Cuando Nivel 2 y Nivel 3 están vacíos, coincide exactamente con `etiquetaAudiencia`.
+ * Resume los filtros de segmentación (Decanato → Carreras → Pensum →
+ * Trimestre/Egresados). Cuando los filtros opcionales están vacíos, coincide
+ * exactamente con `etiquetaAudiencia`.
  */
 export function etiquetaSegmentacionComunicado({
   decanatoIds,
   carreraIds = [],
+  pensumIds = [],
   trimestres = [],
   nombresDecanatos,
   nombresCarreras,
+  nombresPensums,
 }: {
   decanatoIds: number[];
   carreraIds?: readonly number[];
+  pensumIds?: readonly number[];
   trimestres?: readonly TrimestreSegmentacion[];
   nombresDecanatos?: ReadonlyMap<number, string>;
   nombresCarreras?: ReadonlyMap<number, string>;
+  nombresPensums?: ReadonlyMap<number, string>;
 }): string {
   const base = etiquetaAudiencia(decanatoIds, nombresDecanatos);
   const partes: string[] = [base];
@@ -82,6 +87,16 @@ export function etiquetaSegmentacionComunicado({
           ? `Carrera ${carreraIds[0]}`
           : `${carreraIds.length} carreras`;
     partes.push(textoCarreras);
+  }
+
+  if (pensumIds.length > 0) {
+    const textoPensums =
+      nombresPensums && nombresPensums.size > 0
+        ? pensumIds.map((id) => nombresPensums.get(id) ?? `Pensum ${id}`).join(', ')
+        : pensumIds.length === 1
+          ? `Pensum ${pensumIds[0]}`
+          : `${pensumIds.length} pensums`;
+    partes.push(textoPensums);
   }
 
   if (trimestres.length > 0) {

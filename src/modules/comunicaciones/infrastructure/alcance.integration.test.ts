@@ -240,10 +240,6 @@ describe.skipIf(!RUN_DB_TESTS)('Repo Comunicados: alcance agregado', () => {
       await crearPublicado(c, `${marker} global`, adminId, null);
       await crearPublicado(c, `${marker} dec5`, adminId, 5);
 
-      const rows = await repo.listarAlcanceComunicados(tx, 30);
-      const global = rows.find((i) => i.titulo === `${marker} global`);
-      const dec5 = rows.find((i) => i.titulo === `${marker} dec5`);
-
       const lectoresGlobal = await c.query<{ count: number }>(
         `SELECT count(DISTINCT up.usuario_id)::int AS count
            FROM usuario_perfiles up
@@ -257,6 +253,10 @@ describe.skipIf(!RUN_DB_TESTS)('Repo Comunicados: alcance agregado', () => {
           WHERE r.nombre IN ('ESTUDIANTE', 'PROFESOR', 'PERSONAL')
             AND up.decanato_id = 5`,
       );
+
+      const rows = await repo.listarAlcanceComunicados(tx, 30);
+      const global = rows.find((i) => i.titulo === `${marker} global`);
+      const dec5 = rows.find((i) => i.titulo === `${marker} dec5`);
 
       expect(global?.audiencia).toBe(lectoresGlobal.rows[0]!.count);
       expect(dec5?.audiencia).toBe(lectoresDec5.rows[0]!.count);

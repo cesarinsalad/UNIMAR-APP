@@ -40,6 +40,7 @@ describe('TarjetaIdentidad', () => {
           nombre="César García"
           rol="ESTUDIANTE"
           carrera="Ingeniería de Sistemas"
+          pensumCodigo="17-6"
           cedula="30065516"
           semestre={12}
         />,
@@ -51,6 +52,7 @@ describe('TarjetaIdentidad', () => {
     expect(texto).toContain('CG');
     expect(texto).toContain('César García');
     expect(texto).toContain('Ingeniería de Sistemas');
+    expect(texto).toContain('Pensum 17-6');
     expect(texto).toContain('Cédula');
     expect(texto).toContain('V-30.065.516');
     expect(texto).toContain('Trimestre');

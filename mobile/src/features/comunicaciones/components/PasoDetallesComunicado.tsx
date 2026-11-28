@@ -24,6 +24,7 @@ import type { Rol } from '@/features/identidad/types';
 import { SeccionAdjuntosPaso, type ArchivoAdjuntoCola } from './SeccionAdjuntosPaso';
 import { SelectorAudiencia } from './SelectorAudiencia';
 import { SelectorCarreras, type CarreraAudiencia } from './SelectorCarreras';
+import { SelectorPensums, type PensumAudiencia } from './SelectorPensums';
 import { SelectorTrimestres } from './SelectorTrimestres';
 import { fuenteImagen, type ArchivoAdjunto } from '../api/adjuntos.api';
 import { CATEGORIAS_COMUNICADO, type CategoriaComunicado } from '../categorias';
@@ -59,6 +60,11 @@ interface Props {
   carreras?: readonly CarreraAudiencia[];
   carreraIds?: readonly number[];
   onCambiarCarreras?: (seleccion: number[]) => void;
+
+  /** Filtro opcional por pensum (plan de estudios). */
+  pensums?: readonly PensumAudiencia[];
+  pensumIds?: readonly number[];
+  onCambiarPensums?: (seleccion: number[]) => void;
 
   /** Nivel 3 (opcional): trimestres 1-12 y egresados. */
   trimestres?: readonly TrimestreSegmentacion[];
@@ -109,6 +115,9 @@ export function PasoDetallesComunicado({
   carreras = [],
   carreraIds = [],
   onCambiarCarreras,
+  pensums = [],
+  pensumIds = [],
+  onCambiarPensums,
   trimestres = [],
   onCambiarTrimestres,
   categoria,
@@ -146,6 +155,15 @@ export function PasoDetallesComunicado({
       ? carreras.filter((c) => decanatosActivos.includes(c.decanatoId))
       : [];
   const mostrarCarreras = nivel1Valido && carrerasDisponibles.length > 0;
+  const pensumsDelAlcance = pensums.filter((pensum) => {
+    const carrera = carreras.find((c) => c.id === pensum.carreraId);
+    return carrera ? decanatosActivos.includes(carrera.decanatoId) : false;
+  });
+  const pensumsDisponibles =
+    carreraIds.length > 0
+      ? pensumsDelAlcance.filter((pensum) => carreraIds.includes(pensum.carreraId))
+      : pensumsDelAlcance;
+  const mostrarPensums = nivel1Valido && pensumsDisponibles.length > 0;
   const mostrarTrimestres = nivel1Valido;
 
   return (
@@ -357,6 +375,26 @@ export function PasoDetallesComunicado({
                 tipo === 'AVISO_DECANATO'
                   ? 'Opcional · limita la lectura del aviso a carreras específicas.'
                   : 'Opcional · elige carreras específicas o deja todas las del decanato.'
+              }
+            />
+          </View>
+        ) : null}
+
+        {mostrarPensums ? (
+          <View style={estilos.subcampo}>
+            <ThemedText variant="bodySm" weight="semibold">
+              Pensum (opcional)
+            </ThemedText>
+            <SelectorPensums
+              seleccionados={pensumIds}
+              pensumsDisponibles={pensumsDisponibles}
+              carreras={carreras}
+              onChange={onCambiarPensums ?? (() => undefined)}
+              disabled={!editable}
+              descripcion={
+                tipo === 'AVISO_DECANATO'
+                  ? 'Opcional · limita la lectura del aviso a un plan de estudios.'
+                  : 'Opcional · filtra a quién se notifica por plan de estudios.'
               }
             />
           </View>

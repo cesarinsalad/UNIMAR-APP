@@ -66,6 +66,7 @@ function makeComunicado(overrides: Partial<Comunicado> = {}): Comunicado {
     updatedAt: new Date(),
     decanatoIds: [5],
     carreraIds: [],
+    pensumIds: [],
     trimestres: [],
     ...overrides,
   };
@@ -81,8 +82,10 @@ function makeRepos(store: Store) {
     crear: async () => store.comunicado,
     agregarAudiencias: async () => undefined,
     agregarAudienciaCarreras: async () => undefined,
+    agregarAudienciaPensums: async () => undefined,
     agregarAudienciaTrimestres: async () => undefined,
     obtenerDecanatosDeCarreras: async () => new Map(),
+    obtenerCarrerasDePensums: async () => new Map(),
     buscarPorId: async (_tx, id) => (store.comunicado.id === id ? store.comunicado : null),
     listar: async () => [store.comunicado],
     actualizar: async (_tx, id, input) => {

@@ -17,6 +17,7 @@ interface UsuarioFake {
   id: string;
   decanatoId: number | null;
   carreraId?: number | null;
+  pensumId?: number | null;
   trimestre?: number | null;
   esEgresado?: boolean;
   rol?: 'ESTUDIANTE' | 'PROFESOR' | 'ADMIN' | 'COMUNICADOR' | 'PERSONAL';
@@ -26,6 +27,12 @@ const CARRERAS_DECANATOS: Record<number, number> = {
   8: 3,
   10: 5,
   11: 5,
+};
+
+const PENSUMS_CARRERAS: Record<number, { carreraId: number; decanatoId: number }> = {
+  11: { carreraId: 8, decanatoId: 3 },
+  15: { carreraId: 10, decanatoId: 5 },
+  16: { carreraId: 10, decanatoId: 5 },
 };
 
 function makeTx(perfiles: UsuarioFake[]): DbTx {
@@ -53,13 +60,18 @@ function makeTx(perfiles: UsuarioFake[]): DbTx {
     // FanOutComunicadoPublicado segmentado sobre `usuario_perfiles up`.
     if (
       sql.includes('FROM usuario_perfiles up') &&
-      (sql.includes('up.carrera_id') || sql.includes('EGRESADO'))
+      (sql.includes('up.carrera_id') ||
+        sql.includes('up.pensum_id') ||
+        sql.includes('EGRESADO'))
     ) {
       let idx = 1;
       const soloEstudiantes = sql.includes("r.nombre = 'ESTUDIANTE'");
       const decanatos = sql.includes('up.decanato_id = ANY') ? (params[idx++] as number[]) : null;
       const carreraIds = sql.includes('up.carrera_id = ANY') ? (params[idx++] as number[]) : null;
-      const trimestres = sql.includes('EGRESADO') ? (params[idx] as string[]) : null;
+      const trimestres = sql.includes('EGRESADO') ? (params[idx++] as string[]) : null;
+      const pensumIds = sql.includes('up.pensum_id = ANY')
+        ? (params[idx] as number[])
+        : null;
 
       const vistos = new Set<string>();
       const rows: { id: string }[] = [];
@@ -86,6 +98,20 @@ function makeTx(perfiles: UsuarioFake[]): DbTx {
               ? String(u.trimestre)
               : null;
           if (!clave || !trimestres.includes(clave)) continue;
+        }
+        if (pensumIds) {
+          if (soloEstudiantes) {
+            if (u.pensumId == null || !pensumIds.includes(u.pensumId)) continue;
+          } else {
+            const restringe =
+              u.decanatoId !== null &&
+              pensumIds.some(
+                (pid) => PENSUMS_CARRERAS[pid]?.decanatoId === u.decanatoId,
+              );
+            if (restringe && (u.pensumId == null || !pensumIds.includes(u.pensumId))) {
+              continue;
+            }
+          }
         }
         if (!vistos.has(u.id)) {
           vistos.add(u.id);
@@ -426,6 +452,34 @@ describe('FanOutComunicadoPublicado', () => {
 
     const args = crearMasivo.mock.calls[0]![1] as unknown as { usuarioIds: string[] };
     expect(args.usuarioIds.sort()).toEqual(['sis-12', 'sis-egr']);
+  });
+
+  it('segmentación: aviso por pensum solo notifica a estudiantes del plan exacto', async () => {
+    const usuarios: UsuarioFake[] = [
+      { id: 'autor-1', decanatoId: 5 },
+      { id: 'sis-175', decanatoId: 5, carreraId: 10, pensumId: 15, rol: 'ESTUDIANTE' },
+      { id: 'sis-176', decanatoId: 5, carreraId: 10, pensumId: 16, rol: 'ESTUDIANTE' },
+      { id: 'sis-sin-plan', decanatoId: 5, carreraId: 10, rol: 'ESTUDIANTE' },
+      { id: 'ind-280', decanatoId: 5, carreraId: 11, rol: 'ESTUDIANTE' },
+    ];
+    const { crearMasivo, repo } = makeNotifRepo();
+    const { repo: dispRepo } = makeDispRepo({});
+    const { service: push } = makePush();
+
+    const handler = new FanOutComunicadoPublicado(repo, dispRepo, push, makeUow());
+    await handler.manejar({
+      tipo: 'COMUNICADO_PUBLICADO',
+      tx: makeTx(usuarios),
+      comunicadoId: 'com-id',
+      titulo: 'Plan 17-6',
+      autorId: 'autor-1',
+      tipoComunicado: 'AVISO_DECANATO',
+      decanatoIds: [5],
+      pensumIds: [16],
+    });
+
+    const args = crearMasivo.mock.calls[0]![1] as unknown as { usuarioIds: string[] };
+    expect(args.usuarioIds).toEqual(['sis-176']);
   });
 });
 

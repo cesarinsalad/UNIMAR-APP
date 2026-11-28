@@ -5,6 +5,7 @@ import type {
 } from '../../../shared/kernel/cedulaResolver';
 import type { Carrera } from './carrera';
 import type { Decanato } from './decanato';
+import type { Pensum } from './pensum';
 import type {
   CrearUsuarioAdminInput,
   FiltroUsuariosAdmin,
@@ -42,6 +43,8 @@ export interface PerfilUniversitario {
   decanatoId: number | null;
   /** FK a la tabla carreras (opcional en APIs antiguas o roles no estudiantiles). */
   carreraId?: number | null;
+  /** Código oficial del pensum (p. ej. "17-6"); se resuelve contra `pensums`. */
+  pensumCodigo?: string | null;
   /** Trimestre cursado (1..12); null si egresado o rol no estudiantil. */
   trimestre?: number | null;
   /** True si el estudiante ya egresó de la carrera. */
@@ -66,6 +69,7 @@ export interface Usuario {
   rolNombre: string;
   decanatoId: number | null;
   carreraId: number | null;
+  pensumId?: number | null;
   trimestre: number | null;
   esEgresado: boolean;
   preferencias: Record<string, unknown>;
@@ -121,6 +125,14 @@ export interface IDecanatoRepository {
  */
 export interface ICarreraRepository {
   listar(tx: DbTx, decanatoId?: number): Promise<Carrera[]>;
+}
+
+/**
+ * Puerto del catálogo de pensums (solo lectura). Alimenta el atributo
+ * académico del estudiante y el filtro opcional de segmentación.
+ */
+export interface IPensumRepository {
+  listar(tx: DbTx, carreraId?: number): Promise<Pensum[]>;
 }
 
 /**

@@ -58,6 +58,9 @@ export interface PerfilUsuario {
   decanatoId: number | null;
   decanatoNombre: string | null;
   carreraId: number | null;
+  pensumId?: number | null;
+  pensumCodigo?: string | null;
+  pensumNombre?: string | null;
   trimestre: number | null;
   esEgresado: boolean;
   esPrincipal: boolean;
@@ -112,6 +115,7 @@ export interface Usuario {
   rol: Rol;
   decanato_id: number | null;
   carrera_id?: number | null;
+  pensum_id?: number | null;
   trimestre?: number | null;
   es_egresado?: boolean;
 }

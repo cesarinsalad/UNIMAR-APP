@@ -86,6 +86,7 @@ export class AprobarComunicado {
             tipoComunicado: 'COMUNICADO',
             decanatoIds: actualizado.decanatoIds,
             carreraIds: actualizado.carreraIds,
+            pensumIds: actualizado.pensumIds,
             trimestres: actualizado.trimestres,
           })
         : [];

@@ -21,9 +21,10 @@ export interface SelectorPerfilSheetProps {
 function subtituloPerfil(perfil: PerfilUsuario): string {
   const base = perfil.decanatoNombre ?? 'Sin decanato';
   if (perfil.rol !== 'ESTUDIANTE') return base;
-  if (perfil.esEgresado) return `${base} · Egresado`;
-  if (perfil.trimestre) return `${base} · Trimestre ${perfil.trimestre}`;
-  return base;
+  const plan = perfil.pensumCodigo ? `Pensum ${perfil.pensumCodigo}` : null;
+  if (perfil.esEgresado) return [base, 'Egresado', plan].filter(Boolean).join(' · ');
+  if (perfil.trimestre) return [base, `Trimestre ${perfil.trimestre}`, plan].filter(Boolean).join(' · ');
+  return [base, plan].filter(Boolean).join(' · ');
 }
 
 /**

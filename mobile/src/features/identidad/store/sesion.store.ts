@@ -85,6 +85,7 @@ function usuarioFromClaims(claims: JwtClaims): Usuario {
     rol: claims.role,
     decanato_id: claims.decanato_id,
     carrera_id: claims.carrera_id ?? null,
+    pensum_id: claims.pensum_id ?? null,
     trimestre: claims.trimestre ?? null,
     es_egresado: claims.es_egresado ?? false,
   };

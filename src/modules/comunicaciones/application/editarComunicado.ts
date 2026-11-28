@@ -3,7 +3,7 @@ import type { UnitOfWork } from '../../../shared/kernel/unitOfWork';
 import { BadRequestError, ForbiddenError, NotFoundError } from '../../../shared/errors';
 import type { IComunicadoRepository } from '../domain/ports';
 import type { Comunicado, EditarComunicadoInput, Estado } from '../domain/comunicado';
-import { validarCarrerasEnDecanatos } from './validarAudiencia';
+import { validarCarrerasEnDecanatos, validarPensumsEnCarreras } from './validarAudiencia';
 
 const EDITABLES: Estado[] = ['BORRADOR', 'PUBLICADO'];
 
@@ -28,6 +28,8 @@ export class EditarComunicado {
       input.decanatoIds !== undefined ? [...new Set(input.decanatoIds)] : undefined;
     const carreraIds =
       input.carreraIds !== undefined ? [...new Set(input.carreraIds)] : undefined;
+    const pensumIds =
+      input.pensumIds !== undefined ? [...new Set(input.pensumIds)] : undefined;
     const trimestres =
       input.trimestres !== undefined ? [...new Set(input.trimestres)] : undefined;
 
@@ -84,6 +86,7 @@ export class EditarComunicado {
           : []
         : (decanatoIds ?? existente.decanatoIds);
       const carrerasEfectivas = carreraIds ?? existente.carreraIds;
+      const pensumsEfectivos = pensumIds ?? existente.pensumIds;
 
       if ((decanatoIds !== undefined || carreraIds !== undefined) && carrerasEfectivas.length > 0) {
         await validarCarrerasEnDecanatos({
@@ -95,6 +98,25 @@ export class EditarComunicado {
         });
       }
 
+      if (
+        (decanatoIds !== undefined || carreraIds !== undefined || pensumIds !== undefined) &&
+        pensumsEfectivos.length > 0
+      ) {
+        await validarPensumsEnCarreras({
+          tx,
+          repo: this.repo,
+          pensumIds: pensumsEfectivos,
+          carreraIds: carrerasEfectivas,
+          decanatosPermitidos: decanatosEfectivos,
+          esRestringidoDecanatoPropio: esAviso || claims.role === 'COMUNICADOR',
+        });
+      }
+
+      const pensumsParaRepo =
+        pensumIds !== undefined || carreraIds !== undefined || decanatoIds !== undefined
+          ? pensumsEfectivos
+          : undefined;
+
       const actualizado = await this.repo.actualizar(tx, id, {
         titulo: input.titulo,
         cuerpo: input.cuerpo,
@@ -104,6 +126,7 @@ export class EditarComunicado {
         // En avisos el emisor es la audiencia: no se toca la pivot de decanatos.
         decanatoIds: esAviso ? undefined : decanatoIds,
         carreraIds,
+        pensumIds: pensumsParaRepo,
         trimestres,
         motivoRechazo: null,
       });

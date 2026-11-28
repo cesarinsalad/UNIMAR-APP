@@ -24,6 +24,7 @@ export function useMisComunicados(
     categoria?: CategoriaComunicado;
     decanatoId?: number;
     carreraId?: number;
+    pensumId?: number;
     trimestre?: TrimestreSegmentacion;
   } = {},
 ) {
@@ -34,6 +35,7 @@ export function useMisComunicados(
       filtro.categoria ?? '',
       filtro.decanatoId ?? '',
       filtro.carreraId ?? '',
+      filtro.pensumId ?? '',
       filtro.trimestre ?? '',
     ],
     initialPageParam: 0,
@@ -44,6 +46,7 @@ export function useMisComunicados(
         categoria: filtro.categoria || undefined,
         decanatoId: filtro.decanatoId,
         carreraId: filtro.carreraId,
+        pensumId: filtro.pensumId,
         trimestre: filtro.trimestre,
         gestion: true,
         limit: PAGE_SIZE_COMUNICADOS,

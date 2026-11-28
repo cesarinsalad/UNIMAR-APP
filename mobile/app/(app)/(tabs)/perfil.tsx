@@ -79,6 +79,7 @@ export default function PerfilScreen() {
           nombre={usuario?.nombre ?? perfil.data?.nombre ?? 'Sin sesión'}
           rol={usuario?.rol}
           carrera={perfil.data?.carrera}
+          pensumCodigo={perfilActivo?.pensumCodigo}
           dependencia={dependencia}
           cedula={perfil.data?.cedula}
           semestre={perfil.data?.semestre}

@@ -8,6 +8,7 @@ interface MockUsuario {
   nombre: string;
   decanatoId: number | null;
   carreraId: number | null;
+  pensumCodigo: string | null;
   trimestre: number | null;
   esEgresado: boolean;
   emailFromProfile?: string;
@@ -21,6 +22,7 @@ const MOCK_USUARIOS: MockUsuario[] = [
     nombre: 'Ana Administradora',
     decanatoId: null,
     carreraId: null,
+    pensumCodigo: null,
     trimestre: null,
     esEgresado: false,
   },
@@ -31,6 +33,7 @@ const MOCK_USUARIOS: MockUsuario[] = [
     nombre: 'Bruno OtraEscuela',
     decanatoId: 3,
     carreraId: 8,
+    pensumCodigo: '11-5',
     trimestre: 6,
     esEgresado: false,
   },
@@ -41,6 +44,7 @@ const MOCK_USUARIOS: MockUsuario[] = [
     nombre: 'Flavio Rosales',
     decanatoId: 6,
     carreraId: null,
+    pensumCodigo: null,
     trimestre: 2,
     esEgresado: false,
   },
@@ -51,6 +55,7 @@ const MOCK_USUARIOS: MockUsuario[] = [
     nombre: 'César García',
     decanatoId: 5,
     carreraId: 10,
+    pensumCodigo: '17-6',
     trimestre: 12,
     esEgresado: false,
   },
@@ -61,6 +66,7 @@ const MOCK_USUARIOS: MockUsuario[] = [
     nombre: 'Elena Egresada',
     decanatoId: 5,
     carreraId: 10,
+    pensumCodigo: '17-5',
     trimestre: null,
     esEgresado: true,
   },
@@ -71,6 +77,7 @@ const MOCK_USUARIOS: MockUsuario[] = [
     nombre: 'María Docente',
     decanatoId: 5,
     carreraId: null,
+    pensumCodigo: null,
     trimestre: null,
     esEgresado: false,
   },
@@ -81,6 +88,7 @@ const MOCK_USUARIOS: MockUsuario[] = [
     nombre: 'Luis Personal',
     decanatoId: null,
     carreraId: null,
+    pensumCodigo: null,
     trimestre: null,
     esEgresado: false,
   },
@@ -91,6 +99,7 @@ const MOCK_USUARIOS: MockUsuario[] = [
     nombre: 'Sofía Sistema',
     decanatoId: null,
     carreraId: null,
+    pensumCodigo: null,
     trimestre: null,
     esEgresado: false,
   },
@@ -122,6 +131,7 @@ export class MockUniversityAuthService implements IUniversityAuthService {
       nombre: usuario.nombre,
       decanatoId: usuario.decanatoId,
       carreraId: usuario.carreraId,
+      pensumCodigo: usuario.pensumCodigo,
       trimestre: usuario.trimestre,
       esEgresado: usuario.esEgresado,
       email: credenciales.email,

@@ -165,7 +165,7 @@ export const CATALOGO_AYUDA: readonly TemaAyuda[] = [
         id: 'segmentacion-audiencia',
         pregunta: '¿Cómo elijo quién recibe el comunicado?',
         respuesta:
-          'Puedes enviarlo a todo un decanato, o afinar por carreras y trimestres (o egresados). Elegir carreras y trimestres es opcional.',
+          'Puedes enviarlo a todo un decanato, o afinar por carreras, pensums y trimestres (o egresados). Elegir carreras, pensums y trimestres es opcional.',
       },
       {
         id: 'flujo-revision-comunicador',
@@ -194,7 +194,7 @@ export const CATALOGO_AYUDA: readonly TemaAyuda[] = [
         id: 'que-es-aviso-decanato',
         pregunta: '¿En qué se diferencia un Aviso de Decanato de un comunicado?',
         respuesta:
-          'Solo lo ven los estudiantes de tu decanato (o las carreras y trimestres que elijas), se publica directo sin revisión de la Dirección y vence automáticamente a los 14 días.',
+          'Solo lo ven los estudiantes de tu decanato (o las carreras, pensums y trimestres que elijas), se publica directo sin revisión de la Dirección y vence automáticamente a los 14 días.',
       },
       {
         id: 'crear-aviso-decanato',

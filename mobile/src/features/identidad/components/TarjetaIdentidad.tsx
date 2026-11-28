@@ -15,6 +15,8 @@ export interface TarjetaIdentidadProps {
   nombre: string;
   rol?: Rol | null;
   carrera?: string | null;
+  /** Código del pensum del perfil activo (p. ej. "17-6"); solo estudiantes. */
+  pensumCodigo?: string | null;
   /**
    * Adscripción del perfil staff: decanato del COMUNICADOR/PROFESOR/PERSONAL
    * o unidad del ADMIN. Para estudiantes se ignora (manda `carrera`).
@@ -48,6 +50,7 @@ export function TarjetaIdentidad({
   nombre,
   rol,
   carrera,
+  pensumCodigo,
   dependencia,
   cedula,
   semestre,
@@ -67,7 +70,11 @@ export function TarjetaIdentidad({
    * Línea bajo el nombre: para estudiantes es la carrera; para staff, su
    * adscripción (decanato del comunicador, unidad del admin).
    */
-  const lineaSecundaria = esEstudiante ? carrera : dependencia;
+  const lineaSecundaria = esEstudiante
+    ? [carrera, pensumCodigo ? `Pensum ${pensumCodigo}` : null]
+        .filter((v): v is string => Boolean(v))
+        .join(' · ') || null
+    : dependencia;
   const iniciales = inicialesDe(nombre);
 
   const datos: DatoIdentidad[] = [];

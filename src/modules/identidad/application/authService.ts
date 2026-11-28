@@ -31,6 +31,7 @@ export interface LoginResult {
     perfil_id: string;
     decanato_id: number | null;
     carrera_id: number | null;
+    pensum_id: number | null;
     trimestre: number | null;
     es_egresado: boolean;
   };
@@ -107,6 +108,7 @@ export class AuthService {
       role: activo.rol,
       decanato_id: activo.decanatoId,
       carrera_id: activo.carreraId,
+      pensum_id: activo.pensumId ?? null,
       trimestre: activo.trimestre,
       es_egresado: activo.esEgresado,
       nombre: usuario.nombre,
@@ -122,6 +124,7 @@ export class AuthService {
         perfil_id: activo.id,
         decanato_id: activo.decanatoId,
         carrera_id: activo.carreraId,
+        pensum_id: activo.pensumId ?? null,
         trimestre: activo.trimestre,
         es_egresado: activo.esEgresado,
       },

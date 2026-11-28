@@ -124,6 +124,7 @@ Base URL: `http://localhost:3000/api/v1`.
       "rol": "ADMIN",
       "decanato_id": null,
       "carrera_id": null,
+      "pensum_id": null,
       "trimestre": null,
       "es_egresado": false
     }
@@ -156,6 +157,7 @@ enviarlo en el header `Authorization` de los demás requests.
 | Método | Ruta | Rol | Descripción |
 |--------|------|-----|-------------|
 | GET | `/carreras?decanato_id=` | todos | Lista el catálogo oficial de carreras (`[{ id, nombre, decanatoId }]`); opcionalmente filtra por `decanato_id`. |
+| GET | `/pensums?carrera_id=` | todos | Lista el catálogo oficial de pensums (`[{ id, carreraId, codigo, nombre }]`); opcionalmente filtra por `carrera_id`. Es el catálogo de segmentación, distinto de `/academico/pensum` (contenido curricular). |
 
 #### Preferencias de usuario
 | Método | Ruta | Rol | Descripción |
@@ -185,11 +187,11 @@ enviarlo en el header `Authorization` de los demás requests.
 #### Comunicados — CRUD y ciclo de vida
 | Método | Ruta | Rol | Descripción |
 |--------|------|-----|-------------|
-| POST | `/comunicados` | COMUNICADOR | Crear (body: `titulo`, `cuerpo` [Markdown], `decanato_ids`[], `carrera_ids`[]?, `trimestres`[]?, **`categoria`** [obligatoria], `tipo`?, `programado_para`?, `expira_at`?). `tipo` es `COMUNICADO` (default) o `AVISO_DECANATO`. `carrera_ids` (opcional) y `trimestres` (opcional, valores `'1'`..`'12'` o `'EGRESADO'`) refinan en jerarquía `Decanato → Carreras → Trimestre/Egresados`. En comunicados, `expira_at` explícito sigue siendo override; sin él se aplica **1 mes calendario**. Los avisos no admiten programación ni `expira_at`: se publican de inmediato y duran **14 días exactos**. |
-| GET | `/comunicados?estado=&categoria=&q=&decanato_id=&carrera_id=&trimestre=&autor_id=&gestion=&limit=&offset=` | todos | Listar visibles. **Wire: `{ items, total }`** — el total viene del count bajo las mismas claims (RLS), paginación con fin exacto. `q` busca por título **o cuerpo** (ILIKE, máx 100 chars). `carrera_id` y `trimestre` (`'1'`..`'12'` o `'EGRESADO'`) filtran por segmentación declarada. `autor_id` recorta a un autor (el Inicio editorial pide su última publicación). `gestion=true` acota al COMUNICADOR a autores de su decanato; el ADMIN solo ve comunicados normales (los avisos quedan reservados al decanato emisor). `limit` 1-100 (default 20). |
+| POST | `/comunicados` | COMUNICADOR | Crear (body: `titulo`, `cuerpo` [Markdown], `decanato_ids`[], `carrera_ids`[]?, `pensum_ids`[]?, `trimestres`[]?, **`categoria`** [obligatoria], `tipo`?, `programado_para`?, `expira_at`?). `tipo` es `COMUNICADO` (default) o `AVISO_DECANATO`. `carrera_ids` y `pensum_ids` (opcionales) y `trimestres` (opcional, valores `'1'`..`'12'` o `'EGRESADO'`) refinan la audiencia. El pensum identifica su carrera, por lo que puede usarse sin `carrera_ids`; si se combinan, cada plan debe pertenecer a una carrera elegida. En comunicados, `expira_at` explícito sigue siendo override; sin él se aplica **1 mes calendario**. Los avisos no admiten programación ni `expira_at`: se publican de inmediato y duran **14 días exactos**. |
+| GET | `/comunicados?estado=&categoria=&q=&decanato_id=&carrera_id=&pensum_id=&trimestre=&autor_id=&gestion=&limit=&offset=` | todos | Listar visibles. **Wire: `{ items, total }`** — el total viene del count bajo las mismas claims (RLS), paginación con fin exacto. `q` busca por título **o cuerpo** (ILIKE, máx 100 chars). `carrera_id`, `pensum_id` y `trimestre` (`'1'`..`'12'` o `'EGRESADO'`) filtran por segmentación declarada. `autor_id` recorta a un autor (el Inicio editorial pide su última publicación). `gestion=true` acota al COMUNICADOR a autores de su decanato; el ADMIN solo ve comunicados normales (los avisos quedan reservados al decanato emisor). `limit` 1-100 (default 20). |
 | GET | `/comunicados/conteos` | COMUNICADOR/ADMIN | Resumen del Panel bajo RLS — `{ BORRADOR, PENDIENTE, PUBLICADO, ARCHIVADO, tasaLecturaPromedio30d, publicacionesAnalizadas, recientes[] }`. La tasa y los `recientes` agregan publicados de los últimos 30 días; la función SQL aplica el alcance del rol sin exponer lectores individuales. |
 | GET | `/comunicados/:id` | todos | Detalle (registra lectura si no eres autor). Incluye `interesMarcado` (confirmación del lector actual). |
-| PATCH | `/comunicados/:id` | autor/ADMIN | Editar `titulo`, `cuerpo`, `categoria`, `decanato_ids`, `carrera_ids`, `trimestres` (solo BORRADOR/PUBLICADO) |
+| PATCH | `/comunicados/:id` | autor/ADMIN | Editar `titulo`, `cuerpo`, `categoria`, `decanato_ids`, `carrera_ids`, `pensum_ids`, `trimestres` (solo BORRADOR/PUBLICADO) |
 | POST | `/comunicados/:id/solicitar-revision` | autor | BORRADOR → PENDIENTE (solo comunicados normales) |
 | POST | `/comunicados/:id/aprobar` | ADMIN | PENDIENTE → PUBLICADO (dispara fan-out; solo normales) |
 | POST | `/comunicados/:id/rechazar` | ADMIN | PENDIENTE → BORRADOR con `motivo` (solo normales) |
@@ -246,26 +248,28 @@ estas 12 claves ASCII; la UI muestra la etiqueta):
 
 - La respuesta de comunicados (crear/listar/obtener/patch) incluye
   `imagenPath: string | null`, `tipo: 'COMUNICADO' | 'AVISO_DECANATO'`,
-  `decanatoEmisorId: number | null`, `carreraIds: number[]` y
-  `trimestres: ('1'..'12' | 'EGRESADO')[]` de la entidad.
+  `decanatoEmisorId: number | null`, `carreraIds: number[]`,
+  `pensumIds: number[]` y `trimestres: ('1'..'12' | 'EGRESADO')[]` de la entidad.
 - El asset debe estar registrado como adjunto del propio comunicado con
   mime `image/png` o `image/jpeg`; de lo contrario el PUT falla con 400.
 - Proporción de recorte recomendada en el cliente: **3:2**.
 
-**Regla de audiencia (jerarquía `Decanato → Carreras → Trimestre/Egresados`):**
-en un `COMUNICADO`, `decanato_ids` (`[]` = **GLOBAL**) más los filtros
-opcionales `carrera_ids` y `trimestres` determinan a quién se notifica,
-destaca y contabiliza en alcance; la lectura es abierta para toda la
-comunidad si está vigente. Un COMUNICADOR solo puede dirigir un comunicado
-a **su propio** decanato (pudiendo refinar con carreras de su decanato y
-trimestres/egresados); el ADMIN a cualquier decanato o global. Un
-`AVISO_DECANATO` fija su decanato desde `decanatoEmisorId` (no usa
-`decanato_ids`), pero sí admite `carrera_ids` de su decanato y
-`trimestres`, restringiendo también la lectura RLS estrictamente a
-estudiantes que cumplan los 3 niveles. En comunicados multi-decanato, si se
-seleccionan carreras solo de un decanato `D1` junto con otro decanato `D2`,
-el filtro de carrera aplica a `D1` y los usuarios de `D2` pasan sin filtro
-de carrera (`eventos` conserva segmentación únicamente por decanato).
+**Regla de audiencia (decanato + filtros opcionales de carrera, pensum y
+trimestre/egresados):** en un `COMUNICADO`, `decanato_ids` (`[]` = **GLOBAL**)
+más los filtros opcionales `carrera_ids`, `pensum_ids` y `trimestres`
+determinan a quién se notifica, destaca y contabiliza en alcance; la lectura es
+abierta para toda la comunidad si está vigente. Un COMUNICADOR solo puede
+dirigir un comunicado a **su propio** decanato (pudiendo refinar con carreras,
+pensums y trimestres/egresados de su decanato); el ADMIN a cualquier decanato o
+global. Un `AVISO_DECANATO` fija su decanato desde `decanatoEmisorId` (no usa
+`decanato_ids`), pero sí admite `carrera_ids`, `pensum_ids` y `trimestres`,
+restringiendo también la lectura RLS estrictamente a los estudiantes que
+cumplan los filtros. El pensum es independiente: un plan identifica su carrera,
+así que puede seleccionarse sin `carrera_ids`; si se combinan, cada plan debe
+pertenecer a una de las carreras elegidas. En comunicados multi-decanato, si se
+seleccionan carreras/pensums solo de un decanato `D1` junto con otro decanato
+`D2`, el filtro aplica a `D1` y los usuarios de `D2` pasan sin ese filtro
+(`eventos` conserva segmentación únicamente por decanato).
 
 #### Adjuntos (subida en dos fases)
 | Método | Ruta | Rol | Descripción |

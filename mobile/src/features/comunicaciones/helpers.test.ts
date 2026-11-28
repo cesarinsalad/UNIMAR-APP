@@ -83,7 +83,7 @@ describe('etiquetaSegmentacionComunicado y trimestres', () => {
     ).toBe('Ingeniería y Afines');
   });
 
-  it('combina los 3 niveles incluyendo egresados y global solo para egresados', () => {
+  it('combina los filtros incluyendo egresados y global solo para egresados', () => {
     expect(
       etiquetaSegmentacionComunicado({
         decanatoIds: [5],
@@ -103,6 +103,25 @@ describe('etiquetaSegmentacionComunicado y trimestres', () => {
         nombresCarreras,
       }),
     ).toBe('Toda la universidad · Egresados');
+  });
+
+  it('incluye el pensum entre carrera y trimestre', () => {
+    const nombresPensums = new Map<number, string>([
+      [16, 'Ingeniería de Sistemas 17-6'],
+    ]);
+    expect(
+      etiquetaSegmentacionComunicado({
+        decanatoIds: [5],
+        carreraIds: [10],
+        pensumIds: [16],
+        trimestres: ['12'],
+        nombresDecanatos,
+        nombresCarreras,
+        nombresPensums,
+      }),
+    ).toBe(
+      'Ingeniería y Afines · Ingeniería de Sistemas · Ingeniería de Sistemas 17-6 · Trimestre XII',
+    );
   });
 });
 

@@ -8,7 +8,7 @@ import type {
   CrearComunicadoInput,
   TipoComunicado,
 } from '../domain/comunicado';
-import { validarCarrerasEnDecanatos } from './validarAudiencia';
+import { validarCarrerasEnDecanatos, validarPensumsEnCarreras } from './validarAudiencia';
 
 /**
  * Caso de uso: crear un comunicado nuevo.
@@ -31,6 +31,7 @@ export class CrearComunicado {
     const tipo: TipoComunicado = input.tipo ?? 'COMUNICADO';
     const decanatoIds = [...new Set(input.decanatoIds)];
     const carreraIds = [...new Set(input.carreraIds ?? [])];
+    const pensumIds = [...new Set(input.pensumIds ?? [])];
     const trimestres = [...new Set(input.trimestres ?? [])];
 
     if (!hasRole(claims.role, 'COMUNICADOR')) {
@@ -76,6 +77,15 @@ export class CrearComunicado {
         esRestringidoDecanatoPropio: tipo === 'AVISO_DECANATO' || claims.role === 'COMUNICADOR',
       });
 
+      await validarPensumsEnCarreras({
+        tx,
+        repo: this.repo,
+        pensumIds,
+        carreraIds,
+        decanatosPermitidos,
+        esRestringidoDecanatoPropio: tipo === 'AVISO_DECANATO' || claims.role === 'COMUNICADOR',
+      });
+
       const creado = await this.repo.crear(tx, {
         titulo: input.titulo,
         cuerpo: input.cuerpo,
@@ -93,6 +103,7 @@ export class CrearComunicado {
         await this.repo.agregarAudiencias(tx, creado.id, decanatoIds);
       }
       await this.repo.agregarAudienciaCarreras(tx, creado.id, carreraIds);
+      await this.repo.agregarAudienciaPensums(tx, creado.id, pensumIds);
       await this.repo.agregarAudienciaTrimestres(tx, creado.id, trimestres);
 
       // Devolvemos el comunicado completo, incluyendo los 3 niveles recién creados.

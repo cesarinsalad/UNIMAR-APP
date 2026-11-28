@@ -24,6 +24,7 @@ import { usePortada } from '../hooks/usePortada';
 import {
   clampAudiencia,
   filtrarCarrerasPorDecanatos,
+  filtrarPensumsPorCarreras,
   tieneErrores,
   validarAvisoDecanato,
   validarFormularioComunicado,
@@ -32,6 +33,7 @@ import { useMutacionComunicado } from '../hooks/useMutacionComunicado';
 import { useHistorialEditor } from '../hooks/useHistorialEditor';
 import { useCarreras } from '@/features/identidad/hooks/useCarreras';
 import { useDecanatos } from '@/features/identidad/hooks/useDecanatos';
+import { usePensums } from '@/features/identidad/hooks/usePensums';
 import { useSesionStore } from '@/features/identidad/store/sesion.store';
 import { ApiError } from '@/shared/api/axios';
 import { volverA } from '@/shared/lib/navegacion';
@@ -77,6 +79,7 @@ export function AsistenteComunicado({ id, datosIniciales }: Props) {
   const usuario = useSesionStore((s) => s.usuario);
   const decanatos = useDecanatos();
   const carreras = useCarreras();
+  const pensums = usePensums();
 
   const [paso, setPaso] = useState<PasoAsistente>(1);
   const [titulo, setTitulo] = useState(datosIniciales?.titulo ?? '');
@@ -89,6 +92,9 @@ export function AsistenteComunicado({ id, datosIniciales }: Props) {
   );
   const [carreraIds, setCarreraIds] = useState<number[]>(
     datosIniciales?.carreraIds ?? [],
+  );
+  const [pensumIds, setPensumIds] = useState<number[]>(
+    datosIniciales?.pensumIds ?? [],
   );
   const [trimestres, setTrimestres] = useState<TrimestreSegmentacion[]>(
     datosIniciales?.trimestres ?? [],
@@ -175,6 +181,7 @@ export function AsistenteComunicado({ id, datosIniciales }: Props) {
     tipo: datosIniciales?.tipo ?? 'COMUNICADO',
     seleccion: serializarSeleccion(datosIniciales?.decanatoIds ?? null),
     carreraIds: serializarSeleccion(datosIniciales?.carreraIds ?? []),
+    pensumIds: serializarSeleccion(datosIniciales?.pensumIds ?? []),
     trimestres: serializarTrimestres(datosIniciales?.trimestres ?? []),
     categoria: datosIniciales?.categoria ?? null,
   });
@@ -184,6 +191,7 @@ export function AsistenteComunicado({ id, datosIniciales }: Props) {
     tipo !== inicialRef.current.tipo ||
     serializarSeleccion(seleccion) !== inicialRef.current.seleccion ||
     serializarSeleccion(carreraIds) !== inicialRef.current.carreraIds ||
+    serializarSeleccion(pensumIds) !== inicialRef.current.pensumIds ||
     serializarTrimestres(trimestres) !== inicialRef.current.trimestres ||
     categoria !== inicialRef.current.categoria ||
     portadaLocal !== null ||
@@ -390,6 +398,19 @@ export function AsistenteComunicado({ id, datosIniciales }: Props) {
         : carreras.data
           ? filtrarCarrerasPorDecanatos(carreraIds, audiencia, carreras.data)
           : carreraIds;
+    const carrerasPorId = new Map((carreras.data ?? []).map((c) => [c.id, c]));
+    const pensumsDelAlcance = carreras.data
+      ? (pensums.data ?? []).filter((pensum) => {
+          const carrera = carrerasPorId.get(pensum.carreraId);
+          return carrera ? audiencia.includes(carrera.decanatoId) : false;
+        })
+      : (pensums.data ?? []);
+    const pensumsFinales =
+      audiencia.length === 0
+        ? []
+        : pensums.data
+          ? filtrarPensumsPorCarreras(pensumIds, carrerasFinales, pensumsDelAlcance)
+          : pensumIds;
 
     const idExistente = id ?? idGuardado;
     let entidadGuardada = false;
@@ -405,6 +426,7 @@ export function AsistenteComunicado({ id, datosIniciales }: Props) {
               cuerpo: sesion.valor,
               decanatoIds: audiencia,
               carreraIds: carrerasFinales,
+              pensumIds: pensumsFinales,
               trimestres,
               categoria,
             },
@@ -414,6 +436,7 @@ export function AsistenteComunicado({ id, datosIniciales }: Props) {
             cuerpo: sesion.valor,
             decanatoIds: audiencia,
             carreraIds: carrerasFinales,
+            pensumIds: pensumsFinales,
             trimestres,
             categoria,
             tipo,
@@ -542,6 +565,10 @@ export function AsistenteComunicado({ id, datosIniciales }: Props) {
     () => new Map((carreras.data ?? []).map((c) => [c.id, c.nombre])),
     [carreras.data],
   );
+  const nombresPensums = useMemo(
+    () => new Map((pensums.data ?? []).map((p) => [p.id, p.nombre])),
+    [pensums.data],
+  );
 
   if (!usuario) return null;
 
@@ -555,9 +582,11 @@ export function AsistenteComunicado({ id, datosIniciales }: Props) {
       : etiquetaSegmentacionComunicado({
           decanatoIds: seleccionEfectiva,
           carreraIds,
+          pensumIds,
           trimestres,
           nombresDecanatos,
           nombresCarreras,
+          nombresPensums,
         });
 
   const categoriaEtiqueta = etiquetaCategoriaComunicado(categoria);
@@ -614,6 +643,9 @@ export function AsistenteComunicado({ id, datosIniciales }: Props) {
       carreras={carreras.data ?? []}
       carreraIds={carreraIds}
       onCambiarCarreras={setCarreraIds}
+      pensums={pensums.data ?? []}
+      pensumIds={pensumIds}
+      onCambiarPensums={setPensumIds}
       trimestres={trimestres}
       onCambiarTrimestres={setTrimestres}
       categoria={categoria}

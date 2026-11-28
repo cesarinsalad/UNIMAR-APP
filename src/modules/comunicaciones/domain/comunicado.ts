@@ -138,6 +138,8 @@ export interface Comunicado {
   decanatoIds: number[]; // Nivel 1 audiencia; [] = GLOBAL
   /** Nivel 2 (opcional): carreras dentro de los decanatos; [] = todas. */
   carreraIds: number[];
+  /** Filtro opcional por pensum (plan de estudios); [] = todos. */
+  pensumIds: number[];
   /** Nivel 3 (opcional): trimestres ('1'..'12') y/o 'EGRESADO'; [] = todos. */
   trimestres: TrimestreSegmentacion[];
   /**
@@ -189,6 +191,8 @@ export interface CrearComunicadoInput {
   decanatoIds: number[];
   /** Nivel 2 (opcional): carreras dentro de los decanatos activos. */
   carreraIds?: number[];
+  /** Filtro opcional por pensum; cada plan debe pertenecer a una carrera. */
+  pensumIds?: number[];
   /** Nivel 3 (opcional): trimestres 1-12 y/o EGRESADO. */
   trimestres?: TrimestreSegmentacion[];
   /** Categoría editorial obligatoria (catálogo de 12). */

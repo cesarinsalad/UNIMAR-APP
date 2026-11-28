@@ -56,6 +56,11 @@ export function validarFormularioComunicado(input: Partial<InputComunicado>): Er
       errores.audiencia = 'Audiencia inválida';
     }
   }
+  if (Array.isArray(input.pensumIds)) {
+    if (input.pensumIds.some((p) => !Number.isInteger(p) || p <= 0)) {
+      errores.audiencia = 'Audiencia inválida';
+    }
+  }
   if (Array.isArray(input.trimestres)) {
     const validos: readonly string[] = TRIMESTRES_SEGMENTACION;
     if (input.trimestres.some((t) => !validos.includes(t))) {
@@ -85,6 +90,27 @@ export function filtrarCarrerasPorDecanatos(
 /** true si al menos un error no nulo. */
 export function tieneErrores(e: ErroresFormulario): boolean {
   return e.titulo !== null || e.cuerpo !== null || e.audiencia !== null;
+}
+
+/**
+ * Descarta pensums cuyas carreras dejaron de estar seleccionadas.
+ *
+ * El pensum es un filtro independiente: si no hay carreras explícitas, el
+ * plan sigue siendo válido porque ya identifica su carrera. Si hay carreras,
+ * solo sobreviven los planes de esas carreras.
+ */
+export function filtrarPensumsPorCarreras(
+  pensumIds: readonly number[],
+  carreraIds: readonly number[],
+  pensums: readonly { id: number; carreraId: number }[],
+): number[] {
+  if (pensumIds.length === 0) return [];
+  if (carreraIds.length === 0) return [...pensumIds];
+  const carrerasSet = new Set(carreraIds);
+  const permitidos = new Set(
+    pensums.filter((p) => carrerasSet.has(p.carreraId)).map((p) => p.id),
+  );
+  return pensumIds.filter((id) => permitidos.has(id));
 }
 
 /**

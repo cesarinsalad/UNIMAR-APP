@@ -29,6 +29,8 @@ export interface FiltroListadoComunicados {
   decanatoId?: number;
   /** Nivel 2: coincidencia estricta por carrera declarada en `comunicado_audiencia_carreras`. */
   carreraId?: number;
+  /** Filtro opcional por pensum declarado en `comunicado_audiencia_pensums`. */
+  pensumId?: number;
   /** Nivel 3: coincidencia estricta por trimestre/egresado declarado en `comunicado_audiencia_trimestres`. */
   trimestre?: TrimestreSegmentacion;
   /** Recorte exacto por autor (p. ej. la última publicación del Home). */
@@ -72,6 +74,8 @@ export interface IComunicadoRepository {
 
   agregarAudienciaCarreras(tx: DbTx, comunicadoId: string, carreraIds: number[]): Promise<void>;
 
+  agregarAudienciaPensums(tx: DbTx, comunicadoId: string, pensumIds: number[]): Promise<void>;
+
   agregarAudienciaTrimestres(
     tx: DbTx,
     comunicadoId: string,
@@ -80,6 +84,12 @@ export interface IComunicadoRepository {
 
   /** Resuelve carrera_id -> decanato_id para validar coherencia jerárquica. */
   obtenerDecanatosDeCarreras(tx: DbTx, carreraIds: number[]): Promise<Map<number, number>>;
+
+  /** Resuelve pensum_id -> carrera_id/decanato_id para validar coherencia. */
+  obtenerCarrerasDePensums(
+    tx: DbTx,
+    pensumIds: number[],
+  ): Promise<Map<number, { carreraId: number; decanatoId: number }>>;
 
   buscarPorId(tx: DbTx, id: string): Promise<Comunicado | null>;
 
@@ -125,6 +135,7 @@ export interface IComunicadoRepository {
       categoria?: Categoria;
       decanatoIds?: number[];
       carreraIds?: number[];
+      pensumIds?: number[];
       trimestres?: TrimestreSegmentacion[];
       motivoRechazo?: string | null;
     },

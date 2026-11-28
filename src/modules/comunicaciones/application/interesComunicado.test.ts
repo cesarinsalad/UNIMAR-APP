@@ -51,6 +51,7 @@ function makeComunicado(overrides: Partial<Comunicado> = {}): Comunicado {
     updatedAt: new Date(),
     decanatoIds: [5],
     carreraIds: [],
+    pensumIds: [],
     trimestres: [],
     ...overrides,
   };

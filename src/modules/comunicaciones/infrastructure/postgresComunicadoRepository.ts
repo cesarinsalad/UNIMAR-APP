@@ -33,6 +33,7 @@ interface ComunicadoRow {
   updated_at: Date;
   decanato_ids: number[];
   carrera_ids?: number[];
+  pensum_ids?: number[];
   trimestres?: string[];
   lecturas_count?: number;
 }
@@ -66,6 +67,7 @@ function mapRow(row: ComunicadoRow): Comunicado {
         ? [row.decanato_emisor_id]
         : row.decanato_ids ?? [],
     carreraIds: row.carrera_ids ?? [],
+    pensumIds: row.pensum_ids ?? [],
     trimestres: (row.trimestres ?? []) as TrimestreSegmentacion[],
     // ?? 0: tolera DB sin la subquery (o comunicado_lecturas vacía).
     lecturasCount: row.lecturas_count ?? 0,
@@ -98,6 +100,15 @@ const BASE_SELECT = `
       ),
       '{}'
     ) AS carrera_ids,
+    COALESCE(
+      ARRAY(
+        SELECT cap.pensum_id
+          FROM comunicado_audiencia_pensums cap
+         WHERE cap.comunicado_id = c.id
+         ORDER BY cap.pensum_id
+      ),
+      '{}'
+    ) AS pensum_ids,
     COALESCE(
       ARRAY(
         SELECT cat.trimestre
@@ -167,6 +178,17 @@ function construirWhere(filtro: FiltroComunicados): {
       `EXISTS (
         SELECT 1 FROM comunicado_audiencia_carreras cac
          WHERE cac.comunicado_id = c.id AND cac.carrera_id = $${params.length}
+      )`,
+    );
+  }
+  if (filtro.pensumId !== undefined) {
+    params.push(filtro.pensumId);
+    where.push(
+      // Coincidencia estricta por segmentación declarada: solo publicaciones
+      // dirigidas explícitamente a ese plan (excluye las dirigidas a todos).
+      `EXISTS (
+        SELECT 1 FROM comunicado_audiencia_pensums cap
+         WHERE cap.comunicado_id = c.id AND cap.pensum_id = $${params.length}
       )`,
     );
   }
@@ -302,6 +324,18 @@ export class PostgresComunicadoRepository implements IComunicadoRepository {
     );
   }
 
+  async agregarAudienciaPensums(
+    tx: DbTx,
+    comunicadoId: string,
+    pensumIds: number[],
+  ): Promise<void> {
+    if (pensumIds.length === 0) return;
+    await tx.query(
+      'INSERT INTO comunicado_audiencia_pensums (comunicado_id, pensum_id) SELECT $1, unnest($2::int[]) ON CONFLICT DO NOTHING',
+      [comunicadoId, pensumIds],
+    );
+  }
+
   async obtenerDecanatosDeCarreras(tx: DbTx, carreraIds: number[]): Promise<Map<number, number>> {
     const mapa = new Map<number, number>();
     if (carreraIds.length === 0) return mapa;
@@ -311,6 +345,25 @@ export class PostgresComunicadoRepository implements IComunicadoRepository {
     );
     for (const row of result.rows) {
       mapa.set(row.id, row.decanato_id);
+    }
+    return mapa;
+  }
+
+  async obtenerCarrerasDePensums(
+    tx: DbTx,
+    pensumIds: number[],
+  ): Promise<Map<number, { carreraId: number; decanatoId: number }>> {
+    const mapa = new Map<number, { carreraId: number; decanatoId: number }>();
+    if (pensumIds.length === 0) return mapa;
+    const result = await tx.query<{ id: number; carrera_id: number; decanato_id: number }>(
+      `SELECT p.id, p.carrera_id, car.decanato_id
+         FROM pensums p
+         JOIN carreras car ON car.id = p.carrera_id
+        WHERE p.id = ANY($1::int[])`,
+      [pensumIds],
+    );
+    for (const row of result.rows) {
+      mapa.set(row.id, { carreraId: row.carrera_id, decanatoId: row.decanato_id });
     }
     return mapa;
   }
@@ -389,6 +442,7 @@ export class PostgresComunicadoRepository implements IComunicadoRepository {
       categoria?: string;
       decanatoIds?: number[];
       carreraIds?: number[];
+      pensumIds?: number[];
       trimestres?: TrimestreSegmentacion[];
       motivoRechazo?: string | null;
     },
@@ -429,8 +483,13 @@ export class PostgresComunicadoRepository implements IComunicadoRepository {
       );
     }
 
-    // Orden estricto: eliminar carreras antes de reemplazar decanatos, e
-    // insertar carreras nuevas después, para respetar el trigger de coherencia.
+    // Orden estricto para respetar los triggers de coherencia:
+    // pensums → carreras → decanatos (borrado) y decanatos → carreras →
+    // pensums (inserción).
+    if (input.pensumIds !== undefined) {
+      await tx.query('DELETE FROM comunicado_audiencia_pensums WHERE comunicado_id = $1', [id]);
+    }
+
     if (input.carreraIds !== undefined) {
       await tx.query('DELETE FROM comunicado_audiencia_carreras WHERE comunicado_id = $1', [id]);
     }
@@ -442,6 +501,10 @@ export class PostgresComunicadoRepository implements IComunicadoRepository {
 
     if (input.carreraIds !== undefined) {
       await this.agregarAudienciaCarreras(tx, id, input.carreraIds);
+    }
+
+    if (input.pensumIds !== undefined) {
+      await this.agregarAudienciaPensums(tx, id, input.pensumIds);
     }
 
     if (input.trimestres !== undefined) {

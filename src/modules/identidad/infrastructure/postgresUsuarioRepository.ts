@@ -26,6 +26,7 @@ interface UsuarioRow {
   rol_nombre: string;
   decanato_id: number | null;
   carrera_id: number | null;
+  pensum_id: number | null;
   trimestre: number | null;
   es_egresado: boolean;
   preferencias: Record<string, unknown>;
@@ -49,6 +50,9 @@ interface PerfilRow {
   decanato_id: number | null;
   decanato_nombre: string | null;
   carrera_id: number | null;
+  pensum_id: number | null;
+  pensum_codigo: string | null;
+  pensum_nombre: string | null;
   trimestre: number | null;
   es_egresado: boolean;
   es_principal: boolean;
@@ -77,12 +81,16 @@ const SELECT_PERFILES_POR_USUARIOS = `
     up.decanato_id,
     d.nombre AS decanato_nombre,
     up.carrera_id,
+    up.pensum_id,
+    p.codigo AS pensum_codigo,
+    p.nombre AS pensum_nombre,
     up.trimestre,
     up.es_egresado,
     up.es_principal
   FROM usuario_perfiles up
   JOIN roles r ON r.id = up.rol_id
   LEFT JOIN decanatos d ON d.id = up.decanato_id
+  LEFT JOIN pensums p ON p.id = up.pensum_id
   WHERE up.usuario_id = ANY($1::uuid[])
   ORDER BY up.es_principal DESC,
     CASE r.nombre
@@ -103,6 +111,9 @@ function mapPerfilRow(row: PerfilRow): PerfilUsuario {
     decanatoId: row.decanato_id,
     decanatoNombre: row.decanato_nombre,
     carreraId: row.carrera_id,
+    pensumId: row.pensum_id,
+    pensumCodigo: row.pensum_codigo,
+    pensumNombre: row.pensum_nombre,
     trimestre: row.trimestre,
     esEgresado: row.es_egresado,
     esPrincipal: row.es_principal,
@@ -185,6 +196,7 @@ export class PostgresUsuarioRepository
          r.nombre AS rol_nombre,
          u.decanato_id,
          u.carrera_id,
+         u.pensum_id,
          u.trimestre,
          u.es_egresado,
          u.preferencias
@@ -206,6 +218,7 @@ export class PostgresUsuarioRepository
       rolNombre: principal?.rol ?? row.rol_nombre,
       decanatoId: principal ? principal.decanatoId : row.decanato_id,
       carreraId: principal ? principal.carreraId : row.carrera_id,
+      pensumId: principal ? principal.pensumId : row.pensum_id,
       trimestre: principal ? principal.trimestre : row.trimestre,
       esEgresado: principal ? principal.esEgresado : row.es_egresado,
       preferencias: row.preferencias,
@@ -217,11 +230,12 @@ export class PostgresUsuarioRepository
     const esEgresado = perfil.esEgresado ?? null;
     const trimestre = esEgresado === true ? null : (perfil.trimestre ?? null);
     const carreraId = perfil.carreraId ?? null;
+    const pensumId = await this.resolverPensumId(tx, carreraId, perfil.pensumCodigo);
 
     const result = await tx.query<{ id: string; xmax: string }>(
       `
-      INSERT INTO usuarios (cedula, nombre, decanato_id, email, rol_id, carrera_id, trimestre, es_egresado)
-      VALUES ($1, $2, $3, $4, (SELECT id FROM roles WHERE nombre = 'ESTUDIANTE'), $5, $6, COALESCE($7::boolean, false))
+      INSERT INTO usuarios (cedula, nombre, decanato_id, email, rol_id, carrera_id, pensum_id, trimestre, es_egresado)
+      VALUES ($1, $2, $3, $4, (SELECT id FROM roles WHERE nombre = 'ESTUDIANTE'), $5, $6, $7, COALESCE($8::boolean, false))
       ON CONFLICT (cedula) DO UPDATE
         SET nombre = EXCLUDED.nombre,
             email = EXCLUDED.email
@@ -233,6 +247,7 @@ export class PostgresUsuarioRepository
         perfil.decanatoId,
         perfil.email,
         carreraId,
+        pensumId,
         trimestre,
         esEgresado,
       ],
@@ -261,6 +276,13 @@ export class PostgresUsuarioRepository
         `UPDATE usuario_perfiles up
             SET decanato_id = COALESCE($2, up.decanato_id),
                 carrera_id = COALESCE($3, up.carrera_id),
+                pensum_id = CASE
+                  -- Si la carrera cambió, el plan anterior ya no aplica: se
+                  -- reemplaza por el que trajo la API (o NULL si no trajo).
+                  WHEN COALESCE($3, up.carrera_id) IS DISTINCT FROM up.carrera_id
+                    THEN $6
+                  ELSE COALESCE($6, up.pensum_id)
+                END,
                 trimestre = CASE
                   WHEN COALESCE($5::boolean, up.es_egresado) THEN NULL
                   ELSE COALESCE($4, up.trimestre)
@@ -271,7 +293,7 @@ export class PostgresUsuarioRepository
             AND r.id = up.rol_id
             AND r.nombre = 'ESTUDIANTE'
          RETURNING up.es_principal`,
-        [inserted.id, perfil.decanatoId, carreraId, trimestre, esEgresado],
+        [inserted.id, perfil.decanatoId, carreraId, trimestre, esEgresado, pensumId],
       );
 
       if (syncEst.rows[0]?.es_principal) {
@@ -279,6 +301,7 @@ export class PostgresUsuarioRepository
           `UPDATE usuarios u
               SET decanato_id = up.decanato_id,
                   carrera_id = up.carrera_id,
+                  pensum_id = up.pensum_id,
                   trimestre = up.trimestre,
                   es_egresado = up.es_egresado
              FROM usuario_perfiles up
@@ -295,6 +318,26 @@ export class PostgresUsuarioRepository
       throw new Error('upsertDesdePerfil no pudo recuperar el usuario');
     }
     return usuario;
+  }
+
+  /**
+   * Resuelve el código oficial del pensum contra el catálogo. Un código
+   * desconocido (o sin carrera) deja `pensum_id = NULL` en vez de bloquear el
+   * login: el estudiante queda fuera de los segmentos por pensum hasta que el
+   * catálogo se actualice o la universidad envíe un código válido.
+   */
+  private async resolverPensumId(
+    tx: DbTx,
+    carreraId: number | null,
+    codigo: string | null | undefined,
+  ): Promise<number | null> {
+    const limpio = codigo?.trim();
+    if (carreraId === null || !limpio) return null;
+    const result = await tx.query<{ id: number }>(
+      'SELECT id FROM pensums WHERE carrera_id = $1 AND codigo = $2',
+      [carreraId, limpio],
+    );
+    return result.rows[0]?.id ?? null;
   }
 
   /**
@@ -591,6 +634,11 @@ export class PostgresUsuarioRepository
                      WHEN usuario_perfiles.decanato_id IS DISTINCT FROM EXCLUDED.decanato_id
                        THEN NULL
                      ELSE usuario_perfiles.carrera_id
+                   END,
+                   pensum_id = CASE
+                     WHEN usuario_perfiles.decanato_id IS DISTINCT FROM EXCLUDED.decanato_id
+                       THEN NULL
+                     ELSE usuario_perfiles.pensum_id
                    END`,
             [id, perfil.rol, perfil.decanatoId, perfil.esPrincipal],
           );
@@ -601,6 +649,7 @@ export class PostgresUsuarioRepository
               SET rol_id = up.rol_id,
                   decanato_id = up.decanato_id,
                   carrera_id = up.carrera_id,
+                  pensum_id = up.pensum_id,
                   trimestre = up.trimestre,
                   es_egresado = up.es_egresado,
                   nombre = $2,

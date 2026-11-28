@@ -77,6 +77,7 @@ function makeComunicado(overrides: Partial<Comunicado> = {}): Comunicado {
     updatedAt: new Date(),
     decanatoIds: [5],
     carreraIds: [],
+    pensumIds: [],
     trimestres: [],
     ...overrides,
   };
@@ -93,6 +94,15 @@ const CARRERAS_DECANATO_DEFAULT = new Map<number, number>([
   [9, 3],
   [10, 5],
   [11, 5],
+]);
+
+const PENSUMS_DECANATO_DEFAULT = new Map<
+  number,
+  { carreraId: number; decanatoId: number }
+>([
+  [15, { carreraId: 10, decanatoId: 5 }],
+  [16, { carreraId: 10, decanatoId: 5 }],
+  [11, { carreraId: 8, decanatoId: 3 }],
 ]);
 
 function makeRepo(
@@ -137,6 +147,20 @@ function makeRepo(
       if (store && store.id === id) {
         store = { ...store, carreraIds };
       }
+    },
+    agregarAudienciaPensums: async (tx, id, pensumIds) => {
+      calls.push({ method: 'agregarAudienciaPensums', args: [id, pensumIds] });
+      if (store && store.id === id) {
+        store = { ...store, pensumIds };
+      }
+    },
+    obtenerCarrerasDePensums: async (_tx, pensumIds) => {
+      calls.push({ method: 'obtenerCarrerasDePensums', args: [pensumIds] });
+      const out = new Map<number, { carreraId: number; decanatoId: number }>();
+      for (const [pensumId, info] of PENSUMS_DECANATO_DEFAULT) {
+        if (pensumIds.includes(pensumId)) out.set(pensumId, info);
+      }
+      return out;
     },
     agregarAudienciaTrimestres: async (tx, id, trimestres) => {
       calls.push({ method: 'agregarAudienciaTrimestres', args: [id, trimestres] });
@@ -1332,5 +1356,98 @@ describe('Segmentación en 3 niveles (Decanato → Carrera → Trimestre/Egresad
     expect(ok.decanatoIds).toEqual([3]);
     expect(ok.carreraIds).toEqual([8]);
     expect(ok.trimestres).toEqual(['6']);
+  });
+});
+
+describe('Segmentación por pensum (plan de estudios)', () => {
+  it('COMUNICADOR puede segmentar por un plan de su decanato sin elegir carrera', async () => {
+    const { repo, calls } = makeRepo();
+    const uc = new CrearComunicado(repo, makeUnitOfWork());
+
+    const res = await uc.ejecutar(makeComComunicador('uuid-c', 5), {
+      titulo: 'Plan nuevo de Sistemas',
+      cuerpo: 'cuerpo',
+      decanatoIds: [5],
+      pensumIds: [16, 16],
+      categoria: 'DECANATOS',
+    });
+
+    expect(res.pensumIds).toEqual([16]);
+    expect(calls.some((c) => c.method === 'agregarAudienciaPensums')).toBe(true);
+  });
+
+  it('rechaza planes de otro decanato o inexistentes', async () => {
+    const { repo } = makeRepo();
+    const uc = new CrearComunicado(repo, makeUnitOfWork());
+
+    await expect(
+      uc.ejecutar(makeComComunicador('uuid-c', 5), {
+        titulo: 'Plan ajeno',
+        cuerpo: 'cuerpo',
+        decanatoIds: [5],
+        pensumIds: [11], // Administración pertenece al decanato 3
+        categoria: 'OTROS',
+      }),
+    ).rejects.toThrow(BadRequestError);
+
+    await expect(
+      uc.ejecutar(makeAdminClaims(), {
+        titulo: 'Plan inexistente',
+        cuerpo: 'cuerpo',
+        decanatoIds: [5],
+        pensumIds: [999],
+        categoria: 'OTROS',
+      }),
+    ).rejects.toThrow(BadRequestError);
+  });
+
+  it('rechaza planes que no pertenecen a las carreras elegidas', async () => {
+    const { repo } = makeRepo();
+    const uc = new CrearComunicado(repo, makeUnitOfWork());
+
+    await expect(
+      uc.ejecutar(makeComComunicador('uuid-c', 5), {
+        titulo: 'Combinación imposible',
+        cuerpo: 'cuerpo',
+        decanatoIds: [5],
+        carreraIds: [11], // Industrial
+        pensumIds: [16], // Sistemas 17-6
+        categoria: 'OTROS',
+      }),
+    ).rejects.toThrow(BadRequestError);
+
+    const ok = await uc.ejecutar(makeComComunicador('uuid-c', 5), {
+      titulo: 'Combinación válida',
+      cuerpo: 'cuerpo',
+      decanatoIds: [5],
+      carreraIds: [10],
+      pensumIds: [16],
+      categoria: 'OTROS',
+    });
+    expect(ok.carreraIds).toEqual([10]);
+    expect(ok.pensumIds).toEqual([16]);
+  });
+
+  it('EditarComunicado valida pensums huérfanos al cambiar carreras', async () => {
+    const { repo } = makeRepo(
+      makeComunicado({
+        id: 'com-pensum',
+        estado: 'BORRADOR',
+        decanatoIds: [5],
+        carreraIds: [10],
+        pensumIds: [16],
+      }),
+    );
+    const uc = new EditarComunicado(repo, makeUnitOfWork());
+
+    await expect(
+      uc.ejecutar(makeAdminClaims(), 'com-pensum', { carreraIds: [11] }),
+    ).rejects.toThrow(BadRequestError);
+
+    const ok = await uc.ejecutar(makeAdminClaims(), 'com-pensum', {
+      carreraIds: [11],
+      pensumIds: [],
+    });
+    expect(ok.pensumIds).toEqual([]);
   });
 });

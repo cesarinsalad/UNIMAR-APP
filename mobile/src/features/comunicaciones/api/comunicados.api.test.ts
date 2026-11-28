@@ -44,16 +44,18 @@ describe('comunicados.api — contrato de tipo', () => {
       cuerpo: 'Cuerpo',
       decanato_ids: [5],
       carrera_ids: [],
+      pensum_ids: [],
       trimestres: [],
       categoria: 'DECANATOS',
       tipo: 'AVISO_DECANATO',
     });
   });
 
-  it('crear envía carrera_ids y trimestres en snake_case', async () => {
+  it('crear envía carrera_ids, pensum_ids y trimestres en snake_case', async () => {
     await crearComunicado({
       ...BASE,
       carreraIds: [10],
+      pensumIds: [16],
       trimestres: ['12', 'EGRESADO'],
     });
 
@@ -62,6 +64,7 @@ describe('comunicados.api — contrato de tipo', () => {
       cuerpo: 'Cuerpo',
       decanato_ids: [5],
       carrera_ids: [10],
+      pensum_ids: [16],
       trimestres: ['12', 'EGRESADO'],
       categoria: 'DECANATOS',
       tipo: 'COMUNICADO',
@@ -77,10 +80,11 @@ describe('comunicados.api — contrato de tipo', () => {
     );
   });
 
-  it('PATCH nunca envía el tipo (inmutable) y propaga carrera_ids/trimestres', async () => {
+  it('PATCH nunca envía el tipo (inmutable) y propaga carrera_ids/pensum_ids/trimestres', async () => {
     await editarComunicado('com-1', {
       ...BASE,
       carreraIds: [10],
+      pensumIds: [16],
       trimestres: ['EGRESADO'],
       tipo: 'AVISO_DECANATO',
     });
@@ -90,15 +94,17 @@ describe('comunicados.api — contrato de tipo', () => {
       cuerpo: 'Cuerpo',
       decanato_ids: [5],
       carrera_ids: [10],
+      pensum_ids: [16],
       trimestres: ['EGRESADO'],
       categoria: 'DECANATOS',
     });
   });
 
-  it('listarComunicados envía carrera_id y trimestre como query params', async () => {
+  it('listarComunicados envía carrera_id, pensum_id y trimestre como query params', async () => {
     await listarComunicados({
       decanatoId: 5,
       carreraId: 10,
+      pensumId: 16,
       trimestre: 'EGRESADO',
       autorId: '11111111-1111-4111-8111-111111111111',
       gestion: true,
@@ -110,6 +116,7 @@ describe('comunicados.api — contrato de tipo', () => {
       params: expect.objectContaining({
         decanato_id: 5,
         carrera_id: 10,
+        pensum_id: 16,
         trimestre: 'EGRESADO',
         autor_id: '11111111-1111-4111-8111-111111111111',
         gestion: 'true',

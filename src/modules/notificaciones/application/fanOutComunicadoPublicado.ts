@@ -32,6 +32,7 @@ export class FanOutComunicadoPublicado {
       evento.autorId,
       evento.decanatoIds,
       evento.carreraIds ?? [],
+      evento.pensumIds ?? [],
       evento.trimestres ?? [],
       esAviso,
     );
@@ -79,10 +80,11 @@ export class FanOutComunicadoPublicado {
     autorId: string,
     decanatoIds: number[],
     carreraIds: number[],
+    pensumIds: number[],
     trimestres: TrimestreSegmentacion[],
     soloEstudiantes: boolean,
   ): Promise<string[]> {
-    if (carreraIds.length === 0 && trimestres.length === 0) {
+    if (carreraIds.length === 0 && pensumIds.length === 0 && trimestres.length === 0) {
       if (soloEstudiantes) {
         const r = await tx.query<{ id: string }>(
           `SELECT DISTINCT up.usuario_id AS id
@@ -153,6 +155,30 @@ export class FanOutComunicadoPublicado {
       where.push(
         `(CASE WHEN up.es_egresado THEN 'EGRESADO' ELSE up.trimestre::text END) = ANY($${params.length}::text[])`,
       );
+    }
+
+    if (pensumIds.length > 0) {
+      params.push(pensumIds);
+      const pParam = `$${params.length}::int[]`;
+      if (soloEstudiantes) {
+        where.push(`up.pensum_id = ANY(${pParam})`);
+      } else {
+        // Refinamiento por decanato: si el comunicado eligió planes del
+        // decanato de ese perfil, exige coincidir con uno; si ese decanato no
+        // tiene planes seleccionados, pasa íntegro.
+        where.push(
+          `(
+            NOT EXISTS (
+              SELECT 1
+                FROM pensums p
+                JOIN carreras car ON car.id = p.carrera_id
+               WHERE p.id = ANY(${pParam})
+                 AND car.decanato_id = up.decanato_id
+            )
+            OR up.pensum_id = ANY(${pParam})
+          )`,
+        );
+      }
     }
 
     const r = await tx.query<{ id: string }>(

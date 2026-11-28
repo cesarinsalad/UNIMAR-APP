@@ -94,8 +94,12 @@ API institucional a través del BFF.
 roles(id, nombre)
 decanatos(id, nombre)
 carreras(id, decanato_id → decanatos, nombre UNIQUE)
+pensums(id, carrera_id → carreras, codigo, nombre, UNIQUE(carrera_id, codigo))
 usuarios(id, cedula UNIQUE, nombre, email, rol_id → roles, decanato_id → decanatos,
-         carrera_id → carreras, trimestre int, es_egresado bool, preferencias jsonb, created_at)
+         carrera_id → carreras, pensum_id → pensums, trimestre int,
+         es_egresado bool, preferencias jsonb, created_at)
+usuario_perfiles(id, usuario_id → usuarios, rol_id → roles, decanato_id,
+                 carrera_id, pensum_id, trimestre, es_egresado, es_principal)
 dispositivos(id, usuario_id → usuarios, push_token UNIQUE, plataforma,
              registrado_at, ultimo_uso_at)
 
@@ -106,6 +110,7 @@ comunicados(id, titulo, cuerpo, autor_id → usuarios,
             publicado_at, programado_para, expira_at, created_at, updated_at)
 comunicado_audiencias(comunicado_id, decanato_id)          -- solo COMUNICADO; 0 filas = GLOBAL
 comunicado_audiencia_carreras(comunicado_id, carrera_id)   -- opcional; refina por carreras (COMUNICADO y AVISO_DECANATO)
+comunicado_audiencia_pensums(comunicado_id, pensum_id)     -- opcional; refina por plan de estudios (COMUNICADO y AVISO_DECANATO)
 comunicado_audiencia_trimestres(comunicado_id, trimestre)  -- opcional; '1'..'12' o 'EGRESADO' (COMUNICADO y AVISO_DECANATO)
 comunicado_adjuntos(id, comunicado_id, storage_path, nombre, mime_type)
 comunicado_lecturas(comunicado_id, usuario_id, leido_at)   -- PK compuesta
@@ -134,15 +139,17 @@ Notas de modelado:
   su emisor es la fuente única de decanato en lectura y fan-out y no escribe
   `comunicado_audiencias`, para que nunca pueda degradar a GLOBAL. `eventos`
   conserva segmentación únicamente por decanato (`evento_audiencias`).
-- **Segmentación jerárquica de 3 niveles** en comunicados y avisos
-  (`Decanato → Carreras → Trimestre/Egresados`): los niveles 2 y 3 son
-  opcionales (`[]` = sin restricción en ese nivel). El trigger
-  `comunicado_audiencia_carreras_validar_decanato` exige que toda carrera en
-  `comunicado_audiencia_carreras` pertenezca al `decanato_emisor_id` (en avisos)
-  o a un decanato presente en `comunicado_audiencias` (en comunicados). En
-  comunicados multi-decanato, si `carrera_ids` solo selecciona carreras de un
-  decanato `D1` mientras `D2` también está incluido, el filtro por carrera
-  aplica sobre usuarios de `D1` y los de `D2` pasan sin filtro de carrera.
+- **Segmentación por decanato con filtros opcionales de carrera, pensum y
+  trimestre/egresados** (`Decanato → Carreras → Pensum → Trimestre`). El
+  pensum es un filtro independiente: un plan identifica su carrera, así que
+  puede seleccionarse sin elegir carrera; si se eligen ambos, cada plan debe
+  pertenecer a una de las carreras seleccionadas. Los triggers
+  `comunicado_audiencia_carreras_validar_decanato` y
+  `comunicado_audiencia_pensums_validar` exigen coherencia con el decanato
+  emisor (avisos) o con los decanatos de la audiencia (comunicados). En
+  comunicados multi-decanato, un filtro de carrera/pensum declarado solo
+  restringe a los usuarios del decanato al que pertenece ese catálogo; los
+  demás decanatos pasan completos.
 - **`comunicados.tipo`** es independiente de `categoria`: `DECANATOS` sigue
   siendo una temática editorial, no un control de acceso. Tipo y emisor son
   inmutables después de crear la publicación.
@@ -153,11 +160,11 @@ Notas de modelado:
 ## 5. Políticas RLS clave (en migraciones SQL versionadas)
 
 - `comunicados SELECT`: un `COMUNICADO` vigente lo lee toda la comunidad
-  (sus audiencias de decanato/carrera/trimestre solo afectan notificación,
-  carrusel destacado y alcance). Un `AVISO_DECANATO` solo lo lee el rol
-  `ESTUDIANTE` cuyo `decanato_id` coincide con `decanato_emisor_id` y cumple
-  los filtros opcionales de `comunicado_audiencia_carreras` (para carreras
-  seleccionadas de ese decanato) y `comunicado_audiencia_trimestres`
+  (sus audiencias de decanato/carrera/pensum/trimestre solo afectan
+  notificación, carrusel destacado y alcance). Un `AVISO_DECANATO` solo lo lee
+  el rol `ESTUDIANTE` cuyo `decanato_id` coincide con `decanato_emisor_id` y
+  cumple los filtros opcionales de `comunicado_audiencia_carreras`,
+  `comunicado_audiencia_pensums` y `comunicado_audiencia_trimestres`
   (`'EGRESADO'` si `es_egresado = true`, o `trimestre::text`).
   COMUNICADOR/ADMIN ven sus propios en cualquier estado y ADMIN conserva acceso
   de supervisión; el feed del ADMIN excluye avisos, que solo aparecen en

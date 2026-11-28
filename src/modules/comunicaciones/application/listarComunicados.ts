@@ -37,6 +37,8 @@ export class ListarComunicados {
       decanatoId?: number;
       /** Nivel 2: filtro opcional por carrera en la consola de gestión. */
       carreraId?: number;
+      /** Filtro opcional por pensum en la consola de gestión. */
+      pensumId?: number;
       /** Nivel 3: filtro opcional por trimestre (1-12) o egresado. */
       trimestre?: TrimestreSegmentacion;
       /** Recorte exacto por autor (Home editorial). */

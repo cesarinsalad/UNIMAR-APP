@@ -31,13 +31,19 @@ function claimsFor(
   role: Role,
   decanatoId: number | null,
   nombre: string,
-  seg: { carreraId?: number | null; trimestre?: number | null; esEgresado?: boolean } = {},
+  seg: {
+    carreraId?: number | null;
+    pensumId?: number | null;
+    trimestre?: number | null;
+    esEgresado?: boolean;
+  } = {},
 ) {
   return JSON.stringify({
     sub: userId,
     role,
     decanato_id: decanatoId,
     carrera_id: seg.carreraId ?? null,
+    pensum_id: seg.pensumId ?? null,
     trimestre: seg.trimestre ?? null,
     es_egresado: seg.esEgresado ?? false,
     nombre,
@@ -107,10 +113,11 @@ describe.skipIf(!RUN_DB_TESTS)('Segmentación 3 niveles en PostgresComunicadoRep
       carreraId: number | null = null,
       trimestre: number | null = null,
       esEgresado = false,
+      pensumId: number | null = null,
     ): Promise<string> {
       const r = await c.query<{ id: string }>(
-        `INSERT INTO usuarios (cedula, nombre, email, rol_id, decanato_id, carrera_id, trimestre, es_egresado)
-         VALUES ($1, $2, $3, (SELECT id FROM roles WHERE nombre = $4), $5, $6, $7, $8)
+        `INSERT INTO usuarios (cedula, nombre, email, rol_id, decanato_id, carrera_id, pensum_id, trimestre, es_egresado)
+         VALUES ($1, $2, $3, (SELECT id FROM roles WHERE nombre = $4), $5, $6, $7, $8, $9)
          RETURNING id`,
         [
           cedulaDePrueba(`SEG-${ts}-${sufijo}`),
@@ -119,6 +126,7 @@ describe.skipIf(!RUN_DB_TESTS)('Segmentación 3 niveles en PostgresComunicadoRep
           rol,
           decanatoId,
           carreraId,
+          pensumId,
           trimestre,
           esEgresado,
         ],
@@ -129,11 +137,11 @@ describe.skipIf(!RUN_DB_TESTS)('Segmentación 3 niveles en PostgresComunicadoRep
     return {
       adminId: await ins('adm', 'ADMIN', null),
       com5: await ins('com5', 'COMUNICADOR', 5),
-      estSis12: await ins('sis12', 'ESTUDIANTE', 5, 10, 12, false),
-      estSis5: await ins('sis5', 'ESTUDIANTE', 5, 10, 5, false),
-      estSisEgr: await ins('sisegr', 'ESTUDIANTE', 5, 10, null, true),
-      estInd12: await ins('ind12', 'ESTUDIANTE', 5, 11, 12, false),
-      estAdm6: await ins('adm6', 'ESTUDIANTE', 3, 8, 6, false),
+      estSis12: await ins('sis12', 'ESTUDIANTE', 5, 10, 12, false, 16),
+      estSis5: await ins('sis5', 'ESTUDIANTE', 5, 10, 5, false, 15),
+      estSisEgr: await ins('sisegr', 'ESTUDIANTE', 5, 10, null, true, 15),
+      estInd12: await ins('ind12', 'ESTUDIANTE', 5, 11, 12, false, 17),
+      estAdm6: await ins('adm6', 'ESTUDIANTE', 3, 8, 6, false, 12),
       prof5: await ins('prof5', 'PROFESOR', 5),
       personal: await ins('pers', 'PERSONAL', null),
     };
@@ -149,6 +157,7 @@ describe.skipIf(!RUN_DB_TESTS)('Segmentación 3 niveles en PostgresComunicadoRep
       decanatoEmisorId?: number | null;
       decanatoIds: number[];
       carreraIds: number[];
+      pensumIds?: number[];
       trimestres: TrimestreSegmentacion[];
     },
   ) {
@@ -169,6 +178,7 @@ describe.skipIf(!RUN_DB_TESTS)('Segmentación 3 niveles en PostgresComunicadoRep
       await repo.agregarAudiencias(tx, creado.id, params.decanatoIds);
     }
     await repo.agregarAudienciaCarreras(tx, creado.id, params.carreraIds);
+    await repo.agregarAudienciaPensums(tx, creado.id, params.pensumIds ?? []);
     await repo.agregarAudienciaTrimestres(tx, creado.id, params.trimestres);
 
     const ahora = new Date();
@@ -495,6 +505,86 @@ describe.skipIf(!RUN_DB_TESTS)('Segmentación 3 niveles en PostgresComunicadoRep
       const comRows = await repo.listarAlcanceComunicados(tx, 30);
       const filaAviso = comRows.find((r) => r.id === aviso3Niv.id);
       expect(filaAviso?.audiencia).toBe(espAviso.rows[0]!.count);
+    });
+  });
+
+  it('pensum: RLS de aviso exacto, filtro de listar y denominador de audiencia', async () => {
+    await withTx(async (c) => {
+      const tx = c as unknown as DbTx;
+      const u = await seedUsuarios(c);
+      const marker = `PENSUM-${Date.now()}`;
+
+      await setClaims(c, claimsFor(u.com5, 'COMUNICADOR', 5, 'COM5'));
+      const aviso175 = await crearYPublicarViaRepo(c, {
+        titulo: `${marker} aviso-175`,
+        autorId: u.com5,
+        aprobadorId: u.com5,
+        tipo: 'AVISO_DECANATO',
+        decanatoEmisorId: 5,
+        decanatoIds: [5],
+        carreraIds: [10],
+        pensumIds: [15],
+        trimestres: [],
+      });
+      const aviso176 = await crearYPublicarViaRepo(c, {
+        titulo: `${marker} aviso-176`,
+        autorId: u.com5,
+        aprobadorId: u.com5,
+        tipo: 'AVISO_DECANATO',
+        decanatoEmisorId: 5,
+        decanatoIds: [5],
+        carreraIds: [10],
+        pensumIds: [16],
+        trimestres: [],
+      });
+
+      async function visiblesPara(
+        id: string,
+        pensumId: number,
+        carreraId: number,
+        trimestre: number | null,
+        esEgresado = false,
+      ): Promise<string[]> {
+        await setClaims(
+          c,
+          claimsFor(id, 'ESTUDIANTE', 5, 'Est', {
+            carreraId,
+            pensumId,
+            trimestre,
+            esEgresado,
+          }),
+        );
+        const items = await repo.listar(tx, { q: marker, limit: 20, offset: 0 });
+        return items.map((i) => i.titulo.replace(`${marker} `, '')).sort();
+      }
+
+      expect(await visiblesPara(u.estSis5, 15, 10, 5)).toEqual(['aviso-175']);
+      expect(await visiblesPara(u.estSis12, 16, 10, 12)).toEqual(['aviso-176']);
+      expect(await visiblesPara(u.estSisEgr, 15, 10, null, true)).toEqual(['aviso-175']);
+      expect(await visiblesPara(u.estInd12, 17, 11, 12)).toEqual([]);
+
+      await setClaims(c, claimsFor(u.com5, 'COMUNICADOR', 5, 'COM5'));
+      const porPensum = await repo.listar(tx, { pensumId: 16, limit: 20, offset: 0 });
+      const ids = porPensum.map((i) => i.id);
+      expect(ids).toContain(aviso176.id);
+      expect(ids).not.toContain(aviso175.id);
+
+      const audiencia = await c.query<{ total: number }>(
+        'SELECT public.audiencia_comunicado($1) AS total',
+        [aviso175.id],
+      );
+      const esperados = await c.query<{ count: number }>(
+        `SELECT count(DISTINCT up.usuario_id)::int AS count
+           FROM usuario_perfiles up
+           JOIN roles r ON r.id = up.rol_id
+          WHERE r.nombre = 'ESTUDIANTE'
+            AND up.decanato_id = 5
+            AND up.carrera_id = 10
+            AND up.pensum_id = 15`,
+      );
+      // Robusto ante datos demo persistidos: el denominador debe coincidir
+      // exactamente con los estudiantes del decanato 5 en el plan 17-5.
+      expect(audiencia.rows[0]!.total).toBe(esperados.rows[0]!.count);
     });
   });
 });

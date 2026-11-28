@@ -156,4 +156,35 @@ describe('seleccionarParaCarrusel', () => {
     expect(resultado[0]?.id).toBe('aviso-mi-carrera');
     expect(resultado[1]?.id).toBe('global-portada');
   });
+
+  it('prioriza el plan de estudios del perfil cuando hay pensumIds', () => {
+    const carrerasPorId = new Map<number, { decanatoId: number }>([
+      [10, { decanatoId: 5 }],
+    ]);
+    const pensumsPorId = new Map<number, { carreraId: number }>([
+      [15, { carreraId: 10 }],
+      [16, { carreraId: 10 }],
+    ]);
+    const planViejo = makeComunicado({
+      id: 'plan-175',
+      decanatoIds: [5],
+      pensumIds: [15],
+      imagenPath: 'a.png',
+    });
+    const planNuevo = makeComunicado({
+      id: 'plan-176',
+      decanatoIds: [5],
+      pensumIds: [16],
+    });
+
+    const resultado = seleccionarParaCarrusel(
+      [planViejo, planNuevo],
+      { decanatoId: 5, carreraId: 10, pensumId: 16 },
+      5,
+      carrerasPorId,
+      pensumsPorId,
+    );
+
+    expect(resultado[0]?.id).toBe('plan-176');
+  });
 });

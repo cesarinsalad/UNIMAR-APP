@@ -11,6 +11,7 @@ export interface Claims extends Record<string, unknown> {
   role: string;
   decanato_id: number | null;
   carrera_id?: number | null;
+  pensum_id?: number | null;
   trimestre?: number | null;
   es_egresado?: boolean;
   nombre: string;
@@ -41,6 +42,7 @@ export class JwtService implements IJwtService {
         role: claims.role,
         decanato_id: claims.decanato_id,
         carrera_id: claims.carrera_id ?? null,
+        pensum_id: claims.pensum_id ?? null,
         trimestre: claims.trimestre ?? null,
         es_egresado: claims.es_egresado ?? false,
         nombre: claims.nombre,
@@ -68,6 +70,7 @@ export class JwtService implements IJwtService {
       role: decoded.role,
       decanato_id: typeof decoded.decanato_id === 'number' ? decoded.decanato_id : null,
       carrera_id: typeof decoded.carrera_id === 'number' ? decoded.carrera_id : null,
+      pensum_id: typeof decoded.pensum_id === 'number' ? decoded.pensum_id : null,
       trimestre: typeof decoded.trimestre === 'number' ? decoded.trimestre : null,
       es_egresado: typeof decoded.es_egresado === 'boolean' ? decoded.es_egresado : false,
       nombre: typeof decoded.nombre === 'string' ? decoded.nombre : '',

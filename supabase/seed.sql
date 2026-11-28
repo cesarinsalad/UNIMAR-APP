@@ -31,25 +31,54 @@ INSERT INTO carreras (decanato_id, nombre) VALUES
   (5, 'Ingeniería Industrial')
 ON CONFLICT (nombre) DO NOTHING;
 
+-- Catálogo espejo del que fija la migración 20261127120000. Los planes
+-- oficiales viven en mobile/assets/pensum/*.md (Control de Estudios).
+INSERT INTO pensums (carrera_id, codigo, nombre)
+SELECT c.id, v.codigo, v.nombre
+  FROM (VALUES
+    ('Artes, mención Diseño Gráfico', '15-6',  'Licenciatura en Artes (Diseño Gráfico) 15-6'),
+    ('Artes, mención Diseño Gráfico', '15-7',  'Licenciatura en Artes (Diseño Gráfico) 15-7'),
+    ('Idiomas Modernos',              '07-A',  'Idiomas Modernos 07-A'),
+    ('Idiomas Modernos',              '07-B',  'Idiomas Modernos 07-B'),
+    ('Psicología, mención Intervención Social', '26-0',
+      'Psicología, mención Intervención Social 26-0'),
+    ('Educación Integral',            'ÚNICO', 'Licenciatura en Educación Integral'),
+    ('Comunicación Social',           '27-0',  'Comunicación Social, mención Audiovisual 27-0'),
+    ('Comunicación Social',           '30-0',  'Comunicación Social, mención Empresarial 30-0'),
+    ('Turismo',                       'ÚNICO', 'Licenciatura en Turismo'),
+    ('Derecho',                       '09-6',  'Derecho 09-6'),
+    ('Administración',                '11-4',  'Administración 11-4'),
+    ('Administración',                '11-5',  'Administración 11-5'),
+    ('Contaduría Pública',            '12-4',  'Contaduría Pública 12-4'),
+    ('Contaduría Pública',            '12-5',  'Contaduría Pública 12-5'),
+    ('Ingeniería de Sistemas',        '17-5',  'Ingeniería de Sistemas 17-5'),
+    ('Ingeniería de Sistemas',        '17-6',  'Ingeniería de Sistemas 17-6'),
+    ('Ingeniería Industrial',         '28-0',  'Ingeniería Industrial 28-0')
+  ) AS v(carrera, codigo, nombre)
+  JOIN carreras c ON c.nombre = v.carrera
+ON CONFLICT (carrera_id, codigo) DO NOTHING;
+
 -- Los roles no-estudiante se pre-aprovisionan: la API de UNIMAR no conoce
 -- los roles de la app; el upsert de login NUNCA sobrescribe el rol.
 -- ADMIN = Dirección de Comunicación; ADMIN_SISTEMA = administrador del
 -- sistema (sin permisos editoriales). PERSONAL no pertenece a un decanato.
-INSERT INTO usuarios (cedula, nombre, email, rol_id, decanato_id, carrera_id, trimestre, es_egresado) VALUES
+INSERT INTO usuarios (cedula, nombre, email, rol_id, decanato_id, carrera_id, pensum_id, trimestre, es_egresado) VALUES
   ('V-20123456', 'Ana Administradora', 'ana.admin@unimar.edu.ve',
-     (SELECT id FROM roles WHERE nombre = 'ADMIN'), NULL, NULL, NULL, false),
+     (SELECT id FROM roles WHERE nombre = 'ADMIN'), NULL, NULL, NULL, NULL, false),
   ('V-17420667', 'Flavio Rosales', 'flavio.rosales@unimar.edu.ve',
-     (SELECT id FROM roles WHERE nombre = 'COMUNICADOR'), 5, NULL, NULL, false),
+     (SELECT id FROM roles WHERE nombre = 'COMUNICADOR'), 5, NULL, NULL, NULL, false),
   ('V-30065516', 'César García', 'cgarcia.5516@unimar.edu.ve',
-     (SELECT id FROM roles WHERE nombre = 'ESTUDIANTE'), 5, 10, 12, false),
+     (SELECT id FROM roles WHERE nombre = 'ESTUDIANTE'), 5, 10,
+     (SELECT id FROM pensums WHERE carrera_id = 10 AND codigo = '17-6'), 12, false),
   ('V-25123456', 'Elena Egresada', 'elena.egresada@unimar.edu.ve',
-     (SELECT id FROM roles WHERE nombre = 'ESTUDIANTE'), 5, 10, NULL, true),
+     (SELECT id FROM roles WHERE nombre = 'ESTUDIANTE'), 5, 10,
+     (SELECT id FROM pensums WHERE carrera_id = 10 AND codigo = '17-5'), NULL, true),
   ('V-19876543', 'María Docente', 'maria.docente@unimar.edu.ve',
-     (SELECT id FROM roles WHERE nombre = 'PROFESOR'), 5, NULL, NULL, false),
+     (SELECT id FROM roles WHERE nombre = 'PROFESOR'), 5, NULL, NULL, NULL, false),
   ('V-18765432', 'Luis Personal', 'luis.personal@unimar.edu.ve',
-     (SELECT id FROM roles WHERE nombre = 'PERSONAL'), NULL, NULL, NULL, false),
+     (SELECT id FROM roles WHERE nombre = 'PERSONAL'), NULL, NULL, NULL, NULL, false),
   ('V-11223344', 'Sofía Sistema', 'sofia.sistema@unimar.edu.ve',
-     (SELECT id FROM roles WHERE nombre = 'ADMIN_SISTEMA'), NULL, NULL, NULL, false)
+     (SELECT id FROM roles WHERE nombre = 'ADMIN_SISTEMA'), NULL, NULL, NULL, NULL, false)
 ON CONFLICT (cedula) DO NOTHING;
 
 -- Población demo para que el dashboard de gestión tenga denominadores de
@@ -77,6 +106,52 @@ SELECT
 FROM decanatos d
 CROSS JOIN generate_series(1, 12) AS n
 ON CONFLICT (cedula) DO NOTHING;
+
+-- Plan demo: el primer plan de cada carrera. Los datos reales llegan desde
+-- la API universitaria en el login (pensumCodigo → pensums.codigo).
+UPDATE usuarios u
+   SET pensum_id = (
+     SELECT p.id FROM pensums p
+      WHERE p.carrera_id = u.carrera_id
+      ORDER BY p.id
+      LIMIT 1
+   )
+ WHERE u.pensum_id IS NULL
+   AND u.carrera_id IS NOT NULL
+   AND EXISTS (
+     SELECT 1
+       FROM usuario_perfiles up
+       JOIN roles r ON r.id = up.rol_id
+      WHERE up.usuario_id = u.id
+        AND r.nombre = 'ESTUDIANTE'
+   );
+
+UPDATE usuario_perfiles up
+   SET pensum_id = (
+     SELECT p.id FROM pensums p
+      WHERE p.carrera_id = up.carrera_id
+      ORDER BY p.id
+      LIMIT 1
+   )
+ WHERE up.pensum_id IS NULL
+   AND up.carrera_id IS NOT NULL
+   AND up.rol_id = (SELECT id FROM roles WHERE nombre = 'ESTUDIANTE');
+
+-- El demo de Sistemas cubre ambos planes: César en el nuevo (17-6) y Elena
+-- en el viejo (17-5). Se fuerza también en bases ya sembradas, donde el
+-- ON CONFLICT de arriba no reasigna el plan.
+UPDATE usuarios u
+   SET pensum_id = (SELECT id FROM pensums WHERE carrera_id = 10 AND codigo = '17-6')
+ WHERE u.cedula = 'V-30065516';
+
+UPDATE usuario_perfiles up
+   SET pensum_id = (
+     SELECT id FROM pensums WHERE carrera_id = 10 AND codigo = '17-6'
+   )
+  FROM usuarios u
+ WHERE up.usuario_id = u.id
+   AND u.cedula = 'V-30065516'
+   AND up.rol_id = (SELECT id FROM roles WHERE nombre = 'ESTUDIANTE');
 
 -- Perfiles adicionales del usuario demo con roles mixtos (Flavio Rosales):
 -- su perfil principal (COMUNICADOR en Ingeniería, decanato 5) lo crea el

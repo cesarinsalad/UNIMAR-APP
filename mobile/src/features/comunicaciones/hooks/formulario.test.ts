@@ -1,6 +1,7 @@
 import {
   clampAudiencia,
   filtrarCarrerasPorDecanatos,
+  filtrarPensumsPorCarreras,
   formatearTamano,
   tieneErrores,
   tieneErroresAdjunto,
@@ -34,6 +35,8 @@ describe('validarFormularioComunicado', () => {
     expect(validarFormularioComunicado({ decanatoIds: [3, 5] }).audiencia).toBeNull();
     expect(validarFormularioComunicado({ carreraIds: [0] }).audiencia).toBe('Audiencia inválida');
     expect(validarFormularioComunicado({ carreraIds: [10, 11] }).audiencia).toBeNull();
+    expect(validarFormularioComunicado({ pensumIds: [0] }).audiencia).toBe('Audiencia inválida');
+    expect(validarFormularioComunicado({ pensumIds: [15, 16] }).audiencia).toBeNull();
     expect(
       validarFormularioComunicado({ trimestres: ['13' as '12'] }).audiencia,
     ).toBe('Audiencia inválida');
@@ -62,6 +65,27 @@ describe('filtrarCarrerasPorDecanatos', () => {
   it('conserva solo carreras cuyos decanatos siguen activos', () => {
     expect(filtrarCarrerasPorDecanatos([8, 10, 11], [5], carreras)).toEqual([10, 11]);
     expect(filtrarCarrerasPorDecanatos([8, 10], [3, 5], carreras)).toEqual([8, 10]);
+  });
+});
+
+describe('filtrarPensumsPorCarreras', () => {
+  const pensums = [
+    { id: 15, carreraId: 10 },
+    { id: 16, carreraId: 10 },
+    { id: 11, carreraId: 8 },
+  ];
+
+  it('sin carreras explícitas conserva los planes (el plan identifica su carrera)', () => {
+    expect(filtrarPensumsPorCarreras([15, 11], [], pensums)).toEqual([15, 11]);
+  });
+
+  it('conserva solo planes de las carreras elegidas', () => {
+    expect(filtrarPensumsPorCarreras([15, 11], [10], pensums)).toEqual([15]);
+    expect(filtrarPensumsPorCarreras([15, 11], [8, 10], pensums)).toEqual([15, 11]);
+  });
+
+  it('sin planes seleccionados devuelve lista vacía', () => {
+    expect(filtrarPensumsPorCarreras([], [10], pensums)).toEqual([]);
   });
 });
 

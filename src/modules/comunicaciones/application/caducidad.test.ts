@@ -49,6 +49,7 @@ function makeComunicado(overrides: Partial<Comunicado> = {}): Comunicado {
     updatedAt: new Date('2026-11-01T12:00:00Z'),
     decanatoIds: [],
     carreraIds: [],
+    pensumIds: [],
     trimestres: [],
     ...overrides,
   };
@@ -67,8 +68,10 @@ function makeRepo(initial: Comunicado): RepoTest {
     crear: async () => store,
     agregarAudiencias: async () => {},
     agregarAudienciaCarreras: async () => {},
+    agregarAudienciaPensums: async () => {},
     agregarAudienciaTrimestres: async () => {},
     obtenerDecanatosDeCarreras: async () => new Map(),
+    obtenerCarrerasDePensums: async () => new Map(),
     buscarPorId: async () => store,
     listar: async () => [store],
     contar: async () => 1,

@@ -20,6 +20,7 @@ import {
   ThemedView,
 } from '@/shared/ui';
 import { useCarreras } from '@/features/identidad/hooks/useCarreras';
+import { usePensums } from '@/features/identidad/hooks/usePensums';
 import { useSesionStore } from '@/features/identidad/store/sesion.store';
 import { useComunicadosFeed } from '@/features/comunicaciones/hooks/useComunicadosFeed';
 import { seleccionarParaCarrusel } from '@/features/comunicaciones/carrusel';
@@ -40,11 +41,16 @@ export default function ComunicadosScreen() {
   const insets = useSafeAreaInsets();
   const usuario = useSesionStore((s) => s.usuario);
   const carreras = useCarreras();
+  const pensums = usePensums();
   const feed = useComunicadosFeed();
 
   const carrerasPorId = useMemo(
     () => new Map((carreras.data ?? []).map((c) => [c.id, c])),
     [carreras.data],
+  );
+  const pensumsPorId = useMemo(
+    () => new Map((pensums.data ?? []).map((p) => [p.id, p])),
+    [pensums.data],
   );
 
   // 'todos': "Eventos del campus" es DISCOVERY de campus (los que aún no
@@ -68,18 +74,22 @@ export default function ComunicadosScreen() {
         {
           decanatoId: usuario?.decanato_id ?? null,
           carreraId: usuario?.carrera_id ?? null,
+          pensumId: usuario?.pensum_id ?? null,
           trimestre: usuario?.trimestre ?? null,
           esEgresado: usuario?.es_egresado ?? false,
         },
         5,
         carrerasPorId,
+        pensumsPorId,
       ),
     [
       carrerasPorId,
+      pensumsPorId,
       comunicados,
       usuario?.carrera_id,
       usuario?.decanato_id,
       usuario?.es_egresado,
+      usuario?.pensum_id,
       usuario?.trimestre,
     ],
   );

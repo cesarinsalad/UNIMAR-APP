@@ -17,6 +17,7 @@ import {
   ChartBarIcon,
   CheckCircleIcon,
   EyeIcon,
+  GraduationCapIcon,
   MagnifyingGlassIcon,
   MegaphoneIcon,
   PaperPlaneTiltIcon,
@@ -55,6 +56,7 @@ import { accionesPermitidas } from '@/features/comunicaciones/hooks/accionesPerm
 import { usePermisos } from '@/features/identidad/hooks/usePermisos';
 import { useCarreras } from '@/features/identidad/hooks/useCarreras';
 import { useDecanatos } from '@/features/identidad/hooks/useDecanatos';
+import { usePensums } from '@/features/identidad/hooks/usePensums';
 import { useSesionStore } from '@/features/identidad/store/sesion.store';
 import { ApiError } from '@/shared/api/axios';
 import { aplanarPaginas } from '@/shared/lib/paginar';
@@ -152,6 +154,7 @@ export function ComunicadosSeccion({ estado, onEstado }: ComunicadosSeccionProps
   const usuario = useSesionStore((s) => s.usuario);
   const decanatos = useDecanatos();
   const carreras = useCarreras();
+  const pensums = usePensums();
   const nombresDecanatos = useMemo(
     () => new Map((decanatos.data ?? []).map((d) => [d.id, d.nombre])),
     [decanatos.data],
@@ -160,12 +163,17 @@ export function ComunicadosSeccion({ estado, onEstado }: ComunicadosSeccionProps
     () => new Map((carreras.data ?? []).map((c) => [c.id, c.nombre])),
     [carreras.data],
   );
+  const nombresPensums = useMemo(
+    () => new Map((pensums.data ?? []).map((p) => [p.id, p.nombre])),
+    [pensums.data],
+  );
 
   const [textoBusqueda, setTextoBusqueda] = useState('');
   const busqueda = useDebouncedValue(textoBusqueda.trim());
   const [categoria, setCategoria] = useState<CategoriaComunicado | ''>('');
   const [decanatoFiltro, setDecanatoFiltro] = useState<number | null>(null);
   const [carreraFiltro, setCarreraFiltro] = useState<number | null>(null);
+  const [pensumFiltro, setPensumFiltro] = useState<number | null>(null);
   const [trimestreFiltro, setTrimestreFiltro] = useState<TrimestreSegmentacion | ''>('');
 
   const decanatoParaCarreras = permisos.esAdmin
@@ -178,6 +186,14 @@ export function ComunicadosSeccion({ estado, onEstado }: ComunicadosSeccionProps
         : [],
     [carreras.data, decanatoParaCarreras],
   );
+  const pensumsFiltroDisponibles = useMemo(() => {
+    const carrerasDisponibles = new Set(carrerasFiltroDisponibles.map((c) => c.id));
+    return (pensums.data ?? []).filter(
+      (p) =>
+        carrerasDisponibles.has(p.carreraId) &&
+        (carreraFiltro === null || p.carreraId === carreraFiltro),
+    );
+  }, [pensums.data, carrerasFiltroDisponibles, carreraFiltro]);
 
   // 'DEVUELTO' baja a BORRADOR en la query y se afina en cliente.
   const estadoQuery: EstadoComunicado | null =
@@ -189,6 +205,7 @@ export function ComunicadosSeccion({ estado, onEstado }: ComunicadosSeccionProps
     categoria: categoria || undefined,
     decanatoId: permisos.esAdmin && decanatoFiltro !== null ? decanatoFiltro : undefined,
     carreraId: carreraFiltro !== null ? carreraFiltro : undefined,
+    pensumId: pensumFiltro !== null ? pensumFiltro : undefined,
     trimestre: trimestreFiltro || undefined,
   });
   const comunicados = aplanarPaginas(query.data?.pages).filter(
@@ -342,9 +359,11 @@ export function ComunicadosSeccion({ estado, onEstado }: ComunicadosSeccionProps
     const audiencia = etiquetaSegmentacionComunicado({
       decanatoIds: item.decanatoIds,
       carreraIds: item.carreraIds,
+      pensumIds: item.pensumIds,
       trimestres: item.trimestres,
       nombresDecanatos,
       nombresCarreras,
+      nombresPensums,
     });
     if (esDesktop) {
       return (
@@ -443,6 +462,7 @@ export function ComunicadosSeccion({ estado, onEstado }: ComunicadosSeccionProps
               onChange={(valor) => {
                 setDecanatoFiltro(valor);
                 setCarreraFiltro(null);
+                setPensumFiltro(null);
               }}
               placeholder="Decanato"
               valorPlaceholder={null}
@@ -462,10 +482,32 @@ export function ComunicadosSeccion({ estado, onEstado }: ComunicadosSeccionProps
                   icono: iconoDeCarrera(c.nombre),
                 })),
               ]}
-              onChange={setCarreraFiltro}
+              onChange={(valor) => {
+                setCarreraFiltro(valor);
+                setPensumFiltro(null);
+              }}
               placeholder="Carrera"
               valorPlaceholder={null}
               titulo="Carrera"
+            />
+          </View>
+        ) : null}
+        {pensumsFiltroDisponibles.length > 0 ? (
+          <View style={esDesktop ? estilos.selectPensum : estilos.selectMovil}>
+            <Select<number | null>
+              valor={pensumFiltro}
+              opciones={[
+                { valor: null, etiqueta: 'Todos', icono: GraduationCapIcon },
+                ...pensumsFiltroDisponibles.map((p) => ({
+                  valor: p.id,
+                  etiqueta: p.nombre,
+                  icono: GraduationCapIcon,
+                })),
+              ]}
+              onChange={setPensumFiltro}
+              placeholder="Pensum"
+              valorPlaceholder={null}
+              titulo="Pensum"
             />
           </View>
         ) : null}
@@ -506,6 +548,7 @@ export function ComunicadosSeccion({ estado, onEstado }: ComunicadosSeccionProps
               textoBusqueda ||
               categoria ||
               carreraFiltro !== null ||
+              pensumFiltro !== null ||
               trimestreFiltro !== '' ||
               (decanatoFiltro !== null && permisos.esAdmin) ? (
                 <EstadoCentrado>
@@ -936,6 +979,7 @@ const estilos = StyleSheet.create({
   },
   selectDecanato: { minWidth: 200, maxWidth: 280, flexShrink: 1 },
   selectCarrera: { minWidth: 180, maxWidth: 260, flexShrink: 1 },
+  selectPensum: { minWidth: 220, maxWidth: 300, flexShrink: 1 },
   selectTrimestre: { minWidth: 160, maxWidth: 220, flexShrink: 1 },
   selectEstado: { minWidth: 170, maxWidth: 220, flexShrink: 1 },
   selectCategoria: { minWidth: 160, maxWidth: 220, flexShrink: 1 },

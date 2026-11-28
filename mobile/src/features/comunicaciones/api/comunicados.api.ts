@@ -17,6 +17,8 @@ export interface FiltroComunicados {
   decanatoId?: number;
   /** Nivel 2: filtro por carrera en la consola de gestión. */
   carreraId?: number;
+  /** Filtro por pensum en la consola de gestión. */
+  pensumId?: number;
   /** Nivel 3: filtro por trimestre (1-12) o egresados en gestión. */
   trimestre?: TrimestreSegmentacion;
   /** Recorte exacto por autor (Home editorial). */
@@ -42,6 +44,7 @@ export async function listarComunicados(
       q: filtro.q,
       decanato_id: filtro.decanatoId,
       carrera_id: filtro.carreraId,
+      pensum_id: filtro.pensumId,
       trimestre: filtro.trimestre,
       autor_id: filtro.autorId,
       gestion: filtro.gestion ? 'true' : undefined,
@@ -91,6 +94,8 @@ export interface InputComunicado {
   decanatoIds: number[];
   /** Nivel 2 (opcional): carreras dentro de los decanatos elegidos. */
   carreraIds?: number[];
+  /** Filtro opcional por pensum; cada plan debe pertenecer a una carrera. */
+  pensumIds?: number[];
   /** Nivel 3 (opcional): trimestres 1-12 y/o EGRESADO. */
   trimestres?: TrimestreSegmentacion[];
   /** Categoría editorial obligatoria. */
@@ -106,6 +111,7 @@ export async function crearComunicado(input: InputComunicado): Promise<Comunicad
     cuerpo: input.cuerpo,
     decanato_ids: input.decanatoIds,
     carrera_ids: input.carreraIds ?? [],
+    pensum_ids: input.pensumIds ?? [],
     trimestres: input.trimestres ?? [],
     categoria: input.categoria,
     tipo: input.tipo ?? 'COMUNICADO',
@@ -123,6 +129,7 @@ export async function editarComunicado(
     cuerpo: patch.cuerpo,
     decanato_ids: patch.decanatoIds,
     carrera_ids: patch.carreraIds,
+    pensum_ids: patch.pensumIds,
     trimestres: patch.trimestres,
     categoria: patch.categoria,
   });
