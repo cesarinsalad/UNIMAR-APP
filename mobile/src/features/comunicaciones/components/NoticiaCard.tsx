@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Image, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { router } from 'expo-router';
 
-import { spacing } from '@/shared/ui';
+import { spacing, typography } from '@/shared/ui';
 import { PressableScale, Skeleton, ThemedText, ThemedView } from '@/shared/ui';
 import { PortadaPlaceholder } from './PortadaPlaceholder';
 import { fuenteImagen } from '../api/adjuntos.api';
@@ -64,14 +64,20 @@ export function NoticiaCard({
           )}
         </View>
         <View style={estilos.contenido}>
-          <ThemedText variant="bodySm" weight="semibold" numberOfLines={2}>
+          <ThemedText
+            variant="bodySm"
+            weight="semibold"
+            numberOfLines={2}
+            style={estilos.titulo}>
             {comunicado.titulo}
           </ThemedText>
-          {comunicado.publicadoAt ? (
-            <ThemedText variant="caption" tone="tertiary">
-              {FORMATO_FECHA.format(new Date(comunicado.publicadoAt))}
-            </ThemedText>
-          ) : null}
+          <View style={estilos.fecha}>
+            {comunicado.publicadoAt ? (
+              <ThemedText variant="caption" tone="tertiary">
+                {FORMATO_FECHA.format(new Date(comunicado.publicadoAt))}
+              </ThemedText>
+            ) : null}
+          </View>
         </View>
       </ThemedView>
     </PressableScale>
@@ -91,4 +97,10 @@ const estilos = StyleSheet.create({
     padding: spacing.md,
     gap: spacing.xs,
   },
+  // Alto fijo del bloque de texto: el título reserva las dos líneas que
+  // permite `numberOfLines={2}` y la fecha su línea, así todas las tarjetas
+  // del carrusel miden igual aunque el título ocupe una sola línea (si
+  // cambia `numberOfLines`, cambia esta reserva).
+  titulo: { minHeight: typography.lineHeight.bodySm * 2 },
+  fecha: { minHeight: typography.lineHeight.caption },
 });
