@@ -29,10 +29,12 @@ import {
 import { construirAulaAbierta } from './aulaAbierta';
 import { construirBibliotecaRectorado } from './bibliotecaRectorado';
 import { construirBloqueA01 } from './bloqueA01';
+import { construirCafetinComedor } from './cafetinComedor';
 import { construirCopiadoBanos } from './copiadoBanos';
 import { construirBaseCampus, type RegistroLugarMesh } from './edificiosBase';
 import { construirExtensionHumanidades } from './extensionHumanidades';
 import { construirInnovarPev } from './innovarPev';
+import { construirPuenteCanchas } from './puenteCanchas';
 import { construirSector1, type MaterialesSector1 } from './sector1';
 
 export interface ControladorMapa3D {
@@ -57,7 +59,7 @@ const DIST_INICIAL = 242;
 const DIST_MIN = 38;
 const DIST_MAX = 330;
 const LIMITE_PAN_X = 145;
-const LIMITE_PAN_Z = 115;
+const LIMITE_PAN_Z = 135;
 
 export function montarMapa3D(
   contenedor: HTMLElement,
@@ -188,6 +190,8 @@ export function montarMapa3D(
   const innovarPev = construirInnovarPev(materiales, registrarTecho);
   const bloqueA01 = construirBloqueA01(materiales, registrarTecho);
   const extensionHumanidades = construirExtensionHumanidades(materiales, registrarTecho);
+  const puenteCanchas = construirPuenteCanchas(materiales, registrarTecho);
+  const cafetinComedor = construirCafetinComedor(materiales, registrarTecho);
   escena.add(
     base.grupo,
     sector1,
@@ -197,6 +201,8 @@ export function montarMapa3D(
     innovarPev,
     bloqueA01,
     extensionHumanidades,
+    puenteCanchas,
+    cafetinComedor,
   );
 
   const registrosPorId = new Map<string, RegistroLugarMesh>();

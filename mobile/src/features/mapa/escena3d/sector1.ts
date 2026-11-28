@@ -115,7 +115,7 @@ export function construirSector1(
 
   // ── 1. Vialidad Av. Concepción Mariño, gravilla y superficies ─────────
   grupo.add(
-    crearCajaPlanta(932, -10, 1008, 756, -0.02, 0.04, asfaltoMat),
+    crearCajaPlanta(932, -10, 1008, 820, -0.02, 0.04, asfaltoMat),
     crearCajaPlanta(882, 344, 932, 414, -0.015, 0.04, asfaltoMat),
     crearCajaPlanta(922, 266, 934, 334, -0.015, 0.04, asfaltoMat),
     crearCajaPlanta(926.5, 424, 934, 514, -0.015, 0.04, asfaltoMat),
@@ -123,7 +123,7 @@ export function construirSector1(
     crearCajaPlanta(920, 334, 932, 348, 0, 0.14, concretoMat),
     crearCajaPlanta(919.5, 424, 926.5, 514, 0, 0.14, concretoMat),
     crearCajaPlanta(918, 412, 932, 424, 0, 0.14, concretoMat),
-    crearCajaPlanta(920, 514, 932, 756, 0, 0.14, concretoMat),
+    crearCajaPlanta(920, 514, 932, 820, 0, 0.14, concretoMat),
     crearCajaPlanta(712, 294, 896, 560, 0, 0.03, gravillaMat),
     crearCajaPlanta(684, 274, 892, 294, 0, 0.05, concretoMat),
     crearCajaPlanta(712, 292.5, 890, 294.2, 0.01, 0.05, caicoMat),

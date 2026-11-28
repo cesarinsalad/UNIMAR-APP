@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-import { COLOR_CAICO, aMundo } from './constantes';
+import { COLOR_CAICO, ESCALA, aMundo } from './constantes';
 import {
   crearArbolRealista,
   crearArbustoLowPoly,
@@ -40,6 +40,8 @@ export function construirInnovarPev(
 ): THREE.Group {
   const grupo = new THREE.Group();
   grupo.name = 'innovar-pev-hito';
+  // Desplazado -58 al oeste y +42 al sur detrás de Extensión
+  grupo.position.set(-58 * ESCALA, 0, 42 * ESCALA);
 
   const piedraMediaMat = new THREE.MeshStandardMaterial({
     color: '#9D825D',
@@ -231,10 +233,8 @@ export function construirInnovarPev(
 
   // ── 4. Caminería con franjas de caico, farol, palmas y jardín frontal ────
   grupo.add(crearCajaPlanta(518, 680, 550, 698, 0, 0.05, concretoMat));
-  for (let y = 646; y <= 694; y += 10) {
-    const x1 = y < 680 ? 496 : 518;
-    const x2 = y < 680 ? 524 : 548;
-    grupo.add(crearCajaPlanta(x1, y, x2, y + 1.5, 0.01, 0.055, caicoMat));
+  for (let y = 680; y <= 694; y += 7) {
+    grupo.add(crearCajaPlanta(518, y, 548, y + 1.5, 0.01, 0.055, caicoMat));
   }
 
   // Poste farol con pedestal azul UNIMAR en (524, 686)

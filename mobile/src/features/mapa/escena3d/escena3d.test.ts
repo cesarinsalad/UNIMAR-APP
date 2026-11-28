@@ -5,6 +5,7 @@ import { cajaDe } from '../geometria';
 import { construirAulaAbierta } from './aulaAbierta';
 import { construirBibliotecaRectorado } from './bibliotecaRectorado';
 import { construirBloqueA01 } from './bloqueA01';
+import { construirCafetinComedor } from './cafetinComedor';
 import { construirCopiadoBanos } from './copiadoBanos';
 import {
   ANCLA_ENTRADA,
@@ -24,6 +25,7 @@ import {
 import { construirBaseCampus } from './edificiosBase';
 import { construirExtensionHumanidades } from './extensionHumanidades';
 import { construirInnovarPev } from './innovarPev';
+import { construirPuenteCanchas } from './puenteCanchas';
 import {
   crearArbustoLowPoly,
   crearBancaParque,
@@ -244,6 +246,8 @@ describe('motor 3D Three.js offline', () => {
     const innovarPev = construirInnovarPev(mat, (o) => techos.push(o));
     const bloqueA01 = construirBloqueA01(mat, (o) => techos.push(o));
     const extensionHumanidades = construirExtensionHumanidades(mat, (o) => techos.push(o));
+    const puenteCanchas = construirPuenteCanchas(mat, (o) => techos.push(o));
+    const cafetinComedor = construirCafetinComedor(mat, (o) => techos.push(o));
 
     expect(base.registros).toHaveLength(LUGARES.length);
     expect(base.mallasInteractivas).toHaveLength(LUGARES.length);
@@ -257,6 +261,76 @@ describe('motor 3D Three.js offline', () => {
     expect(verificarGeometriaFinita(innovarPev)).toBeGreaterThan(45);
     expect(verificarGeometriaFinita(bloqueA01)).toBeGreaterThan(65);
     expect(verificarGeometriaFinita(extensionHumanidades)).toBeGreaterThan(70);
+    expect(verificarGeometriaFinita(puenteCanchas)).toBeGreaterThan(80);
+    expect(verificarGeometriaFinita(cafetinComedor)).toBeGreaterThan(90);
+
+    // Cafetín grande, Comedor, Baños con bebederos, Muro 25 Aniversario y Plaza de mesas
+    cafetinComedor.updateMatrixWorld(true);
+    const muro25Obj = cafetinComedor.getObjectByName('muro-25-aniversario');
+    const comedorObj = cafetinComedor.getObjectByName('comedor-edificio');
+    const techoComObj = cafetinComedor.getObjectByName('techo-comedor');
+    const cafetinPabObj = cafetinComedor.getObjectByName('cafetin-pabellon');
+    const techoCafObj = cafetinComedor.getObjectByName('techo-cafetin');
+    const banosComObj = cafetinComedor.getObjectByName('banos-comedor-bloque');
+    const techoBanObj = cafetinComedor.getObjectByName('techo-banos-comedor');
+    const plazaMesasObj = cafetinComedor.getObjectByName('plaza-mesas-cafetin');
+    expect(muro25Obj).toBeDefined();
+    expect(comedorObj).toBeDefined();
+    expect(techoComObj).toBeDefined();
+    expect(cafetinPabObj).toBeDefined();
+    expect(techoCafObj).toBeDefined();
+    expect(banosComObj).toBeDefined();
+    expect(techoBanObj).toBeDefined();
+    expect(plazaMesasObj).toBeDefined();
+    expect(techos).toContain(techoComObj);
+    expect(techos).toContain(techoCafObj);
+    expect(techos).toContain(techoBanObj);
+    const regCafetin = base.registros.find((r) => r.lugar.id === 'cafetin-sur')!;
+    expect(new THREE.Box3().setFromObject(regCafetin.mallaBase).max.y).toBeLessThan(1.0);
+    const boxMuro25 = new THREE.Box3().setFromObject(muro25Obj!);
+    const boxComedor = new THREE.Box3().setFromObject(techoComObj!);
+    const boxTechoCaf = new THREE.Box3().setFromObject(techoCafObj!);
+    const boxBanosCom = new THREE.Box3().setFromObject(banosComObj!);
+    const boxCafetinBase = new THREE.Box3().setFromObject(regCafetin.mallaBase);
+    expect(boxMuro25.max.z).toBeLessThan(boxComedor.min.z + 2);
+    expect(boxBanosCom.min.x).toBeGreaterThan(boxComedor.max.x);
+    expect(boxTechoCaf.min.z).toBeGreaterThanOrEqual(boxComedor.max.z - 2.0);
+    expect(boxBanosCom.max.z).toBeLessThanOrEqual(boxCafetinBase.min.z + 2.0);
+
+    // Puente sobre la quebrada + complejo de Canchas (exterior, calistenia, techada, gradas, oficina/duchas)
+    puenteCanchas.updateMatrixWorld(true);
+    const puenteObj = puenteCanchas.getObjectByName('puente-quebrada');
+    const muroObj = puenteCanchas.getObjectByName('muro-piedra-quebrada');
+    const canchaExtObj = puenteCanchas.getObjectByName('cancha-basquet-exterior');
+    const calisteniaObj = puenteCanchas.getObjectByName('gimnasio-calistenia');
+    const techoGranObj = puenteCanchas.getObjectByName('techo-gran-cancha');
+    const gradasObj = puenteCanchas.getObjectByName('gradas-canchas');
+    const ofiObj = puenteCanchas.getObjectByName('oficina-duchas-canchas');
+    const techoOfiObj = puenteCanchas.getObjectByName('techo-oficina-duchas');
+    expect(puenteObj).toBeDefined();
+    expect(muroObj).toBeUndefined();
+    expect(canchaExtObj).toBeDefined();
+    expect(calisteniaObj).toBeDefined();
+    expect(techoGranObj).toBeDefined();
+    expect(gradasObj).toBeDefined();
+    expect(ofiObj).toBeDefined();
+    expect(techoOfiObj).toBeDefined();
+    expect(techos).toContain(techoOfiObj);
+    expect(new THREE.Box3().setFromObject(puenteObj!).max.y).toBeGreaterThan(2.0);
+    const boxTechoGran = new THREE.Box3().setFromObject(techoGranObj!);
+    const boxCanchaExt = new THREE.Box3().setFromObject(canchaExtObj!);
+    const boxCalistenia = new THREE.Box3().setFromObject(calisteniaObj!);
+    const boxGradas = new THREE.Box3().setFromObject(gradasObj!);
+    const boxOfi = new THREE.Box3().setFromObject(ofiObj!);
+    expect(boxTechoGran.max.y).toBeGreaterThan(11.0);
+    expect(boxCanchaExt.max.z).toBeLessThan(boxTechoGran.min.z + 1);
+    expect(boxCanchaExt.max.z - boxCanchaExt.min.z).toBeGreaterThan(
+      (boxCanchaExt.max.x - boxCanchaExt.min.x) * 1.4,
+    );
+    expect(boxCalistenia.max.z - boxCalistenia.min.z).toBeGreaterThan(boxCalistenia.max.x - boxCalistenia.min.x);
+    expect(boxCalistenia.max.x).toBeLessThan(boxCanchaExt.min.x + 1);
+    expect(boxOfi.min.x).toBeGreaterThan(boxGradas.max.x - 1);
+    expect(boxOfi.min.z).toBeGreaterThanOrEqual(boxTechoGran.min.z);
 
     // Vicerrectorado Extensión / Decanato Humanidades (2 pisos) + patio en U + Secretaría / RR. HH. / Aula Extensión (1 piso)
     extensionHumanidades.updateMatrixWorld(true);
@@ -283,12 +357,19 @@ describe('motor 3D Three.js offline', () => {
       const reg = base.registros.find((r) => r.lugar.id === id)!;
       expect(new THREE.Box3().setFromObject(reg.mallaBase).max.y).toBeLessThan(4.2);
     }
+    const regVice = base.registros.find((r) => r.lugar.id === 'vicerrectorado-extension')!;
+    const boxViceBase = new THREE.Box3().setFromObject(regVice.mallaBase);
+    const maxZCafetin = new THREE.Box3().setFromObject(regCafetin.mallaBase).max.z;
+    expect(boxViceBase.min.z).toBeGreaterThan(maxZCafetin + 14.0);
+    const boxPlazaMesas = new THREE.Box3().setFromObject(plazaMesasObj!);
+    expect(boxPlazaMesas.max.z).toBeGreaterThan(maxZCafetin + 8.0);
+    expect(boxPlazaMesas.min.x).toBeLessThan(boxViceBase.min.x);
     const regInnovar = base.registros.find((r) => r.lugar.id === 'innovar')!;
-    const minZInnovar = new THREE.Box3().setFromObject(regInnovar.mallaBase).min.z;
-    for (const id of ['secretaria-general', 'aula-extension'] as const) {
-      const reg = base.registros.find((r) => r.lugar.id === id)!;
-      expect(new THREE.Box3().setFromObject(reg.mallaBase).max.z).toBeLessThan(minZInnovar - 6.0);
-    }
+    const boxInnovar = new THREE.Box3().setFromObject(regInnovar.mallaBase);
+    const regAulaExt = base.registros.find((r) => r.lugar.id === 'aula-extension')!;
+    const boxAulaExtBase = new THREE.Box3().setFromObject(regAulaExt.mallaBase);
+    expect(boxInnovar.min.z).toBeGreaterThan(boxAulaExtBase.max.z + 8.0);
+    expect(boxInnovar.min.x).toBeLessThan(boxAulaExtBase.max.x);
     let usaTejaSec = false;
     techoSec!.traverse((obj) => {
       if (obj instanceof THREE.Mesh && obj.material === mat.tejaSec) {

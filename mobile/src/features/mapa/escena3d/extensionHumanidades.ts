@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-import { COLOR_CAICO, METROS_POR_PISO, aMundo } from './constantes';
+import { COLOR_CAICO, ESCALA, METROS_POR_PISO, aMundo } from './constantes';
 import {
   crearArbolRealista,
   crearArbustoLowPoly,
@@ -113,6 +113,8 @@ export function construirExtensionHumanidades(
 ): THREE.Group {
   const grupo = new THREE.Group();
   grupo.name = 'ComplejoExtensionHumanidades';
+  // Desplazado +36 al este y +50 al sur para liberar el área exterior del Cafetín
+  grupo.position.set(36 * ESCALA, 0, 50 * ESCALA);
 
   const h1 = 3.85;
   const hTecho1 = 3.88;

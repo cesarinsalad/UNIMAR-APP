@@ -263,6 +263,7 @@ const QUEBRADA: readonly Punto[] = [
   [222, 550],
   [254, 635],
   [294, 756],
+  [315, 820],
 ];
 
 const CAMINERIAS: readonly [number, number, number, number][] = [
@@ -329,18 +330,18 @@ export const GEOJSON_ENTORNO: GeoJSON.FeatureCollection = {
   type: 'FeatureCollection',
   features: [
     // Terreno general del campus (abarca estacionamiento oeste → avenida este)
-    polyFeature(rectPts(-8, -10, 926, 756), { clase: 'terreno' }),
+    polyFeature(rectPts(-8, -10, 926, 820), { clase: 'terreno' }),
     // Corredor boscoso del Río El Valle y jardines frondosos
     polyFeature(ribbonPts(QUEBRADA, 42), { clase: 'bosque' }),
     polyFeature(rectPts(126, 14, 244, 468), { clase: 'cesped' }),
     polyFeature(rectPts(672, 294, 914, 628), { clase: 'cesped' }),
     // Gravilla continua del Estacionamiento Profesores hasta caminería de Caja y portal
     polyFeature(rectPts(712, 294, 896, 560), { clase: 'gravilla-estacionamiento' }),
-    polyFeature(rectPts(12, 436, 248, 728), { clase: 'bosque' }),
+    polyFeature(rectPts(12, 436, 248, 796), { clase: 'bosque' }),
     // Vialidad principal (Av. Concepción Mariño al este) y acceso oeste
     polyFeature(rectPts(-26, 254, 12, 302), { clase: 'acceso-tierra' }),
-    polyFeature(rectPts(922, -10, 932, 756), { clase: 'acera' }),
-    polyFeature(rectPts(932, -10, 998, 756), { clase: 'avenida' }),
+    polyFeature(rectPts(922, -10, 932, 820), { clase: 'acera' }),
+    polyFeature(rectPts(932, -10, 998, 820), { clase: 'avenida' }),
     polyFeature(rectPts(878, 338, 932, 416), { clase: 'avenida' }),
     // Bahías de parada de autobús en la Av. Concepción Mariño (foto dron)
     polyFeature(rectPts(924, 266, 944, 326), { clase: 'bahia-bus' }),
@@ -565,16 +566,16 @@ const PABELLONES: readonly Pabellon[] = [
   },
 
   // Franja sur
-  { rect: [307, 577, 380, 613], pisos: 2, estilo: 'colonial' },
-  { rect: [307, 613, 400, 650], pisos: 1, estilo: 'colonial' },
-  { rect: [404, 580, 448, 650], pisos: 1, estilo: 'colonial' },
+  { rect: [343, 627, 416, 663], pisos: 2, estilo: 'colonial' },
+  { rect: [343, 663, 436, 700], pisos: 1, estilo: 'colonial' },
+  { rect: [440, 630, 484, 700], pisos: 1, estilo: 'colonial' },
   {
     rect: [511, 577, 617, 635],
     pisos: 3,
     estilo: 'colonial',
     escalera: [617, 592, 624, 620],
   },
-  { rect: [452, 698, 567, 737], pisos: 2, estilo: 'colonial' },
+  { rect: [394, 740, 509, 779], pisos: 2, estilo: 'colonial' },
   { rect: [872, 532, 920, 637], pisos: 1, estilo: 'ceu' },
   { rect: [782, 637, 920, 684], pisos: 1, estilo: 'servicios-generales' },
 ];

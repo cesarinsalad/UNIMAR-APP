@@ -17,7 +17,7 @@ import type { Lugar, Punto } from '../types';
  * - A-05 y A-06 (2 pisos, una sobre la otra).
  */
 export const ANCHO_PLANO = 1024;
-export const ALTO_PLANO = 737;
+export const ALTO_PLANO = 800;
 
 /** Rectángulo [x1,y1]→[x2,y2] como polígono horario. */
 function rect(x1: number, y1: number, x2: number, y2: number): Punto[] {
@@ -192,9 +192,9 @@ export const LUGARES: readonly Lugar[] = [
   { id: 'lab-1', nombre: 'Lab. 1', tipo: 'LABORATORIO', codigos: ['L1'], poligono: rect(525, 433, 570, 466) },
   { id: 'lab-2', nombre: 'Lab. 2', tipo: 'LABORATORIO', codigos: ['L2'], poligono: rect(570, 433, 625, 466) },
   { id: 'a-17', nombre: 'A-17', tipo: 'AULA', codigos: ['A17'], poligono: rect(625, 433, 667, 466) },
-  { id: 'comedor', nombre: 'Comedor', tipo: 'COMIDA', referente: true, poligono: rect(264, 455, 330, 490) },
-  { id: 'banos-comedor', nombre: 'Baños', tipo: 'BANOS', poligono: rect(330, 455, 386, 490) },
-  { id: 'cafetin-sur', nombre: 'Cafetín', tipo: 'COMIDA', referente: true, poligono: rect(264, 490, 386, 559) },
+  { id: 'comedor', nombre: 'Comedor', tipo: 'COMIDA', referente: true, poligono: rect(264, 466, 316, 508) },
+  { id: 'banos-comedor', nombre: 'Baños', tipo: 'BANOS', poligono: rect(318, 466, 344, 508) },
+  { id: 'cafetin-sur', nombre: 'Cafetín', tipo: 'COMIDA', referente: true, poligono: rect(266, 508, 342, 558) },
   { id: 'a-07', nombre: 'A-07', tipo: 'AULA', codigos: ['A7'], poligono: rect(404, 482, 441, 520) },
   { id: 'a-08', nombre: 'A-08', tipo: 'AULA', codigos: ['A8'], poligono: rect(441, 482, 478, 520) },
   { id: 'a-09', nombre: 'A-09', tipo: 'AULA', codigos: ['A9'], poligono: rect(478, 482, 508, 520) },
@@ -286,18 +286,18 @@ export const LUGARES: readonly Lugar[] = [
     tipo: 'DEPORTES',
     pisos: 0,
     referente: true,
-    poligono: rect(119, 492, 189, 642),
+    poligono: rect(50, 514, 170, 694),
   },
-  { id: 'vicerrectorado-extension', nombre: 'Vicerrectorado de Extensión', rotulo: 'Vice. Ext.', tipo: 'ADMINISTRATIVO', pisos: 2, piso: 1, poligono: rect(307, 577, 345, 613) },
-  { id: 'decanato-humanidades', nombre: 'Decanato de Humanidades y Arte', rotulo: 'Dec. Hum.', tipo: 'ADMINISTRATIVO', pisos: 2, piso: 0, poligono: rect(345, 577, 380, 613) },
-  { id: 'recursos-humanos', nombre: 'Recursos Humanos', rotulo: 'RR. HH.', tipo: 'ADMINISTRATIVO', poligono: rect(307, 613, 355, 650) },
-  { id: 'secretaria-general', nombre: 'Secretaría General', rotulo: 'Secretaría', tipo: 'ADMINISTRATIVO', poligono: rect(355, 613, 400, 650) },
+  { id: 'vicerrectorado-extension', nombre: 'Vicerrectorado de Extensión', rotulo: 'Vice. Ext.', tipo: 'ADMINISTRATIVO', pisos: 2, piso: 1, poligono: rect(343, 627, 381, 663) },
+  { id: 'decanato-humanidades', nombre: 'Decanato de Humanidades y Arte', rotulo: 'Dec. Hum.', tipo: 'ADMINISTRATIVO', pisos: 2, piso: 0, poligono: rect(381, 627, 416, 663) },
+  { id: 'recursos-humanos', nombre: 'Recursos Humanos', rotulo: 'RR. HH.', tipo: 'ADMINISTRATIVO', poligono: rect(343, 663, 391, 700) },
+  { id: 'secretaria-general', nombre: 'Secretaría General', rotulo: 'Secretaría', tipo: 'ADMINISTRATIVO', poligono: rect(391, 663, 436, 700) },
   {
     id: 'aula-extension',
     nombre: 'Aula Extensión',
     tipo: 'SALA',
     referente: true,
-    poligono: rect(404, 580, 448, 650),
+    poligono: rect(440, 630, 484, 700),
   },
   { id: 'cst', nombre: 'CST', tipo: 'SERVICIOS', pisos: 3, poligono: rect(511, 577, 548, 606) },
   {
@@ -326,14 +326,14 @@ export const LUGARES: readonly Lugar[] = [
     referente: true,
     poligono: rect(548, 606, 617, 635),
   },
-  { id: 'innovar', nombre: 'Innovar', tipo: 'SERVICIOS', pisos: 2, poligono: rect(452, 698, 510, 720) },
-  { id: 'pev', nombre: 'PEV', tipo: 'SERVICIOS', pisos: 2, poligono: rect(510, 698, 567, 720) },
+  { id: 'innovar', nombre: 'Innovar', tipo: 'SERVICIOS', pisos: 2, poligono: rect(394, 740, 452, 762) },
+  { id: 'pev', nombre: 'PEV', tipo: 'SERVICIOS', pisos: 2, poligono: rect(452, 740, 509, 762) },
   {
     id: 'consejo-superior',
     nombre: 'Consejo Superior',
     tipo: 'ADMINISTRATIVO',
     pisos: 2,
-    poligono: rect(452, 720, 567, 737),
+    poligono: rect(394, 762, 509, 779),
   },
   {
     id: 'estacionamiento-estudiantes',

@@ -198,7 +198,7 @@ export function crearTexturaCruceEntrada(): THREE.CanvasTexture | null {
   return aCanvasTexture(c);
 }
 
-/** Cancha deportiva limpia en verde vibrante con líneas blancas reglamentarias. */
+/** Cancha exterior de básquet alargada en verde menta y marco/llaves rosa terracota (orientación N–S). */
 export function crearTexturaCancha(): THREE.CanvasTexture | null {
   const w = 256;
   const h = 512;
@@ -207,20 +207,97 @@ export function crearTexturaCancha(): THREE.CanvasTexture | null {
   const ctx = c.getContext('2d');
   if (!ctx) return null;
 
-  ctx.fillStyle = '#46A662';
+  ctx.fillStyle = '#CE928A';
   ctx.fillRect(0, 0, w, h);
+
+  const mx = 26;
+  const my = 34;
+  const cw = w - mx * 2;
+  const ch = h - my * 2;
+  ctx.fillStyle = '#8CBBA8';
+  ctx.fillRect(mx, my, cw, ch);
+
+  const keyW = cw * 0.36;
+  const keyH = 84;
+  ctx.fillStyle = '#CE928A';
+  ctx.fillRect((w - keyW) / 2, my, keyW, keyH);
+  ctx.fillRect((w - keyW) / 2, h - my - keyH, keyW, keyH);
+
   ctx.strokeStyle = '#FFFFFF';
-  ctx.lineWidth = 5;
-  ctx.strokeRect(18, 18, w - 36, h - 36);
+  ctx.lineWidth = 4;
+  ctx.strokeRect(mx, my, cw, ch);
+
   ctx.beginPath();
-  ctx.moveTo(18, h / 2);
-  ctx.lineTo(w - 18, h / 2);
+  ctx.moveTo(mx, h / 2);
+  ctx.lineTo(w - mx, h / 2);
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(w / 2, h / 2, 32, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.strokeRect((w - keyW) / 2, my, keyW, keyH);
+  ctx.strokeRect((w - keyW) / 2, h - my - keyH, keyW, keyH);
+
+  ctx.beginPath();
+  ctx.arc(w / 2, my + keyH, keyW * 0.36, 0, Math.PI);
   ctx.stroke();
   ctx.beginPath();
-  ctx.arc(w / 2, h / 2, 38, 0, Math.PI * 2);
+  ctx.arc(w / 2, h - my - keyH, keyW * 0.36, Math.PI, Math.PI * 2);
   ctx.stroke();
-  ctx.strokeRect(w * 0.28, 18, w * 0.44, 52);
-  ctx.strokeRect(w * 0.28, h - 70, w * 0.44, 52);
+
+  ctx.beginPath();
+  ctx.arc(w / 2, my + 22, cw * 0.4, 0.1 * Math.PI, 0.9 * Math.PI);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(w / 2, h - my - 22, cw * 0.4, 1.1 * Math.PI, 1.9 * Math.PI);
+  ctx.stroke();
+
+  return aCanvasTexture(c);
+}
+
+/** Gran cancha techada multideporte en verde petróleo oscuro (orientación N–S). */
+export function crearTexturaCanchaTechada(): THREE.CanvasTexture | null {
+  const w = 384;
+  const h = 512;
+  const c = crearCanvas(w, h);
+  if (!c) return null;
+  const ctx = c.getContext('2d');
+  if (!ctx) return null;
+
+  ctx.fillStyle = '#647074';
+  ctx.fillRect(0, 0, w, h);
+
+  const m = 26;
+  const cw = w - m * 2;
+  const ch = h - m * 2;
+  ctx.fillStyle = '#4B7A72';
+  ctx.fillRect(m, m, cw, ch);
+
+  ctx.strokeStyle = '#FFFFFF';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(m, m, cw, ch);
+
+  ctx.beginPath();
+  ctx.moveTo(m, h / 2);
+  ctx.lineTo(w - m, h / 2);
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(w / 2, h / 2, 42, 0, Math.PI * 2);
+  ctx.stroke();
+
+  const areaW = cw * 0.48;
+  const areaH = 58;
+  ctx.strokeRect((w - areaW) / 2, m, areaW, areaH);
+  ctx.strokeRect((w - areaW) / 2, h - m - areaH, areaW, areaH);
+
+  ctx.beginPath();
+  ctx.arc(w / 2, m + 20, cw * 0.34, 0.06 * Math.PI, 0.94 * Math.PI);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(w / 2, h - m - 20, cw * 0.34, 1.06 * Math.PI, 1.94 * Math.PI);
+  ctx.stroke();
 
   return aCanvasTexture(c);
 }
@@ -310,6 +387,53 @@ export function crearTexturaPisoAulaAbierta(): THREE.CanvasTexture | null {
       ctx.stroke();
     }
   }
+
+  return aCanvasTexture(c);
+}
+
+/** Muro frontal con bandas geométricas azules y celestes UNIMAR (Foto 4). */
+export function crearTexturaMuro25Aniversario(): THREE.CanvasTexture | null {
+  const w = 512;
+  const h = 220;
+  const c = crearCanvas(w, h);
+  if (!c) return null;
+  const ctx = c.getContext('2d');
+  if (!ctx) return null;
+
+  ctx.fillStyle = '#F3EFE6';
+  ctx.fillRect(0, 0, w, h);
+
+  // Bandas laterales de mosaico triangular en azules y celestes UNIMAR
+  const paleta = ['#154B7A', '#2B79A8', '#6CB2CE', '#D7EBF3'];
+  const drawMosaicSide = (xInicio: number, ancho: number) => {
+    const cols = 3;
+    const rows = 5;
+    const cw = ancho / cols;
+    const rh = h / rows;
+    for (let r = 0; r < rows; r++) {
+      for (let col = 0; col < cols; col++) {
+        const px = xInicio + col * cw;
+        const py = r * rh;
+        ctx.fillStyle = paleta[(r + col) % paleta.length]!;
+        ctx.beginPath();
+        ctx.moveTo(px, py);
+        ctx.lineTo(px + cw, py);
+        ctx.lineTo(px, py + rh);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = paleta[(r + col + 2) % paleta.length]!;
+        ctx.beginPath();
+        ctx.moveTo(px + cw, py);
+        ctx.lineTo(px + cw, py + rh);
+        ctx.lineTo(px, py + rh);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+  };
+  drawMosaicSide(0, 82);
+  drawMosaicSide(w - 82, 82);
 
   return aCanvasTexture(c);
 }
