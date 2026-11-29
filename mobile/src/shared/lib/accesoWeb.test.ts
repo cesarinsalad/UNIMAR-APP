@@ -65,6 +65,8 @@ describe('evaluarAccesoWeb', () => {
       expect(evaluarAccesoWeb('/comunicados', rol)).toBe('bloquear');
       expect(evaluarAccesoWeb('/gestion', rol)).toBe('bloquear');
       expect(evaluarAccesoWeb('/admin', rol)).toBe('bloquear');
+      expect(evaluarAccesoWeb('/mapa', rol)).toBe('bloquear');
+      expect(evaluarAccesoWeb('/mapa?aula=A21', rol)).toBe('bloquear');
     },
   );
 
@@ -77,6 +79,7 @@ describe('evaluarAccesoWeb', () => {
     expect(evaluarAccesoWeb('/gestion', 'ADMIN_SISTEMA')).toBe('irAdmin');
     expect(evaluarAccesoWeb('/notificaciones', 'ADMIN_SISTEMA')).toBe('irAdmin');
     expect(evaluarAccesoWeb('/administrar', 'ADMIN_SISTEMA')).toBe('irAdmin');
+    expect(evaluarAccesoWeb('/mapa', 'ADMIN_SISTEMA')).toBe('irAdmin');
   });
 
   it('staff: fuera de gestión/notificaciones → irGestion (incluidas / y /admin)', () => {
@@ -84,6 +87,9 @@ describe('evaluarAccesoWeb', () => {
     expect(evaluarAccesoWeb('/academico/pensum', 'ADMIN')).toBe('irGestion');
     expect(evaluarAccesoWeb('/admin', 'ADMIN')).toBe('irGestion');
     expect(evaluarAccesoWeb('/admin', 'COMUNICADOR')).toBe('irGestion');
+    // El mapa es solo móvil: ni el acceso directo por URL pasa en web.
+    expect(evaluarAccesoWeb('/mapa', 'ADMIN')).toBe('irGestion');
+    expect(evaluarAccesoWeb('/mapa?aula=A21', 'COMUNICADOR')).toBe('irGestion');
   });
 
   it('staff: consola, flujo editorial y notificaciones pasan', () => {
