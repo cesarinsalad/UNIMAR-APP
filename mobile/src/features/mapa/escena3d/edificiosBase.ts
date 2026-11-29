@@ -31,10 +31,7 @@ interface PabellonBase {
 }
 
 /** Pabellones restantes (Sectores 2–8) en estilo low-poly cálido. */
-const PABELLONES_BASE: readonly PabellonBase[] = [
-  { rect: [525, 400, 667, 466], pisos: 1, emblematico: true },
-  // Franja sur: bloques restantes aún sin modelado propio
-];
+const PABELLONES_BASE: readonly PabellonBase[] = [];
 
 const QUEBRADA: readonly Punto[] = [
   [158, -10],
@@ -267,6 +264,20 @@ const POLIGONO_MURO_GALERIA: Readonly<Record<string, readonly Punto[]>> = {
     [580, 536],
     [525, 536],
   ],
+  'lab-1': [
+    [532, 433],
+    [570, 433],
+    [570, 466],
+    [532, 466],
+  ],
+  'sala-juicios': [
+    [525, 400],
+    [570, 400],
+    [570, 433],
+    [532, 433],
+    [532, 412],
+    [525, 412],
+  ],
 };
 
 const ALTURA_MURO_PERSONALIZADA: Readonly<Record<string, number>> = {
@@ -315,6 +326,12 @@ const ALTURA_MURO_PERSONALIZADA: Readonly<Record<string, number>> = {
   'a-19': 3.55,
   'decanato-estudios-generales': 3.55,
   'decanato-ingenieria': 3.55,
+  'sala-juicios': 3.65,
+  'a-15': 3.65,
+  'a-16': 3.65,
+  'lab-1': 6.95,
+  'lab-2': 3.65,
+  'a-17': 3.65,
 };
 
 const COLOR_MURO_PERSONALIZADO: Readonly<Record<string, string>> = {

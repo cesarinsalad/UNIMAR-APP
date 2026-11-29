@@ -8,6 +8,7 @@ import { construirBibliotecaRectorado } from './bibliotecaRectorado';
 import { construirBloqueA01 } from './bloqueA01';
 import { construirBloqueA24 } from './bloqueA24';
 import { construirBloqueA30 } from './bloqueA30';
+import { construirBloqueEmblematico } from './bloqueEmblematico';
 import { construirBloqueLabs356 } from './bloqueLabs356';
 import { construirBloqueSalaConf1 } from './bloqueSalaConf1';
 import { construirBloqueVicerrectorado } from './bloqueVicerrectorado';
@@ -262,6 +263,7 @@ describe('motor 3D Three.js offline', () => {
     const bloqueLabs356 = construirBloqueLabs356(mat, (o) => techos.push(o));
     const bloqueSalaConf1 = construirBloqueSalaConf1(mat, (o) => techos.push(o));
     const bloqueVicerrectorado = construirBloqueVicerrectorado(mat, (o) => techos.push(o));
+    const bloqueEmblematico = construirBloqueEmblematico(mat, (o) => techos.push(o));
 
     expect(base.registros).toHaveLength(LUGARES.length);
     expect(base.mallasInteractivas).toHaveLength(LUGARES.length);
@@ -284,6 +286,26 @@ describe('motor 3D Three.js offline', () => {
     expect(verificarGeometriaFinita(bloqueLabs356)).toBeGreaterThan(100);
     expect(verificarGeometriaFinita(bloqueSalaConf1)).toBeGreaterThan(100);
     expect(verificarGeometriaFinita(bloqueVicerrectorado)).toBeGreaterThan(150);
+    expect(verificarGeometriaFinita(bloqueEmblematico)).toBeGreaterThan(120);
+
+    // Pabellón Emblemático (Sala de Juicios, A-15..17, Labs 1-2): vitral icónico y ramada sur
+    bloqueEmblematico.updateMatrixWorld(true);
+    const techoEmb = bloqueEmblematico.getObjectByName('techo-emblematico');
+    const vitralEmb = bloqueEmblematico.getObjectByName('vitral-sala-juicios');
+    const fachadaEmb = bloqueEmblematico.getObjectByName('fachada-emblematico');
+    const porticoEmb = bloqueEmblematico.getObjectByName('portico-oeste-emblematico');
+    const ramadaEmb = bloqueEmblematico.getObjectByName('ramada-a17-a18');
+    const entornoEmb = bloqueEmblematico.getObjectByName('entorno-emblematico');
+    expect(techoEmb).toBeDefined();
+    expect(techos).toContain(techoEmb);
+    expect(vitralEmb).toBeDefined();
+    expect(fachadaEmb).toBeDefined();
+    expect(porticoEmb).toBeDefined();
+    expect(ramadaEmb).toBeDefined();
+    expect(entornoEmb).toBeDefined();
+    expect(new THREE.Box3().setFromObject(techoEmb!).max.y).toBeGreaterThan(7.8);
+    const regLab1 = base.registros.find((r) => r.lugar.id === 'lab-1')!;
+    expect(new THREE.Box3().setFromObject(regLab1.mallaBase).max.y).toBeGreaterThan(6.5);
 
     // Bloque Vicerrectorado Académico: núcleo de 2 pisos y anexos coloniales de 1 piso
     bloqueVicerrectorado.updateMatrixWorld(true);

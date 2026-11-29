@@ -32,6 +32,7 @@ import { construirBibliotecaRectorado } from './bibliotecaRectorado';
 import { construirBloqueA01 } from './bloqueA01';
 import { construirBloqueA24 } from './bloqueA24';
 import { construirBloqueA30 } from './bloqueA30';
+import { construirBloqueEmblematico } from './bloqueEmblematico';
 import { construirBloqueLabs356 } from './bloqueLabs356';
 import { construirBloqueSalaConf1 } from './bloqueSalaConf1';
 import { construirBloqueVicerrectorado } from './bloqueVicerrectorado';
@@ -206,6 +207,7 @@ export function montarMapa3D(
   const bloqueLabs356 = construirBloqueLabs356(materiales, registrarTecho);
   const bloqueSalaConf1 = construirBloqueSalaConf1(materiales, registrarTecho);
   const bloqueVicerrectorado = construirBloqueVicerrectorado(materiales, registrarTecho);
+  const bloqueEmblematico = construirBloqueEmblematico(materiales, registrarTecho);
   escena.add(
     base.grupo,
     sector1,
@@ -224,6 +226,7 @@ export function montarMapa3D(
     bloqueLabs356,
     bloqueSalaConf1,
     bloqueVicerrectorado,
+    bloqueEmblematico,
   );
 
   const registrosPorId = new Map<string, RegistroLugarMesh>();
