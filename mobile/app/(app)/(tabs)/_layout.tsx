@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 import {
   Platform,
-  Pressable,
   StyleSheet,
   View,
   type StyleProp,
@@ -20,6 +19,7 @@ import {
 import { usePermisos } from '@/features/identidad/hooks/usePermisos';
 import { esTabVisiblePorRol } from '@/features/identidad/tabs-por-rol';
 import { colors, elevation, radius, spacing } from '@/shared/ui/theme';
+import { PressableScale } from '@/shared/ui/PressableScale';
 import { ThemedText } from '@/shared/ui/ThemedText';
 
 /** Contrato mínimo que consume el bar (evita deep-imports de internals). */
@@ -73,14 +73,14 @@ function TabBarFlotante({ state, descriptors, navigation }: TabBarProps) {
         const color = activo ? colors.brand.primary : colors.text.primary;
         const titulo = options?.title ?? route.name;
         return (
-          <Pressable
+          <PressableScale
             key={route.key}
             accessibilityRole="tab"
             accessibilityState={{ selected: activo }}
             accessibilityLabel={titulo}
-            android_ripple={{ color: colors.brand.surfaceBlue }}
             onPress={() => navigation.dispatch({ type: 'JUMP_TO', payload: { name: route.name } })}
-            style={styles.item}>
+            containerStyle={styles.item}
+            style={styles.contenidoItem}>
             {options?.tabBarIcon?.({ focused: activo, color, size: 22 })}
             <ThemedText
               variant="caption"
@@ -90,7 +90,7 @@ function TabBarFlotante({ state, descriptors, navigation }: TabBarProps) {
               style={{ color }}>
               {titulo}
             </ThemedText>
-          </Pressable>
+          </PressableScale>
         );
       })}
     </View>
@@ -198,6 +198,9 @@ const styles = StyleSheet.create({
     ...elevation.md,
   },
   item: {
+    flex: 1,
+  },
+  contenidoItem: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
