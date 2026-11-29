@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 import type { Punto } from '../types';
-import { COLOR_CAICO, COLOR_GRAVILLA, aMundo } from './constantes';
+import { COLOR_GRAVILLA, aMundo } from './constantes';
 import {
   crearArbolRealista,
   crearArbustoLowPoly,
@@ -273,10 +273,9 @@ export function construirCafetinComedor(
   const piedraOscuraMat = new THREE.MeshLambertMaterial({ color: '#6E5A43' });
   const gravillaAzulMat = new THREE.MeshLambertMaterial({ color: '#2D6FA8' });
   const tarimaVerdeMat = new THREE.MeshLambertMaterial({ color: '#4F8A63' });
-  const concretoPisoMat = new THREE.MeshLambertMaterial({ color: '#DFD6C3' });
+  const concretoPisoMat = mat.pavimento;
   const farolFocoMat = new THREE.MeshLambertMaterial({ color: '#FFF7D6' });
   const trinitariaMat = new THREE.MeshLambertMaterial({ color: '#C42D7A' });
-  const caicoMat = new THREE.MeshLambertMaterial({ color: COLOR_CAICO });
   const arbustoRojizoMat = new THREE.MeshLambertMaterial({ color: '#6E2D38' });
   const pajaChuruataMat = new THREE.MeshLambertMaterial({ color: '#7D6340' });
   const pajaOscuraMat = new THREE.MeshLambertMaterial({ color: '#5F4A2F' });
@@ -618,10 +617,10 @@ export function construirCafetinComedor(
       concretoPisoMat,
     ),
     // Franjas transversales de ladrillo/caico sobre las aceras de acceso
-    crearCajaPlanta(345.0, 524, 346.2, 542, 0.05, 0.008, caicoMat),
-    crearCajaPlanta(350.0, 524, 351.2, 542, 0.05, 0.008, caicoMat),
-    crearCajaPlanta(348.5, 546, 350.0, 559, 0.05, 0.008, caicoMat),
-    crearCajaPlanta(381.0, 545, 382.2, 560, 0.05, 0.008, caicoMat),
+    crearCajaPlanta(345.0, 524, 346.2, 542, 0.05, 0.008, mat.junta),
+    crearCajaPlanta(350.0, 524, 351.2, 542, 0.05, 0.008, mat.junta),
+    crearCajaPlanta(348.5, 546, 350.0, 559, 0.05, 0.008, mat.junta),
+    crearCajaPlanta(381.0, 545, 382.2, 560, 0.05, 0.008, mat.junta),
     // Isla ajardinada redondeada con borde de grama y cama interior de gravilla
     crearExtrusionPoligono(
       [

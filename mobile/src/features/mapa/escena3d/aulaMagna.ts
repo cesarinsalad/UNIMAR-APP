@@ -42,7 +42,7 @@ export function construirAulaMagna(mat: MaterialesSector1): THREE.Group {
   grupo.name = 'JardinAulaMagna';
 
   const cespedMat = new THREE.MeshStandardMaterial({ color: '#78BE55', roughness: 0.9 });
-  const concretoClaroMat = new THREE.MeshStandardMaterial({ color: '#E8E3D8', roughness: 0.84 });
+  const concretoClaroMat = mat.pavimento;
   const remateMuroMat = new THREE.MeshStandardMaterial({ color: '#F3EFE6', roughness: 0.82 });
   const cajetinBaseMat = new THREE.MeshStandardMaterial({ color: '#8C97A2', roughness: 0.78 });
   const cajetinTapaMat = new THREE.MeshStandardMaterial({ color: '#5D8AA8', roughness: 0.7 });

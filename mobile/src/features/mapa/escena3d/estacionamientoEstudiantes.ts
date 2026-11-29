@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-import { COLOR_AMARILLO_VIAL, COLOR_CAICO, COLOR_GRAVILLA, aMundo } from './constantes';
+import { COLOR_AMARILLO_VIAL, COLOR_GRAVILLA, aMundo } from './constantes';
 import {
   crearArbolRealista,
   crearBarraEntre,
@@ -59,11 +59,10 @@ export function construirEstacionamientoEstudiantes(
   const grupo = new THREE.Group();
   grupo.name = 'EstacionamientoEstudiantes';
 
-  const concretoMat = new THREE.MeshStandardMaterial({ color: '#EAE3D3', roughness: 0.84 });
+  const concretoMat = mat.pavimento;
   const gravillaMat = new THREE.MeshStandardMaterial({ color: COLOR_GRAVILLA, roughness: 0.9 });
   const loteMat = new THREE.MeshStandardMaterial({ color: '#B5946D', roughness: 0.94 });
   const tierraMat = new THREE.MeshStandardMaterial({ color: '#7D5E43', roughness: 0.92 });
-  const caicoMat = new THREE.MeshStandardMaterial({ color: COLOR_CAICO, roughness: 0.82 });
   const brocalAmarilloMat = new THREE.MeshStandardMaterial({ color: COLOR_AMARILLO_VIAL, roughness: 0.72 });
   const blancoMarcaMat = new THREE.MeshStandardMaterial({ color: '#FFFFFF', roughness: 0.7 });
   const rojoTalanqueraMat = new THREE.MeshStandardMaterial({ color: '#E0433E', roughness: 0.55 });
@@ -120,7 +119,7 @@ export function construirEstacionamientoEstudiantes(
     crearBarraEntre([lx1, 0.14, lz1], [lx1, 0.14, lz2], 0.24, mat.tronco, true),
   );
   for (let x = 4; x <= 184; x += 12) {
-    sendero.add(crearCajaPlanta(x - 0.4, 496, x + 0.4, 508, 0.05, 0.012, caicoMat));
+    sendero.add(crearCajaPlanta(x - 0.4, 496, x + 0.4, 508, 0.05, 0.012, mat.junta));
   }
   grupo.add(sendero);
 
@@ -223,7 +222,7 @@ export function construirEstacionamientoEstudiantes(
     crearCajaPlanta(-116, 495.2, -115, 508.8, 0.035, 0.145, brocalAmarilloMat),
   );
   for (let x = -108; x <= -28; x += 16) {
-    lote.add(crearCajaPlanta(x - 0.4, 496.2, x + 0.4, 507.8, 0.16, 0.012, caicoMat));
+    lote.add(crearCajaPlanta(x - 0.4, 496.2, x + 0.4, 507.8, 0.16, 0.012, mat.junta));
   }
 
   // Vehículos estacionados en dirección de las flechas hacia el camellón central

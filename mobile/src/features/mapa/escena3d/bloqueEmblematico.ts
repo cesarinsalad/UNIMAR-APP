@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-import { COLOR_CAICO, COLOR_GRAVILLA, aMundo } from './constantes';
+import { COLOR_GRAVILLA, aMundo } from './constantes';
 import {
   crearArbolRealista,
   crearArbustoLowPoly,
@@ -208,8 +208,7 @@ export function construirBloqueEmblematico(
   const grupo = new THREE.Group();
   grupo.name = 'BloqueEmblematico';
 
-  const concretoClaroMat = new THREE.MeshLambertMaterial({ color: '#DFD6C3' });
-  const caicoMat = new THREE.MeshLambertMaterial({ color: COLOR_CAICO });
+  const concretoClaroMat = mat.pavimento;
   const gravillaMat = new THREE.MeshLambertMaterial({ color: COLOR_GRAVILLA });
   const tierraMat = new THREE.MeshLambertMaterial({ color: '#9E7C57' });
   const cespedMat = new THREE.MeshLambertMaterial({ color: '#6E9450' });
@@ -597,7 +596,7 @@ export function construirBloqueEmblematico(
   );
   agregarVentanaColonial(porticoOeste, 'S', 466, 536, 543, 4.65, 1.8, mat.vidrio, mat.hierro, mat.madera);
   for (let cy = 404; cy <= 470; cy += 11) {
-    porticoOeste.add(crearCajaPlanta(509, cy - 0.35, 522, cy + 0.35, 0.05, 0.01, caicoMat));
+    porticoOeste.add(crearCajaPlanta(509, cy - 0.35, 522, cy + 0.35, 0.05, 0.01, mat.junta));
   }
   for (const [px, py, seed] of [
     [522, 470, 51],
@@ -707,7 +706,7 @@ export function construirBloqueEmblematico(
     crearArbustoConico(670, 408, 0.65, 1.95, tuyaVerdeMat, mat.tronco),
   );
   for (let cy = 402; cy <= 478; cy += 8) {
-    entorno.add(crearCajaPlanta(673, cy - 0.35, 684, cy + 0.35, 0.05, 0.01, caicoMat));
+    entorno.add(crearCajaPlanta(673, cy - 0.35, 684, cy + 0.35, 0.05, 0.01, mat.junta));
   }
 
   // Papelera cilíndrica negra en `(676.5, 465.5)`

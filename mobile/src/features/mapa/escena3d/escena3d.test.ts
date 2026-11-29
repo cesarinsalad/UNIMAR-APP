@@ -15,6 +15,7 @@ import { construirBloqueSalaConf1 } from './bloqueSalaConf1';
 import { construirBloqueVicerrectorado } from './bloqueVicerrectorado';
 import { construirCafetinComedor } from './cafetinComedor';
 import { construirCafetinEste } from './cafetinEste';
+import { crearMaterialesPeatonales, unirCaminerias } from './caminerias';
 import { construirCopiadoBanos } from './copiadoBanos';
 import {
   ANCLA_ENTRADA,
@@ -43,6 +44,7 @@ import {
   crearArbustoLowPoly,
   crearBancaParque,
   crearBandera,
+  crearCajaPlanta,
   crearExtrusionPoligono,
   crearMuroConTeja,
   crearMuroRejaEnX,
@@ -56,6 +58,7 @@ import { VISOR_MAPA_3D_HTML } from './visor.generated';
 
 function materialesDummy(): MaterialesSector1 {
   return {
+    ...crearMaterialesPeatonales(),
     estuco: new THREE.MeshStandardMaterial({ color: COLOR_ESTUCO }),
     zocalo: new THREE.MeshStandardMaterial({ color: COLOR_ZOCALO_UNIMAR }),
     tejaHito: new THREE.MeshStandardMaterial({ color: COLOR_TEJA_HITO, flatShading: true }),
@@ -93,6 +96,30 @@ function verificarGeometriaFinita(obj: THREE.Object3D): number {
 }
 
 describe('motor 3D Three.js offline', () => {
+  it('une los caminos en sus coordenadas finales y conserva el relieve del acceso', () => {
+    const escena = new THREE.Scene();
+    const { pavimento } = crearMaterialesPeatonales();
+    const sector = new THREE.Group();
+    sector.position.x = 3;
+    escena.add(sector);
+    sector.add(crearCajaPlanta(567, 298, 702, 314, 0, 0.05, pavimento));
+    escena.add(crearCajaPlanta(567, 102, 587, 312, 0, 0.05, pavimento));
+    const escalon = crearCajaPlanta(605, 315, 620, 319, 0, 0.18, pavimento);
+    sector.add(escalon);
+    const red = unirCaminerias(escena, pavimento);
+    escena.updateMatrixWorld(true);
+    const cruces = (x: number, y: number) => {
+      const [wx, wz] = aMundo(x, y);
+      const rayo = new THREE.Raycaster(new THREE.Vector3(wx, 2, wz), new THREE.Vector3(0, -1, 0));
+      return rayo.intersectObject(red).length;
+    };
+    expect(cruces(581, 305)).toBe(1); // cruce compartido
+    expect(cruces(710, 305)).toBe(1); // extremo desplazado
+    expect(cruces(669, 319)).toBe(0); // jardín contiguo
+    expect(cruces(356, 393)).toBe(1); // diagonal de Biblioteca
+    expect(sector.children).toEqual([escalon]);
+  });
+
   it('aMundo centra en [0, 0] y orienta +X Este y +Z Sur', () => {
     const [cx, cz] = aMundo(512, 368.5);
     expect(cx).toBeCloseTo(0);
@@ -842,7 +869,9 @@ describe('motor 3D Three.js offline', () => {
 
   it('VISOR_MAPA_3D_HTML es 100 % offline, válido y sin </script> sin escapar', () => {
     expect(VISOR_MAPA_3D_HTML).toContain('<!DOCTYPE html>');
-    const urls = VISOR_MAPA_3D_HTML.match(/https?:\/\/[^\s"'`)\\]+/gi) ?? [];
+    // Los enlaces del aviso legal de esbuild son comentarios, no recursos remotos.
+    const ejecutable = VISOR_MAPA_3D_HTML.replace(/\/\*! Bundled license information:[\s\S]*?\*\//g, '');
+    const urls = ejecutable.match(/https?:\/\/[^\s"'`)\\]+/gi) ?? [];
     const urlsExternas = urls.filter((u) => !u.startsWith('http://www.w3.org/'));
     expect(urlsExternas).toEqual([]);
     const inicioScript = VISOR_MAPA_3D_HTML.indexOf('<script>');

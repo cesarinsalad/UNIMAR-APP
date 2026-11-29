@@ -145,7 +145,7 @@ export function construirCopiadoBanos(
     side: THREE.DoubleSide,
   });
   const caicoMat = new THREE.MeshStandardMaterial({ color: COLOR_CAICO, roughness: 0.8 });
-  const concretoMat = new THREE.MeshStandardMaterial({ color: '#F4EFE4', roughness: 0.82 });
+  const concretoMat = mat.pavimento;
   const tierraMat = new THREE.MeshStandardMaterial({ color: '#7A5B40', roughness: 0.92 });
   const cespedJardinMat = new THREE.MeshStandardMaterial({ color: '#7FC160', roughness: 0.88 });
   const verdeSalidaMat = new THREE.MeshStandardMaterial({ color: '#22A852', roughness: 0.55 });
@@ -155,18 +155,6 @@ export function construirCopiadoBanos(
     new THREE.MeshStandardMaterial({ color: '#7E786E', roughness: 0.88, flatShading: true }),
     new THREE.MeshStandardMaterial({ color: '#9A9387', roughness: 0.86, flatShading: true }),
   ] as const;
-
-  // ── 1. Juntas de caico en caminería oeste (frente a Baños) y sur (Copiado) ─
-  grupo.add(
-    crearCajaPlanta(456, 232, 472, 233.4, 0.01, 0.05, caicoMat),
-    crearCajaPlanta(500, 300, 572, 301.5, 0.01, 0.05, caicoMat),
-  );
-  for (let y = 236; y <= 296; y += 20) {
-    grupo.add(crearCajaPlanta(456, y, 473, y + 1.4, 0.01, 0.05, caicoMat));
-  }
-  for (let x = 504; x <= 566; x += 22) {
-    grupo.add(crearCajaPlanta(x, 300, x + 1.5, 312, 0.01, 0.05, caicoMat));
-  }
 
   // ── 2. Centro de Copiado más estrecho (506..563, 254..290, muro 3.45 m) ─
   const techoCopiado = new THREE.Group();

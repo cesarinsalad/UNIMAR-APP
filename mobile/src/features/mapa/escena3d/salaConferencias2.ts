@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-import { COLOR_CAICO, COLOR_GRAVILLA, ESCALA, aMundo } from './constantes';
+import { COLOR_GRAVILLA, ESCALA, aMundo } from './constantes';
 import {
   crearArbolRealista,
   crearArbustoLowPoly,
@@ -151,9 +151,8 @@ export function construirSalaConferencias2(
   const h1 = 4.0;
   const h2 = 8.0;
 
-  const concretoMat = new THREE.MeshLambertMaterial({ color: '#DDD5C5' });
+  const concretoMat = mat.pavimento;
   const gravillaMat = new THREE.MeshLambertMaterial({ color: COLOR_GRAVILLA });
-  const caicoMat = new THREE.MeshLambertMaterial({ color: COLOR_CAICO });
   const cieloTerracotaMat = new THREE.MeshLambertMaterial({ color: '#A85A3B' });
   const metalOscuroMat = new THREE.MeshLambertMaterial({ color: '#23282E' });
   const mesaOscuraMat = new THREE.MeshLambertMaterial({ color: '#24272B' });
@@ -203,8 +202,8 @@ export function construirSalaConferencias2(
   // Piso de concreto con líneas de caico + losa blanca de entrepiso (abierta en hueco de escalera 377.5..390.5, 49.5..54.5)
   galeriaGrupo.add(
     crearCajaPlanta(292, 50, 390.4, 60.2, 0, 0.14, concretoMat),
-    crearCajaPlanta(292, 58.6, 390, 59.2, 0.14, 0.012, caicoMat),
-    crearCajaPlanta(292, 57.2, 390, 57.6, 0.14, 0.012, caicoMat),
+    crearCajaPlanta(292, 58.6, 390, 59.2, 0.14, 0.012, mat.junta),
+    crearCajaPlanta(292, 57.2, 390, 57.6, 0.14, 0.012, mat.junta),
     crearCajaPlanta(292, 54.5, 390.5, 60.4, 3.82, 0.32, mat.estuco),
     crearCajaPlanta(292, 49.5, 377.5, 54.5, 3.82, 0.32, mat.estuco),
   );
@@ -494,9 +493,9 @@ export function construirSalaConferencias2(
     crearCajaPlanta(252, 67.5, 262, 70, 0, 0.12, concretoMat),
     // Pasillo trasero con franjas de caico y vegetación posterior
     crearCajaPlanta(254, 34, 273, 70, 0, 0.05, concretoMat),
-    crearCajaPlanta(254, 41.5, 273, 42.5, 0.05, 0.008, caicoMat),
-    crearCajaPlanta(254, 51.5, 273, 52.5, 0.05, 0.008, caicoMat),
-    crearCajaPlanta(254, 61.5, 273, 62.5, 0.05, 0.008, caicoMat),
+    crearCajaPlanta(254, 41.5, 273, 42.5, 0.05, 0.008, mat.junta),
+    crearCajaPlanta(254, 51.5, 273, 52.5, 0.05, 0.008, mat.junta),
+    crearCajaPlanta(254, 61.5, 273, 62.5, 0.05, 0.008, mat.junta),
     crearArbustoLowPoly(240, 63, 2.0, mat.copaOscura),
     crearArbustoLowPoly(247, 64, 1.8, mat.copaClara),
     crearArbolRealista(246, 58, 8.5, 'palmera', 130, mat),

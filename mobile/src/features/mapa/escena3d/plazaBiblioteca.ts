@@ -1,12 +1,11 @@
 import * as THREE from 'three';
 
-import { COLOR_CAICO, aMundo } from './constantes';
+import { aMundo } from './constantes';
 import {
   crearArbolRealista,
   crearArbustoLowPoly,
   crearBarraEntre,
   crearCajaPlanta,
-  crearExtrusionPoligono,
   crearPiedraLowPoly,
 } from './primitivas';
 import type { MaterialesSector1 } from './sector1';
@@ -64,10 +63,8 @@ export function construirPlazaBiblioteca(mat: MaterialesSector1): THREE.Group {
   const grupo = new THREE.Group();
   grupo.name = 'PlazaBiblioteca';
 
-  const gravillaMat = new THREE.MeshStandardMaterial({ color: '#DDDCD6', roughness: 0.92 });
+  const gravillaMat = new THREE.MeshStandardMaterial({ color: '#CEC5B3', roughness: 0.92 });
   const tierraMat = new THREE.MeshStandardMaterial({ color: '#7A5B40', roughness: 0.92 });
-  const caminoMat = new THREE.MeshStandardMaterial({ color: '#E5DEC9', roughness: 0.84 });
-  const caicoMat = new THREE.MeshStandardMaterial({ color: COLOR_CAICO, roughness: 0.82 });
   const esculturaAmarillaMat = new THREE.MeshStandardMaterial({
     color: '#CFA92D',
     roughness: 0.62,
@@ -117,55 +114,10 @@ export function construirPlazaBiblioteca(mat: MaterialesSector1): THREE.Group {
 
   caminos.add(
     // Explanada principal de gravilla + claros abiertos por el recorte de Serv. Comunitario
-    crearCajaPlanta(266, 340, 388, 446, 0, 0.045, gravillaMat),
-    crearCajaPlanta(266, 318, 318, 342, 0, 0.045, gravillaMat),
-    crearCajaPlanta(318, 338, 346, 342, 0, 0.045, gravillaMat),
-    // Camino amarillo sur (`y ≈ 442..450`)
-    crearExtrusionPoligono(
-      [
-        [264, 456],
-        [264, 448],
-        [302, 441],
-        [392, 444],
-        [392, 452],
-        [302, 449],
-      ],
-      0.045,
-      0.023,
-      caminoMat,
-    ),
-    // Camino amarillo diagonal hacia el noreste (Foto 1)
-    crearExtrusionPoligono(
-      [
-        [264, 450],
-        [264, 441],
-        [312, 415],
-        [356, 389],
-        [392, 378],
-        [392, 387],
-        [360, 397],
-        [316, 423],
-      ],
-      0.045,
-      0.027,
-      caminoMat,
-    ),
+    crearCajaPlanta(266, 340, 388, 446, 0, 0.03, gravillaMat),
+    crearCajaPlanta(266, 318, 318, 340, 0, 0.03, gravillaMat),
+    crearCajaPlanta(318, 338, 346, 340, 0, 0.03, gravillaMat),
   );
-
-  for (const cx of [282, 312, 344, 376]) {
-    caminos.add(crearCajaPlanta(cx - 0.35, 442, cx + 0.35, 451, 0.068, 0.008, caicoMat));
-  }
-
-  for (let i = 0; i < 7; i++) {
-    const t = (i + 0.5) / 7;
-    const cx = 270 + t * 116;
-    const cy = 442 - t * 58;
-    const [wx, wz] = aMundo(cx, cy);
-    const junta = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.015, 2.35), caicoMat);
-    junta.position.set(wx, 0.072, wz);
-    junta.rotation.y = 0.46;
-    caminos.add(junta);
-  }
   grupo.add(caminos);
 
   // =========================================================================

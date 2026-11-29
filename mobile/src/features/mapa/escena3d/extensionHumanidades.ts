@@ -120,7 +120,7 @@ export function construirExtensionHumanidades(
   const hTecho1 = 3.88;
   const h2 = METROS_POR_PISO * 2; // 8.4 m
 
-  const concretoMat = new THREE.MeshLambertMaterial({ color: '#CFC4AE' });
+  const concretoMat = mat.pavimento;
   const caicoMat = new THREE.MeshLambertMaterial({ color: COLOR_CAICO });
   const mosaicoMat = new THREE.MeshLambertMaterial({ color: '#A59E92' });
   const sofitoBlancoMat = new THREE.MeshLambertMaterial({ color: '#F2EFE6' });
@@ -382,8 +382,8 @@ export function construirExtensionHumanidades(
   // Piso exterior del patio en concreto beige con líneas de junta en caico
   patioGrupo.add(
     crearCajaPlanta(378, 572, 406, 626, 0, 0.04, concretoMat),
-    crearCajaPlanta(378.5, 572, 405.5, 572.7, 0.04, 0.025, caicoMat),
-    crearCajaPlanta(378.5, 594, 405.5, 594.7, 0.04, 0.025, caicoMat),
+    crearCajaPlanta(378.5, 572, 405.5, 572.7, 0.04, 0.025, mat.junta),
+    crearCajaPlanta(378.5, 594, 405.5, 594.7, 0.04, 0.025, mat.junta),
     // Mosaico rectangular central de piedra gris + detalle cuadrado azul en el centro (fotos 1 y 3)
     crearCajaPlanta(383.5, 597, 400.5, 616, 0.04, 0.035, caicoMat),
     crearCajaPlanta(384.3, 597.8, 399.7, 615.2, 0.06, 0.03, mosaicoMat),

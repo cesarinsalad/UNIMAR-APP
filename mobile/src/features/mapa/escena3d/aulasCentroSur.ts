@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-import { COLOR_CAICO, COLOR_GRAVILLA, aMundo } from './constantes';
+import { COLOR_GRAVILLA, aMundo } from './constantes';
 import {
   crearArbolRealista,
   crearArbustoLowPoly,
@@ -197,9 +197,8 @@ export function construirAulasCentroSur(
 
   const hMuro = 3.65;
 
-  const concretoMat = new THREE.MeshLambertMaterial({ color: '#DFD6C3' });
+  const concretoMat = mat.pavimento;
   const gravillaMat = new THREE.MeshLambertMaterial({ color: COLOR_GRAVILLA });
-  const caicoMat = new THREE.MeshLambertMaterial({ color: COLOR_CAICO });
   const florBlancaMat = new THREE.MeshLambertMaterial({ color: '#F4F2EA' });
   const trinitariaMat = new THREE.MeshLambertMaterial({ color: '#C42D7A' });
   const bancaMat = new THREE.MeshLambertMaterial({ color: '#24272B' });
@@ -361,7 +360,7 @@ export function construirAulasCentroSur(
   // Franjas transversales de caico/ladrillo en la caminería frente a ambos bloques
   for (const py of [416, 434, 452, 474, 498, 524, 548]) {
     const xFin = py === 498 || py === 524 ? 398 : 403.5;
-    pasilloGrupo.add(crearCajaPlanta(391.5, py - 0.5, xFin, py + 0.5, 0.05, 0.008, caicoMat));
+    pasilloGrupo.add(crearCajaPlanta(391.5, py - 0.5, xFin, py + 0.5, 0.05, 0.008, mat.junta));
   }
   grupo.add(pasilloGrupo);
 
@@ -491,7 +490,7 @@ export function construirAulasCentroSur(
     plazaEsperaGrupo.add(crearArbustoLowPoly(400.5, sy, 1.55, mat.copaBrillante));
   }
   for (const jy of [412, 434, 456, 478, 500, 518]) {
-    plazaEsperaGrupo.add(crearCajaPlanta(391, jy - 0.35, 398, jy + 0.35, 0.05, 0.01, caicoMat));
+    plazaEsperaGrupo.add(crearCajaPlanta(391, jy - 0.35, 398, jy + 0.35, 0.05, 0.01, mat.junta));
   }
   for (const fy of [436, 462]) {
     const [wxFarE, wzFarE] = aMundo(383, fy);

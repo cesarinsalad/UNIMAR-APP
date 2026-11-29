@@ -3,6 +3,7 @@
  * offline (sin URLs externas) y lo exporta como cadena TypeScript en
  * `src/features/mapa/escena3d/visor.generated.ts`.
  */
+import { Buffer } from 'node:buffer';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';

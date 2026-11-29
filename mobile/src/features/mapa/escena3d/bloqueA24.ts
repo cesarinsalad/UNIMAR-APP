@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-import { COLOR_CAICO, aMundo } from './constantes';
+import { aMundo } from './constantes';
 import {
   crearArbolRealista,
   crearArbustoLowPoly,
@@ -123,8 +123,7 @@ export function construirBloqueA24(
   const grupo = new THREE.Group();
   grupo.name = 'BloqueA24A25A26';
 
-  const concretoClaroMat = new THREE.MeshLambertMaterial({ color: '#DFD6C3' });
-  const caicoMat = new THREE.MeshLambertMaterial({ color: COLOR_CAICO });
+  const concretoClaroMat = mat.pavimento;
   const escalonTurquesaMat = new THREE.MeshLambertMaterial({ color: '#3C849A' });
   const placaAmarillaMat = new THREE.MeshLambertMaterial({ color: '#E8C23A' });
   const sofitoBlancoMat = new THREE.MeshLambertMaterial({ color: '#F0ECE3', side: THREE.DoubleSide });
@@ -302,13 +301,13 @@ export function construirBloqueA24(
   // Acceso central A-25 (`464..486, 179..215`) + 5 franjas de caico hasta el suelo azul
   patio.add(crearCajaPlanta(464, 179, 486, 215, 0, 0.055, concretoClaroMat));
   for (const cy of [184, 191, 198, 205, 212]) {
-    patio.add(crearCajaPlanta(464, cy - 0.35, 486, cy + 0.35, 0.055, 0.01, caicoMat));
+    patio.add(crearCajaPlanta(464, cy - 0.35, 486, cy + 0.35, 0.055, 0.01, mat.junta));
   }
 
   // Acceso derecho A-26 (`508..528, 198..215`) + 2 franjas de caico
   patio.add(crearCajaPlanta(508, 198, 528, 215, 0, 0.055, concretoClaroMat));
   for (const cy of [204, 211]) {
-    patio.add(crearCajaPlanta(508, cy - 0.35, 528, cy + 0.35, 0.055, 0.01, caicoMat));
+    patio.add(crearCajaPlanta(508, cy - 0.35, 528, cy + 0.35, 0.055, 0.01, mat.junta));
   }
 
   // Palma areca frondosa frente al porche + arbusto base

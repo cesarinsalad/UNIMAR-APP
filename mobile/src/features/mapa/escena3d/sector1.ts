@@ -37,6 +37,8 @@ import {
 } from './texturas';
 
 export interface MaterialesSector1 {
+  pavimento: THREE.MeshStandardMaterial;
+  junta: THREE.MeshStandardMaterial;
   estuco: THREE.MeshStandardMaterial;
   zocalo: THREE.MeshStandardMaterial;
   tejaHito: THREE.MeshStandardMaterial;
@@ -108,10 +110,7 @@ export function construirSector1(
     color: COLOR_AMARILLO_VIAL,
     roughness: 0.65,
   });
-  const concretoMat = new THREE.MeshStandardMaterial({
-    color: '#F4EFE4',
-    roughness: 0.82,
-  });
+  const concretoMat = mat.pavimento;
 
   // ── 1. Vialidad Av. Concepción Mariño, gravilla y superficies ─────────
   grupo.add(
@@ -126,11 +125,11 @@ export function construirSector1(
     crearCajaPlanta(920, 514, 932, 820, 0, 0.14, concretoMat),
     crearCajaPlanta(712, 294, 896, 560, 0, 0.03, gravillaMat),
     crearCajaPlanta(684, 274, 892, 294, 0, 0.05, concretoMat),
-    crearCajaPlanta(712, 292.5, 890, 294.2, 0.01, 0.05, caicoMat),
+    crearCajaPlanta(712, 292.5, 890, 294.2, 0.01, 0.05, mat.junta),
   );
 
   for (let x = 720; x <= 884; x += 26) {
-    grupo.add(crearCajaPlanta(x, 276, x + 1.4, 293.5, 0.01, 0.05, caicoMat));
+    grupo.add(crearCajaPlanta(x, 276, x + 1.4, 293.5, 0.01, 0.05, mat.junta));
   }
 
   if (cruceTex) {

@@ -358,7 +358,7 @@ export function construirBaseCampus(
     roughness: 0.92,
   });
   const bosqueMat = new THREE.MeshStandardMaterial({ color: COLOR_BOSQUE, roughness: 0.9 });
-  const camineriaMat = new THREE.MeshStandardMaterial({ color: '#F5EFE2', roughness: 0.84 });
+  const camineriaMat = mat.pavimento;
   const plazaMat = new THREE.MeshStandardMaterial({ color: COLOR_GRAVILLA, roughness: 0.88 });
   const rioOrillaMat = new THREE.MeshStandardMaterial({ color: '#A4E5F5', roughness: 0.65 });
   const rioAguaMat = new THREE.MeshStandardMaterial({

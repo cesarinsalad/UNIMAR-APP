@@ -106,7 +106,7 @@ export function construirBloqueA01(
     side: THREE.DoubleSide,
   });
   const caicoMat = new THREE.MeshStandardMaterial({ color: COLOR_CAICO, roughness: 0.8 });
-  const concretoMat = new THREE.MeshStandardMaterial({ color: '#EFE9DC', roughness: 0.84 });
+  const concretoMat = mat.pavimento;
   const setoMat = new THREE.MeshStandardMaterial({
     color: '#3B8C42',
     roughness: 0.84,
@@ -440,15 +440,6 @@ export function construirBloqueA01(
     crearArbustoLowPoly(530, 573, 2.2, mat.copaBrillante),
     crearArbustoLowPoly(506, 642, 2.2, setoMat),
   );
-  for (let y = 578; y <= 638; y += 15) {
-    grupo.add(crearCajaPlanta(486, y, 509, y + 1.4, 0.01, 0.05, caicoMat));
-  }
-  for (let x = 514; x <= 612; x += 18) {
-    grupo.add(crearCajaPlanta(x, 561, x + 1.4, 576, 0.01, 0.05, caicoMat));
-  }
-  for (let x = 512; x <= 546; x += 12) {
-    grupo.add(crearCajaPlanta(x, 632, x + 1.3, 640, 0.01, 0.05, caicoMat));
-  }
 
   agregarPosteFarol(grupo, 505, 637, 0.7, -0.45, mat.zocalo, farolMat, luzFarolMat);
   agregarPosteFarol(grupo, 505, 620, 0.75, 0, mat.zocalo, farolMat, luzFarolMat);

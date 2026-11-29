@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-import { COLOR_CAICO, aMundo } from './constantes';
+import { aMundo } from './constantes';
 import {
   crearArbolRealista,
   crearArbustoLowPoly,
@@ -138,8 +138,7 @@ export function construirBloqueLabs356(
   const grupo = new THREE.Group();
   grupo.name = 'BloqueLabs356';
 
-  const concretoClaroMat = new THREE.MeshLambertMaterial({ color: '#DFD6C3' });
-  const caicoMat = new THREE.MeshLambertMaterial({ color: COLOR_CAICO });
+  const concretoClaroMat = mat.pavimento;
   const sofitoBlancoMat = new THREE.MeshLambertMaterial({ color: '#F0ECE3', side: THREE.DoubleSide });
   const tierraMat = new THREE.MeshLambertMaterial({ color: '#A6835D' });
   const cespedMat = new THREE.MeshLambertMaterial({ color: '#6E9450' });
@@ -385,7 +384,7 @@ export function construirBloqueLabs356(
     crearCajaPlanta(390, 124, 396, 212, 0.05, 0.02, cespedMat),
   );
   for (let cy = 126; cy <= 210; cy += 7) {
-    entorno.add(crearCajaPlanta(396, cy - 0.35, 406, cy + 0.35, 0.065, 0.01, caicoMat));
+    entorno.add(crearCajaPlanta(396, cy - 0.35, 406, cy + 0.35, 0.065, 0.01, mat.junta));
   }
   entorno.add(
     crearArbolRealista(393.5, 194, 8.5, 'frondoso', 160, mat),
@@ -422,12 +421,12 @@ export function construirBloqueLabs356(
     crearCajaPlanta(356, 212, 367, 222, 0.05, 0.05, concretoClaroMat),
   );
   for (const cy of [214.5, 218, 221.5]) {
-    entorno.add(crearCajaPlanta(292, cy - 0.32, 303, cy + 0.32, 0.11, 0.01, caicoMat));
+    entorno.add(crearCajaPlanta(292, cy - 0.32, 303, cy + 0.32, 0.11, 0.01, mat.junta));
   }
   for (const cy of [215, 219.5]) {
     entorno.add(
-      crearCajaPlanta(321, cy - 0.32, 332, cy + 0.32, 0.1, 0.01, caicoMat),
-      crearCajaPlanta(356, cy - 0.32, 367, cy + 0.32, 0.1, 0.01, caicoMat),
+      crearCajaPlanta(321, cy - 0.32, 332, cy + 0.32, 0.1, 0.01, mat.junta),
+      crearCajaPlanta(356, cy - 0.32, 367, cy + 0.32, 0.1, 0.01, mat.junta),
     );
   }
   for (const ax of [313, 338, 346, 372]) {

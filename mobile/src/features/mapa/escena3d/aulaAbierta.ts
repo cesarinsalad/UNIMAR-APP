@@ -62,7 +62,7 @@ export function construirAulaAbierta(
     side: THREE.DoubleSide,
   });
   const caicoMat = new THREE.MeshStandardMaterial({ color: COLOR_CAICO, roughness: 0.8 });
-  const concretoMat = new THREE.MeshStandardMaterial({ color: '#F4EFE4', roughness: 0.82 });
+  const concretoMat = mat.pavimento;
   const gravillaMat = new THREE.MeshStandardMaterial({ color: COLOR_GRAVILLA, roughness: 0.88 });
   const tierraMat = new THREE.MeshStandardMaterial({ color: '#7A5B40', roughness: 0.92 });
   const piedraMats = [
@@ -83,16 +83,7 @@ export function construirAulaAbierta(
   const mesaMat = new THREE.MeshStandardMaterial({ color: '#C8A27A', roughness: 0.78 });
 
   // ── 1. Caminería norte, juntas de caico y borde de terraza ─────────────
-  grupo.add(
-    crearCajaPlanta(567, 298, 702, 314, 0, 0.05, concretoMat),
-    crearCajaPlanta(567, 298, 666, 299.6, 0.01, 0.05, caicoMat),
-  );
-  for (let x = 574; x <= 694; x += 24) {
-    grupo.add(crearCajaPlanta(x, 298.5, x + 1.5, 313.5, 0.01, 0.05, caicoMat));
-  }
-  for (let x = 528; x <= 682; x += 24) {
-    grupo.add(crearCajaPlanta(x, 381, x + 1.5, 395, 0.01, 0.05, caicoMat));
-  }
+  grupo.add(crearCajaPlanta(567, 298, 702, 314, 0, 0.05, concretoMat));
 
   // ── 2. Jardinera de piedra sur (70 % izq) + 3 escalones azules (30 % der) ─
   grupo.add(

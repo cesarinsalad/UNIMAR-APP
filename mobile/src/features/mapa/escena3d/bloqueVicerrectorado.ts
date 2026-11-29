@@ -141,7 +141,7 @@ export function construirBloqueVicerrectorado(
   const grupo = new THREE.Group();
   grupo.name = 'BloqueVicerrectorado';
 
-  const concretoClaroMat = new THREE.MeshLambertMaterial({ color: '#DFD6C3' });
+  const concretoClaroMat = mat.pavimento;
   const caicoMat = new THREE.MeshLambertMaterial({ color: COLOR_CAICO });
   const gravillaMat = new THREE.MeshLambertMaterial({ color: COLOR_GRAVILLA });
   const pisoOscuroMat = new THREE.MeshLambertMaterial({ color: '#3C4246' });
@@ -392,7 +392,7 @@ export function construirBloqueVicerrectorado(
     crearCajaPlanta(596.5, 491.1, 599.5, 491.5, 2.05, 0.3, placaOscuraMat),
   );
   for (let rx = 578; rx <= 604; rx += 6.5) {
-    galeriaEsc.add(crearCajaPlanta(rx - 0.45, 486.5, rx + 0.45, 487.5, 0.14, 0.01, caicoMat));
+    galeriaEsc.add(crearCajaPlanta(rx - 0.45, 486.5, rx + 0.45, 487.5, 0.14, 0.01, mat.junta));
   }
   agregarVentanaColonial(galeriaEsc, 'N', 492, 579, 588, 0.95, 1.85, mat.vidrio, mat.hierro, mat.madera);
   agregarVentanaColonial(galeriaEsc, 'N', 482, 610, 619, 0.95, 1.85, mat.vidrio, mat.hierro, mat.madera);
@@ -531,12 +531,12 @@ export function construirBloqueVicerrectorado(
   );
   for (const cy of [564, 568]) {
     entorno.add(
-      crearCajaPlanta(529, cy - 0.35, 538, cy + 0.35, 0.09, 0.01, caicoMat),
-      crearCajaPlanta(653, cy + 1 - 0.35, 665, cy + 1 + 0.35, 0.09, 0.01, caicoMat),
+      crearCajaPlanta(529, cy - 0.35, 538, cy + 0.35, 0.09, 0.01, mat.junta),
+      crearCajaPlanta(653, cy + 1 - 0.35, 665, cy + 1 + 0.35, 0.09, 0.01, mat.junta),
     );
   }
   for (const cy of [563, 566.8, 570.6]) {
-    entorno.add(crearCajaPlanta(629, cy - 0.35, 640, cy + 0.35, 0.1, 0.01, caicoMat));
+    entorno.add(crearCajaPlanta(629, cy - 0.35, 640, cy + 0.35, 0.1, 0.01, mat.junta));
   }
   for (const [px, py] of [
     [560, 559.5],

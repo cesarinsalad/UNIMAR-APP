@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-import { COLOR_CAICO, COLOR_GRAVILLA, aMundo } from './constantes';
+import { COLOR_GRAVILLA, aMundo } from './constantes';
 import {
   crearArbolRealista,
   crearArbustoLowPoly,
@@ -102,8 +102,7 @@ export function construirBloqueSalaConf1(
   const grupo = new THREE.Group();
   grupo.name = 'BloqueSalaConf1';
 
-  const concretoClaroMat = new THREE.MeshLambertMaterial({ color: '#DFD6C3' });
-  const caicoMat = new THREE.MeshLambertMaterial({ color: COLOR_CAICO });
+  const concretoClaroMat = mat.pavimento;
   const gravillaMat = new THREE.MeshLambertMaterial({ color: COLOR_GRAVILLA });
   const sueloAzulMat = new THREE.MeshLambertMaterial({ color: '#3C849A' });
   const sofitoBlancoMat = new THREE.MeshLambertMaterial({ color: '#F0ECE3', side: THREE.DoubleSide });
@@ -313,7 +312,7 @@ export function construirBloqueSalaConf1(
     crearArbolRealista(634, 263, 10.5, 'palmera', 170, mat),
   );
   for (let cx = 594; cx <= 676; cx += 11) {
-    jardin.add(crearCajaPlanta(cx - 0.35, 249, cx + 0.35, 256, 0.06, 0.01, caicoMat));
+    jardin.add(crearCajaPlanta(cx - 0.35, 249, cx + 0.35, 256, 0.06, 0.01, mat.junta));
   }
 
   // Piedras bordeando la caminería (`y = 256.5`) y anillo en la base de la palmera

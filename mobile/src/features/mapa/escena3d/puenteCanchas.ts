@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-import { COLOR_CAICO, ESCALA, aMundo } from './constantes';
+import { ESCALA, aMundo } from './constantes';
 import {
   crearArbolRealista,
   crearArbustoLowPoly,
@@ -124,8 +124,7 @@ export function construirPuenteCanchas(
   const lajaMediaMat = new THREE.MeshLambertMaterial({ color: '#CFC6B2' });
   const barandaAzulMat = new THREE.MeshLambertMaterial({ color: '#164B7B' });
   const calisteniaAzulMat = new THREE.MeshLambertMaterial({ color: '#1A5282' });
-  const concretoMat = new THREE.MeshLambertMaterial({ color: '#D3CCB9' });
-  const caicoMat = new THREE.MeshLambertMaterial({ color: COLOR_CAICO });
+  const concretoMat = mat.pavimento;
   const aceroOscuroMat = new THREE.MeshLambertMaterial({ color: '#334659' });
   const techoBovedaSupMat = new THREE.MeshStandardMaterial({
     color: '#C8D0D8',
@@ -194,8 +193,8 @@ export function construirPuenteCanchas(
     crearCajaPlanta(186, 493.5, 192, 510.5, 0, 0.16, concretoMat),
     crearCajaPlanta(248, 493.5, 253, 510.5, 0, 0.22, concretoMat),
     crearCajaPlanta(172, 496, 190, 524, 0, 0.06, concretoMat),
-    crearCajaPlanta(173, 504, 189, 505, 0.06, 0.02, caicoMat),
-    crearCajaPlanta(173, 514, 189, 515, 0.06, 0.02, caicoMat),
+    crearCajaPlanta(173, 504, 189, 505, 0.06, 0.02, mat.junta),
+    crearCajaPlanta(173, 514, 189, 515, 0.06, 0.02, mat.junta),
   );
 
   // Barandas tubulares en azul UNIMAR a ambos lados (Fotos 1 y 2)

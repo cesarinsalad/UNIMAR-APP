@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-import { COLOR_CAICO, COLOR_GRAVILLA, aMundo } from './constantes';
+import { COLOR_GRAVILLA, aMundo } from './constantes';
 import {
   crearArbolRealista,
   crearArbustoLowPoly,
@@ -99,8 +99,7 @@ export function construirCafetinEste(
 
   const gravillaMat = new THREE.MeshStandardMaterial({ color: COLOR_GRAVILLA, roughness: 0.9 });
   const tierraMat = new THREE.MeshStandardMaterial({ color: '#7A5B40', roughness: 0.92 });
-  const caicoMat = new THREE.MeshStandardMaterial({ color: COLOR_CAICO, roughness: 0.82 });
-  const concretoClaroMat = new THREE.MeshStandardMaterial({ color: '#E8DFCF', roughness: 0.84 });
+  const concretoClaroMat = mat.pavimento;
   const interiorOscuroMat = new THREE.MeshStandardMaterial({ color: '#1E242B', roughness: 0.8 });
   const tinajaMat = new THREE.MeshStandardMaterial({ color: '#B5633F', roughness: 0.78 });
   const setoOscuroMat = new THREE.MeshStandardMaterial({ color: '#457636', roughness: 0.88 });
@@ -134,7 +133,7 @@ export function construirCafetinEste(
     crearCajaPlanta(682.5, 248, 685.5, 272, 0, 0.72, setoOscuroMat),
   );
   for (let cy = 192; cy <= 264; cy += 12) {
-    patio.add(crearCajaPlanta(684, cy - 0.35, 702, cy + 0.35, 0.05, 0.012, caicoMat));
+    patio.add(crearCajaPlanta(684, cy - 0.35, 702, cy + 0.35, 0.05, 0.012, mat.junta));
   }
   for (const [idx, sy] of [251, 257, 263, 269].entries()) {
     const mota = crearArbustoLowPoly(684, sy, 1.35, idx % 2 === 0 ? mat.copaBrillante : florRojaMat);
@@ -169,7 +168,7 @@ export function construirCafetinEste(
   kioscoContenido.add(
     // Terraza escalonada frente al kiosco
     crearCajaPlanta(706, 218, 740, 248, 0, 0.18, concretoClaroMat),
-    crearCajaPlanta(705.6, 218, 706.4, 248, 0.14, 0.05, caicoMat),
+    crearCajaPlanta(705.6, 218, 706.4, 248, 0.14, 0.05, mat.junta),
     crearCajaPlanta(710, 216, 740, 244, 0.18, 0.18, concretoClaroMat),
     // Cuerpo del kiosco (`716..738, 218..242`)
     crearCajaPlanta(716, 218, 738, 242, 0.36, 0.42, mat.zocalo),

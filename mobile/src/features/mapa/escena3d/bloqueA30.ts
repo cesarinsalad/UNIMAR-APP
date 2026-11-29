@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-import { COLOR_CAICO, aMundo } from './constantes';
+import { aMundo } from './constantes';
 import {
   crearArbolRealista,
   crearArbustoLowPoly,
@@ -139,9 +139,8 @@ export function construirBloqueA30(
 
   const h3 = 12.6;
 
-  const concretoMat = new THREE.MeshLambertMaterial({ color: '#D4CCC0' });
+  const concretoMat = mat.pavimento;
   const concretoPorcheMat = new THREE.MeshLambertMaterial({ color: '#C8C0B0' });
-  const caicoMat = new THREE.MeshLambertMaterial({ color: COLOR_CAICO });
   const sofitoMaderaMat = new THREE.MeshLambertMaterial({ color: '#7A4A28' });
   const vestibuloOscuroMat = new THREE.MeshLambertMaterial({ color: '#1D2126' });
   const placaOscuraMat = new THREE.MeshLambertMaterial({ color: '#202428' });
@@ -176,8 +175,8 @@ export function construirBloqueA30(
   // Atrio retranqueado (x = 488..508, y = 86..96)
   portalGrupo.add(
     crearCajaPlanta(488, 86, 508, 97, 0, 0.08, concretoMat),
-    crearCajaPlanta(488, 88.6, 508, 89.4, 0.08, 0.01, caicoMat),
-    crearCajaPlanta(488, 93.6, 508, 94.4, 0.08, 0.01, caicoMat),
+    crearCajaPlanta(488, 88.6, 508, 89.4, 0.08, 0.01, mat.junta),
+    crearCajaPlanta(488, 93.6, 508, 94.4, 0.08, 0.01, mat.junta),
     crearCajaPlanta(491, 85.4, 505, 86.6, 0.08, 3.02, vestibuloOscuroMat),
     // Cartelera acristalada en pared interior oeste y placa "AULAS 30 a 39"
     crearCajaPlanta(488.0, 88.5, 488.7, 93.5, 1.2, 1.05, mat.madera),
@@ -263,7 +262,7 @@ export function construirBloqueA30(
   agregarVentanaColonial(banosGrupo, 'S', 96, 566, 578, 3.25, 1.45, mat.vidrio, mat.hierro, mat.madera);
 
   for (const pxCaico of [468, 498, 535, 565, 590]) {
-    banosGrupo.add(crearCajaPlanta(pxCaico - 0.5, 98, pxCaico + 0.5, 113, 0.05, 0.008, caicoMat));
+    banosGrupo.add(crearCajaPlanta(pxCaico - 0.5, 98, pxCaico + 0.5, 113, 0.05, 0.008, mat.junta));
   }
   grupo.add(banosGrupo);
 
@@ -313,9 +312,9 @@ export function construirBloqueA30(
     crearArbustoLowPoly(400.2, 71.5, 1.5, mat.copaOscura),
     crearCajaPlanta(397, 50, 403, 62, 0, 0.14, concretoPorcheMat),
     crearCajaPlanta(397, 74, 403, 92, 0, 0.14, concretoPorcheMat),
-    crearCajaPlanta(397.5, 55.5, 402.8, 56.3, 0.14, 0.008, caicoMat),
-    crearCajaPlanta(397.5, 80, 402.8, 80.8, 0.14, 0.008, caicoMat),
-    crearCajaPlanta(397.5, 86, 402.8, 86.8, 0.14, 0.008, caicoMat),
+    crearCajaPlanta(397.5, 55.5, 402.8, 56.3, 0.14, 0.008, mat.junta),
+    crearCajaPlanta(397.5, 80, 402.8, 80.8, 0.14, 0.008, mat.junta),
+    crearCajaPlanta(397.5, 86, 402.8, 86.8, 0.14, 0.008, mat.junta),
   );
   for (const pyCol of [49.5, 64.5, 79.5, 93.5]) {
     const [wxCol, wzCol] = aMundo(403.8, pyCol);

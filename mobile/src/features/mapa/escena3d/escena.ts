@@ -29,6 +29,7 @@ import {
 import { construirAulaAbierta } from './aulaAbierta';
 import { construirAulaMagna } from './aulaMagna';
 import { construirAulasCentroSur } from './aulasCentroSur';
+import { crearMaterialesPeatonales, unirCaminerias } from './caminerias';
 import { construirBibliotecaRectorado } from './bibliotecaRectorado';
 import { construirBloqueA01 } from './bloqueA01';
 import { construirBloqueA24 } from './bloqueA24';
@@ -44,6 +45,7 @@ import { construirBaseCampus, type RegistroLugarMesh } from './edificiosBase';
 import { construirEstacionamientoEstudiantes } from './estacionamientoEstudiantes';
 import { construirExtensionHumanidades } from './extensionHumanidades';
 import { construirInnovarPev } from './innovarPev';
+import { agruparDecoracionEstatica } from './agruparDecoracion';
 import { construirJardinCentral } from './jardinCentral';
 import { construirPlazaBiblioteca } from './plazaBiblioteca';
 import { construirPuenteCanchas } from './puenteCanchas';
@@ -97,6 +99,8 @@ export function montarMapa3D(
   renderer.setPixelRatio(Math.min(2, typeof devicePixelRatio === 'number' ? devicePixelRatio : 1));
   renderer.setSize(anchoInit, altoInit);
   renderer.shadowMap.enabled = true;
+  renderer.shadowMap.autoUpdate = false;
+  renderer.shadowMap.needsUpdate = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.NeutralToneMapping;
   renderer.toneMappingExposure = 1.08;
@@ -144,6 +148,7 @@ export function montarMapa3D(
 
   // Materiales low-poly limpios y cálidos (sin texturas fotográficas ruidosas)
   const materiales: MaterialesSector1 = {
+    ...crearMaterialesPeatonales(),
     estuco: new THREE.MeshStandardMaterial({
       color: COLOR_ESTUCO,
       roughness: 0.84,
@@ -242,6 +247,12 @@ export function montarMapa3D(
     estacionamientoEstudiantes,
     plazaBiblioteca,
     aulaMagna,
+  );
+
+  unirCaminerias(escena, materiales.pavimento);
+  agruparDecoracionEstatica(
+    escena.children.filter((obj) => obj instanceof THREE.Group),
+    new Set([...techosColoniales, ...base.mallasInteractivas]),
   );
 
   const registrosPorId = new Map<string, RegistroLugarMesh>();
@@ -368,6 +379,9 @@ export function montarMapa3D(
   } | null = null;
   let velPanX = 0;
   let velPanZ = 0;
+  let arrastrando = false;
+  let ultimoPan = 0;
+  let ultimoFrame = 0;
   let rafId: number | null = null;
   let renderPendiente = true;
   let ultimoBearingEmitido = -999;
@@ -376,6 +390,7 @@ export function montarMapa3D(
   const aplicarMateriales = () => {
     const modoFiltro = tiposVisibles !== null && tiposVisibles.size > 0;
     for (const techo of techosColoniales) {
+      if (techo.visible === modoFiltro) renderer.shadowMap.needsUpdate = true;
       techo.visible = !modoFiltro;
     }
     for (const reg of base.registros) {
@@ -399,15 +414,23 @@ export function montarMapa3D(
     solicitarRender();
   };
 
+  const ordenadas = [...anclas].sort((a, b) => a.prioridad - b.prioridad).map((ancla) => {
+    const lineas = ancla.etiqueta.split('\n');
+    return {
+      ancla,
+      anchoCaja: Math.max(...lineas.map((l) => l.length)) * 7 + 14,
+      altoCaja: lineas.length * 14 + 8,
+    };
+  });
+  const proj = new THREE.Vector3();
+  const visibles = new Set<EtiquetaAncla>();
   const actualizarEtiquetas = (ancho: number, alto: number) => {
-    const proj = new THREE.Vector3();
     const modoFiltro = tiposVisibles !== null && tiposVisibles.size > 0;
-    const ordenadas = [...anclas].sort((a, b) => a.prioridad - b.prioridad);
     const ocupadas: { x0: number; y0: number; x1: number; y1: number }[] = [];
 
-    for (const a of anclas) a.el.style.display = 'none';
+    visibles.clear();
 
-    for (const a of ordenadas) {
+    for (const { ancla: a, anchoCaja: wBox, altoCaja: hBox } of ordenadas) {
       if (a.id === seleccionadoId) continue;
       if (modoFiltro && !tiposVisibles!.has(a.tipo as TipoLugar)) continue;
       if (!modoFiltro) {
@@ -422,18 +445,19 @@ export function montarMapa3D(
 
       if (sx < 24 || sx > ancho - 24 || sy < 96 || sy > alto - 36) continue;
 
-      const lineas = a.etiqueta.split('\n');
-      const maxLinea = Math.max(...lineas.map((l) => l.length));
-      const wBox = maxLinea * 7 + 14;
-      const hBox = lineas.length * 14 + 8;
       const caja = { x0: sx - wBox / 2, y0: sy - hBox / 2, x1: sx + wBox / 2, y1: sy + hBox / 2 };
 
       if (ocupadas.some((o) => !(caja.x1 <= o.x0 || o.x1 <= caja.x0 || caja.y1 <= o.y0 || o.y1 <= caja.y0))) {
         continue;
       }
       ocupadas.push(caja);
-      a.el.style.display = 'block';
+      visibles.add(a);
       a.el.style.transform = `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0) translate(-50%, -50%)`;
+    }
+
+    for (const a of anclas) {
+      const display = visibles.has(a) ? 'block' : 'none';
+      if (a.el.style.display !== display) a.el.style.display = display;
     }
 
     if (seleccionadoId) {
@@ -516,11 +540,13 @@ export function montarMapa3D(
       if (t >= 1) animacion = null;
       else seguir = true;
       renderPendiente = true;
-    } else if (Math.abs(velPanX) > 0.02 || Math.abs(velPanZ) > 0.02) {
-      camEstado.tx = Math.max(-LIMITE_PAN_X, Math.min(LIMITE_PAN_X, camEstado.tx + velPanX));
-      camEstado.tz = Math.max(-LIMITE_PAN_Z, Math.min(LIMITE_PAN_Z, camEstado.tz + velPanZ));
-      velPanX *= 0.88;
-      velPanZ *= 0.88;
+    } else if (!arrastrando && (Math.abs(velPanX) > 0.02 || Math.abs(velPanZ) > 0.02)) {
+      const decaimiento = 0.88 ** (Math.max(0, Math.min(64, ahora - ultimoFrame)) / (1000 / 60));
+      const avance = (1 - decaimiento) / (1 - 0.88);
+      camEstado.tx = Math.max(-LIMITE_PAN_X, Math.min(LIMITE_PAN_X, camEstado.tx + velPanX * avance));
+      camEstado.tz = Math.max(-LIMITE_PAN_Z, Math.min(LIMITE_PAN_Z, camEstado.tz + velPanZ * avance));
+      velPanX *= decaimiento;
+      velPanZ *= decaimiento;
       seguir = true;
       renderPendiente = true;
     }
@@ -534,6 +560,7 @@ export function montarMapa3D(
       actualizarEtiquetas(w, h);
     }
 
+    ultimoFrame = ahora;
     if (seguir) solicitarRender();
   }
 
@@ -577,8 +604,11 @@ export function montarMapa3D(
     );
     camEstado.tx = Math.max(-LIMITE_PAN_X, Math.min(LIMITE_PAN_X, camEstado.tx + mundoDx));
     camEstado.tz = Math.max(-LIMITE_PAN_Z, Math.min(LIMITE_PAN_Z, camEstado.tz + mundoDz));
-    velPanX = mundoDx * 0.45;
-    velPanZ = mundoDz * 0.45;
+    const ahora = performance.now();
+    const factor = 0.45 * (1000 / 60) / Math.max(4, ahora - ultimoPan);
+    velPanX = mundoDx * factor;
+    velPanZ = mundoDz * factor;
+    ultimoPan = ahora;
     solicitarRender();
   }
 
@@ -586,8 +616,25 @@ export function montarMapa3D(
   let panAnterior: { x: number; y: number; boton: number } | null = null;
   let pinchAnterior: { dist: number; ang: number } | null = null;
 
-  const onTouchStart = (e: TouchEvent) => {
+  const iniciarArrastre = () => {
+    arrastrando = true;
     animacion = null;
+    velPanX = velPanZ = 0;
+    ultimoPan = performance.now();
+  };
+  const terminarArrastre = () => {
+    arrastrando = false;
+    ultimoFrame = performance.now();
+    if (ultimoFrame - ultimoPan > 80) velPanX = velPanZ = 0;
+    solicitarRender();
+  };
+  const cancelarGesto = () => {
+    arrastrando = false;
+    velPanX = velPanZ = 0;
+    toqueInicio = panAnterior = pinchAnterior = null;
+  };
+  const onTouchStart = (e: TouchEvent) => {
+    iniciarArrastre();
     if (e.touches.length === 1) {
       const t = e.touches[0]!;
       toqueInicio = { x: t.clientX, y: t.clientY, tiempo: performance.now(), movido: false };
@@ -639,7 +686,14 @@ export function montarMapa3D(
   };
 
   const onTouchEnd = (e: TouchEvent) => {
+    if (e.touches.length === 1) {
+      const t = e.touches[0]!;
+      iniciarArrastre();
+      panAnterior = { x: t.clientX, y: t.clientY, boton: 0 };
+      pinchAnterior = null;
+    }
     if (e.touches.length === 0) {
+      terminarArrastre();
       if (toqueInicio && !toqueInicio.movido && performance.now() - toqueInicio.tiempo < 300) {
         seleccionarEnCliente(toqueInicio.x, toqueInicio.y);
       }
@@ -650,7 +704,7 @@ export function montarMapa3D(
   };
 
   const onMouseDown = (e: MouseEvent) => {
-    animacion = null;
+    iniciarArrastre();
     toqueInicio = { x: e.clientX, y: e.clientY, tiempo: performance.now(), movido: false };
     panAnterior = { x: e.clientX, y: e.clientY, boton: e.button };
   };
@@ -671,6 +725,8 @@ export function montarMapa3D(
     }
   };
   const onMouseUp = (e: MouseEvent) => {
+    if (!panAnterior) return;
+    terminarArrastre();
     if (toqueInicio && !toqueInicio.movido && toqueInicio.tiempo && e.button === 0) {
       seleccionarEnCliente(e.clientX, e.clientY);
     }
@@ -686,9 +742,15 @@ export function montarMapa3D(
   const onContextMenu = (e: MouseEvent) => e.preventDefault();
 
   const canvas = renderer.domElement;
+  const alRecuperarContexto = () => {
+    renderer.shadowMap.needsUpdate = true;
+    solicitarRender();
+  };
+  canvas.addEventListener('webglcontextrestored', alRecuperarContexto);
   canvas.addEventListener('touchstart', onTouchStart, { passive: true });
   canvas.addEventListener('touchmove', onTouchMove, { passive: false });
   canvas.addEventListener('touchend', onTouchEnd);
+  canvas.addEventListener('touchcancel', cancelarGesto);
   canvas.addEventListener('mousedown', onMouseDown);
   window.addEventListener('mousemove', onMouseMove);
   window.addEventListener('mouseup', onMouseUp);
@@ -765,9 +827,11 @@ export function montarMapa3D(
       destruido = true;
       if (rafId !== null) cancelAnimationFrame(rafId);
       resizeObserver.disconnect();
+      canvas.removeEventListener('webglcontextrestored', alRecuperarContexto);
       canvas.removeEventListener('touchstart', onTouchStart);
       canvas.removeEventListener('touchmove', onTouchMove);
       canvas.removeEventListener('touchend', onTouchEnd);
+      canvas.removeEventListener('touchcancel', cancelarGesto);
       canvas.removeEventListener('mousedown', onMouseDown);
       window.removeEventListener('mousemove', onMouseMove);
       window.removeEventListener('mouseup', onMouseUp);

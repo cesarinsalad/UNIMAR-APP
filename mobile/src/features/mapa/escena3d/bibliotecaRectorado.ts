@@ -109,7 +109,7 @@ export function construirBibliotecaRectorado(
     side: THREE.DoubleSide,
   });
   const caicoMat = new THREE.MeshStandardMaterial({ color: COLOR_CAICO, roughness: 0.8 });
-  const concretoMat = new THREE.MeshStandardMaterial({ color: '#EFE9DC', roughness: 0.84 });
+  const concretoMat = mat.pavimento;
   const cespedPatioMat = new THREE.MeshStandardMaterial({ color: '#78BA5B', roughness: 0.88 });
   const setoOscuroMat = new THREE.MeshStandardMaterial({
     color: '#2E6A3A',
@@ -163,8 +163,8 @@ export function construirBibliotecaRectorado(
     crearCajaPlanta(380, 284.8, 434, 286.2, 0.35, 0.06, caicoMat),
     crearCajaPlanta(432.6, 272, 434, 286, 0.35, 0.06, caicoMat),
     // Juntas de caico en pisos del patio
-    crearCajaPlanta(380, 306, 452, 307.4, 0.02, 0.06, caicoMat),
-    crearCajaPlanta(433, 286, 434.4, 318, 0.02, 0.06, caicoMat),
+    crearCajaPlanta(380, 306, 452, 307.4, 0.02, 0.06, mat.junta),
+    crearCajaPlanta(433, 286, 434.4, 318, 0.02, 0.06, mat.junta),
     // Isleta central de césped + bordillo azul/caico
     crearCajaPlanta(394, 286, 432, 306, 0.02, 0.07, cespedPatioMat),
     // Tinaja en esquina del escalón norte (Fotos 1 y 3)

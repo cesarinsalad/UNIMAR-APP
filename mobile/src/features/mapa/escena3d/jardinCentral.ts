@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-import { COLOR_CAICO, aMundo } from './constantes';
+import { aMundo } from './constantes';
 import {
   crearArbolRealista,
   crearArbustoLowPoly,
@@ -26,8 +26,7 @@ export function construirJardinCentral(
   grupo.name = 'JardinCentral';
 
   const cespedMat = new THREE.MeshStandardMaterial({ color: '#6F9E50', roughness: 0.9 });
-  const concretoMat = new THREE.MeshStandardMaterial({ color: '#F5EFE2', roughness: 0.84 });
-  const caicoMat = new THREE.MeshStandardMaterial({ color: COLOR_CAICO, roughness: 0.82 });
+  const concretoMat = mat.pavimento;
   const registroConcretoMat = new THREE.MeshStandardMaterial({ color: '#D3CFC6', roughness: 0.82 });
   const rejillaOscuraMat = new THREE.MeshStandardMaterial({ color: '#2F3D4C', roughness: 0.72 });
   const tierraMat = new THREE.MeshStandardMaterial({ color: '#7A5B40', roughness: 0.92 });
@@ -101,8 +100,8 @@ export function construirJardinCentral(
       cespedMat,
     ),
     // Franjas de caico terracota, tapa de registro SW y tapas oscuras en bordes del césped
-    crearCajaPlanta(471, 375.5, 493, 377.1, 0.052, 0.01, caicoMat),
-    crearCajaPlanta(474, 364.5, 486, 365.8, 0.052, 0.01, caicoMat),
+    crearCajaPlanta(471, 375.5, 493, 377.1, 0.052, 0.01, mat.junta),
+    crearCajaPlanta(474, 364.5, 486, 365.8, 0.052, 0.01, mat.junta),
     crearCajaPlanta(480, 369.5, 484, 373.5, 0.05, 0.03, registroConcretoMat),
     crearCajaPlanta(480.5, 355, 482.5, 357, 0.055, 0.03, rejillaOscuraMat),
     crearCajaPlanta(502, 340, 504, 342, 0.055, 0.03, rejillaOscuraMat),
