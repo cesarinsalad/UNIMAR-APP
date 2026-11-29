@@ -113,6 +113,8 @@ export const IDS_TIER_2 = new Set([
   'lab-5-6',
   'salon-dibujo',
   'sala-conferencias-1',
+  'cafetin-este',
+  'aula-magna',
 ]);
 
 export const ETIQUETA_CLARA: Readonly<Record<string, string>> = {

@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { LUGARES } from '../datos/campus';
 import { cajaDe } from '../geometria';
 import { construirAulaAbierta } from './aulaAbierta';
+import { construirAulaMagna } from './aulaMagna';
 import { construirAulasCentroSur } from './aulasCentroSur';
 import { construirBibliotecaRectorado } from './bibliotecaRectorado';
 import { construirBloqueA01 } from './bloqueA01';
@@ -13,6 +14,7 @@ import { construirBloqueLabs356 } from './bloqueLabs356';
 import { construirBloqueSalaConf1 } from './bloqueSalaConf1';
 import { construirBloqueVicerrectorado } from './bloqueVicerrectorado';
 import { construirCafetinComedor } from './cafetinComedor';
+import { construirCafetinEste } from './cafetinEste';
 import { construirCopiadoBanos } from './copiadoBanos';
 import {
   ANCLA_ENTRADA,
@@ -30,8 +32,11 @@ import {
   tier3DDe,
 } from './constantes';
 import { construirBaseCampus } from './edificiosBase';
+import { construirEstacionamientoEstudiantes } from './estacionamientoEstudiantes';
 import { construirExtensionHumanidades } from './extensionHumanidades';
 import { construirInnovarPev } from './innovarPev';
+import { construirJardinCentral } from './jardinCentral';
+import { construirPlazaBiblioteca } from './plazaBiblioteca';
 import { construirPuenteCanchas } from './puenteCanchas';
 import { construirSalaConferencias2 } from './salaConferencias2';
 import {
@@ -123,7 +128,7 @@ describe('motor 3D Three.js offline', () => {
     expect(dzDiag).toBeGreaterThan(0);
   });
 
-  it('cubre los 77 lugares con etiquetas y tiers válidos y prioriza Entrada principal', () => {
+  it('cubre los 79 lugares con etiquetas y tiers válidos y prioriza Entrada principal', () => {
     expect(ANCLA_ENTRADA.prioridad).toBe(0);
     expect(ANCLA_ENTRADA.tier).toBe(1);
 
@@ -243,7 +248,7 @@ describe('motor 3D Three.js offline', () => {
     }
   });
 
-  it('construye Sector 1 y los 77 lugares interactivos con vértices finitos', () => {
+  it('construye Sector 1 y los 79 lugares interactivos con vértices finitos', () => {
     const mat = materialesDummy();
     const techos: THREE.Object3D[] = [];
     const base = construirBaseCampus(mat, (o) => techos.push(o));
@@ -264,6 +269,11 @@ describe('motor 3D Three.js offline', () => {
     const bloqueSalaConf1 = construirBloqueSalaConf1(mat, (o) => techos.push(o));
     const bloqueVicerrectorado = construirBloqueVicerrectorado(mat, (o) => techos.push(o));
     const bloqueEmblematico = construirBloqueEmblematico(mat, (o) => techos.push(o));
+    const jardinCentral = construirJardinCentral(mat, (o) => techos.push(o));
+    const cafetinEste = construirCafetinEste(mat, (o) => techos.push(o));
+    const estacionamientoEst = construirEstacionamientoEstudiantes(mat, (o) => techos.push(o));
+    const plazaBiblioteca = construirPlazaBiblioteca(mat);
+    const aulaMagna = construirAulaMagna(mat);
 
     expect(base.registros).toHaveLength(LUGARES.length);
     expect(base.mallasInteractivas).toHaveLength(LUGARES.length);
@@ -287,6 +297,53 @@ describe('motor 3D Three.js offline', () => {
     expect(verificarGeometriaFinita(bloqueSalaConf1)).toBeGreaterThan(100);
     expect(verificarGeometriaFinita(bloqueVicerrectorado)).toBeGreaterThan(150);
     expect(verificarGeometriaFinita(bloqueEmblematico)).toBeGreaterThan(120);
+    expect(verificarGeometriaFinita(jardinCentral)).toBeGreaterThan(40);
+    expect(verificarGeometriaFinita(cafetinEste)).toBeGreaterThan(40);
+    expect(verificarGeometriaFinita(estacionamientoEst)).toBeGreaterThan(60);
+    expect(verificarGeometriaFinita(plazaBiblioteca)).toBeGreaterThan(60);
+    expect(verificarGeometriaFinita(aulaMagna)).toBeGreaterThan(30);
+
+    // Aula Magna y jardín detrás de Biblioteca
+    expect(aulaMagna.getObjectByName('cesped-aula-magna')).toBeDefined();
+    expect(aulaMagna.getObjectByName('tarima-aula-magna')).toBeDefined();
+    expect(aulaMagna.getObjectByName('muro-perimetral-aula-magna')).toBeDefined();
+    expect(aulaMagna.getObjectByName('torre-iluminacion-aula-magna')).toBeDefined();
+    expect(aulaMagna.getObjectByName('vegetacion-aula-magna')).toBeDefined();
+    const regAulaMagna = base.registros.find((r) => r.lugar.id === 'aula-magna');
+    expect(regAulaMagna).toBeDefined();
+    const maxYAulaMagna = new THREE.Box3().setFromObject(regAulaMagna!.mallaBase).max.y;
+    expect(maxYAulaMagna).toBeGreaterThan(0.35);
+    expect(maxYAulaMagna).toBeLessThan(0.6);
+
+    // Plaza de la Escultura Amarilla al sur de Biblioteca / Servicio Comunitario
+    expect(plazaBiblioteca.getObjectByName('caminos-plaza-biblioteca')).toBeDefined();
+    expect(plazaBiblioteca.getObjectByName('escultura-amarilla-plaza')).toBeDefined();
+    expect(plazaBiblioteca.getObjectByName('islotes-plaza-biblioteca')).toBeDefined();
+    expect(plazaBiblioteca.getObjectByName('luminarias-plaza-biblioteca')).toBeDefined();
+    expect(plazaBiblioteca.getObjectByName('mesas-plaza-biblioteca')).toBeDefined();
+    expect(plazaBiblioteca.getObjectByName('vegetacion-plaza-biblioteca')).toBeDefined();
+
+    // Estacionamiento de Estudiantes al oeste de Canchas y sendero desde el puente
+    expect(estacionamientoEst.getObjectByName('sendero-acceso-estacionamiento')).toBeDefined();
+    expect(estacionamientoEst.getObjectByName('cerca-estacionamiento-estudiantes')).toBeDefined();
+    expect(estacionamientoEst.getObjectByName('garita-estacionamiento-estudiantes')).toBeDefined();
+    expect(estacionamientoEst.getObjectByName('lote-estacionamiento-estudiantes')).toBeDefined();
+    expect(estacionamientoEst.getObjectByName('portal-estacionamiento-estudiantes')).toBeDefined();
+    expect(estacionamientoEst.getObjectByName('vegetacion-estacionamiento-estudiantes')).toBeDefined();
+
+    // Cafetín Este entre Contabilidad, Caja y el pasillo oeste
+    expect(cafetinEste.getObjectByName('patio-cafetin-este')).toBeDefined();
+    expect(cafetinEste.getObjectByName('kiosco-cafetin-este')).toBeDefined();
+    expect(cafetinEste.getObjectByName('muros-patio-cafetin')).toBeDefined();
+    expect(cafetinEste.getObjectByName('mobiliario-monolito-cafetin')).toBeDefined();
+    expect(cafetinEste.getObjectByName('vegetacion-cafetin-este')).toBeDefined();
+    expect(base.registros.find((r) => r.lugar.id === 'cafetin-este')).toBeDefined();
+
+    // Jardín Central entre Aula Abierta y Biblioteca/Centro de Idiomas
+    expect(jardinCentral.getObjectByName('senderos-jardin-central')).toBeDefined();
+    expect(jardinCentral.getObjectByName('monumento-aula-abierta')).toBeDefined();
+    expect(jardinCentral.getObjectByName('farol-jardin-central')).toBeDefined();
+    expect(jardinCentral.getObjectByName('vegetacion-jardin-central')).toBeDefined();
 
     // Pabellón Emblemático (Sala de Juicios, A-15..17, Labs 1-2): vitral icónico y ramada sur
     bloqueEmblematico.updateMatrixWorld(true);
@@ -683,7 +740,7 @@ describe('motor 3D Three.js offline', () => {
     }
     const regServ = base.registros.find((r) => r.lugar.id === 'servicio-comunitario')!;
     const [minXServ] = aMundo(cajaDe(regServ.lugar.poligono).minX, cajaDe(regServ.lugar.poligono).minY);
-    expect(new THREE.Box3().setFromObject(regServ.mallaBase).min.x).toBeGreaterThan(minXServ + 2.0);
+    expect(Math.abs(new THREE.Box3().setFromObject(regServ.mallaBase).min.x - minXServ)).toBeLessThan(0.2);
 
     // Copiado y Baños: techos escalonados (Baños más alto detrás), escalera en L, mampara y cantero al oeste
     copiadoBanos.updateMatrixWorld(true);

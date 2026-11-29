@@ -7,7 +7,7 @@ import {
   rotuloCodigo,
   LUGARES,
 } from './catalogo';
-import { ALTO_PLANO, ANCHO_PLANO } from './datos/campus';
+import { ALTO_PLANO, ANCHO_PLANO, MIN_X_PLANO } from './datos/campus';
 import type { Lugar } from './types';
 
 describe('normalizarCodigo', () => {
@@ -119,7 +119,7 @@ describe('catálogo del campus', () => {
     for (const lugar of LUGARES) {
       expect(lugar.poligono.length).toBeGreaterThanOrEqual(3);
       for (const [x, y] of lugar.poligono) {
-        expect(x).toBeGreaterThanOrEqual(0);
+        expect(x).toBeGreaterThanOrEqual(MIN_X_PLANO);
         expect(x).toBeLessThanOrEqual(ANCHO_PLANO);
         expect(y).toBeGreaterThanOrEqual(0);
         expect(y).toBeLessThanOrEqual(ALTO_PLANO);

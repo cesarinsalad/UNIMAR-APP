@@ -662,7 +662,7 @@ export function construirSector1(
     [937, 410, 12.5, 'frondoso'],
     [894, 442, 9.5, 'frondoso'],
     [904, 234, 8.5, 'frondoso'],
-    [754, 286, 11, 'flamboyan'],
+    [754, 286, 11, 'frondoso'],
     [822, 282, 8.5, 'frondoso'],
     [864, 280, 6.5, 'palmera'],
     [862, 524, 8.5, 'frondoso'],

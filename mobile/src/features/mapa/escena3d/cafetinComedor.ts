@@ -506,7 +506,11 @@ export function construirCafetinComedor(
   agregarVentanaReja(banosGrupo, 'N', 466, 320, 324, 2.0, 0.8, mat.vidrio, mat.hierro, mat.madera);
   agregarVentanaReja(banosGrupo, 'S', 508, 320, 324, 2.0, 0.8, mat.vidrio, mat.hierro, mat.madera);
 
-  // Entre ambos baños (pared este x = 344): cerámica clara + 2 bebederos + cartelera informativa
+  const corchoMat = new THREE.MeshLambertMaterial({ color: '#B88B58' });
+  const senalBlancaMat = new THREE.MeshLambertMaterial({ color: '#F5F5F0' });
+  const senalRojaMat = new THREE.MeshLambertMaterial({ color: '#C82828' });
+
+  // Entre ambos baños (pared este x = 344): cerámica clara + 2 bebederos + carteleras y señalética
   banosGrupo.add(
     crearCajaPlanta(343.8, 474, 344.4, 501, 0.35, 1.55, ceramicaBanoMat),
     // Bebedero 1 y Bebedero 2
@@ -514,9 +518,15 @@ export function construirCafetinComedor(
     crearCajaPlanta(344.2, 482, 346.6, 486, 0.05, 0.92, aceroInoxMat),
     crearCajaPlanta(345.0, 477.4, 346.0, 478.6, 0.96, 0.16, mat.hierro),
     crearCajaPlanta(345.0, 483.4, 346.0, 484.6, 0.96, 0.16, mat.hierro),
+    // Cartelera de corcho con marco de madera
+    crearCajaPlanta(343.9, 467.5, 344.7, 473.5, 1.25, 1.05, mat.madera),
+    crearCajaPlanta(344.1, 468.0, 344.85, 473.0, 1.33, 0.89, corchoMat),
     // Cartelera informativa acristalada
     crearCajaPlanta(343.9, 489, 344.7, 500, 1.25, 1.05, mat.madera),
     crearCajaPlanta(344.1, 489.8, 344.85, 499.2, 1.33, 0.89, mat.vidrio),
+    // Señal blanca y roja "No Fumar"
+    crearCajaPlanta(344.0, 501.5, 344.7, 503.2, 1.85, 0.37, senalBlancaMat),
+    crearCajaPlanta(344.1, 501.9, 344.8, 502.8, 1.93, 0.21, senalRojaMat),
   );
   grupo.add(banosGrupo);
 
@@ -721,9 +731,6 @@ export function construirCafetinComedor(
     plazaMesasGrupo,
     jardinDistribuidorGrupo,
     churuatasGrupo,
-    // Vegetación discreta en la plaza norte
-    crearArbolRealista(310, 398, 10, 'palmera', 102, mat),
-    crearArbolRealista(284, 422, 11, 'frondoso', 104, mat),
   );
 
   return grupo;

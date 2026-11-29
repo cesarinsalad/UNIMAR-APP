@@ -261,10 +261,18 @@ export function construirBibliotecaRectorado(
       materialCumbrera: mat.tejaCumbrera,
       materialMadera: maderaOscuraMat,
     }),
-    crearTechoDosAguasMesh(272, 318, 380, 361, h1 + 0.03, {
+    crearTechoDosAguasMesh(346, 318, 380, 361, h1 + 0.03, {
       eje: 'x',
-      altura: 1.75,
-      alero: { n: 0, s: 2.0, e: 2.0, o: 2.2 },
+      altura: 1.67,
+      alero: { n: 0, s: 2.0, e: 0, o: 2.0 },
+      materialTecho: mat.tejaHito,
+      materialCumbrera: mat.tejaCumbrera,
+      materialHastial: mat.estuco,
+      materialMadera: maderaOscuraMat,
+    }),
+    crearTechoUnAguaMesh(318, 318, 346, 338, h1 + 0.03, 'S', {
+      altura: 1.15,
+      alero: { n: 0, s: 1.6, e: 0, o: 1.2 },
       materialTecho: mat.tejaHito,
       materialCumbrera: mat.tejaCumbrera,
       materialHastial: mat.estuco,
@@ -315,7 +323,7 @@ export function construirBibliotecaRectorado(
   grupo.add(ventanalBib);
 
   // Palmeras y arbustos con borde de piedras frente al ventanal oeste (Foto 2)
-  for (const [idx, py] of [252, 276, 300, 326].entries()) {
+  for (const [idx, py] of [252, 276, 300].entries()) {
     grupo.add(
       crearArbolRealista(260, py, 7.2, 'palmera', 120 + idx, matArbol),
       crearArbustoLowPoly(262, py + 7, 2.0, mat.copaBrillante),
@@ -323,21 +331,13 @@ export function construirBibliotecaRectorado(
     );
   }
 
-  // ── D. Servicio Comunitario — Porche cubierto oeste (272..282, 318..361) ─
+  // ── D. Servicio Comunitario — Fachada oeste sin volado (x = 318, 318..338) ─
   const galeriaServ = new THREE.Group();
   galeriaServ.name = 'galeria-servicio-comunitario';
   galeriaServ.add(
-    crearCajaPlanta(271, 318, 283, 361, 0, 0.16, concretoMat),
-    crearCajaPlanta(272, 318, 273.5, 361, 3.46, 0.26, maderaOscuraMat),
-    crearCajaPlanta(281.5, 330, 282.5, 338, 0.66, 2.25, maderaOscuraMat),
-    crearCajaPlanta(281.5, 342, 282.5, 350, 0.66, 2.25, maderaOscuraMat),
-    crearCajaPlanta(281.6, 321, 282.5, 327, 1.15, 1.65, mat.vidrio),
-    crearCajaPlanta(281.3, 339.2, 282.6, 341.2, 1.65, 0.55, concretoMat),
+    crearCajaPlanta(317.5, 321, 318.5, 327, 0.66, 2.25, maderaOscuraMat),
+    crearCajaPlanta(317.5, 329, 318.5, 335, 1.15, 1.65, mat.vidrio),
   );
-  for (const py of [321, 340, 359]) {
-    const [wx, wz] = aMundo(272.7, py);
-    galeriaServ.add(crearBarraEntre([wx, 0.16, wz], [wx, 3.55, wz], 0.2, maderaOscuraMat));
-  }
   grupo.add(galeriaServ);
 
   // ── E. Bloque 2 pisos: Uniradio (PB) + Rectorado (Piso 1) (412..452, 232..272) ─
@@ -429,20 +429,12 @@ export function construirBibliotecaRectorado(
     );
   }
   escaleraRectorado.add(
-    // Descanso superior en y = 260..268 (h = 4.2) + murete blanco + puerta Rectorado + tejado
+    // Descanso superior en y = 260..268 (h = 4.2) + murete blanco + puerta Rectorado
     crearCajaPlanta(452, 260, 459.5, 268, 0, 4.2, mat.estuco),
     crearCajaPlanta(452, 260, 459.5, 268, 4.1, 0.14, caicoMat),
     crearCajaPlanta(458.8, 260, 459.7, 268.2, 4.2, 0.72, mat.estuco),
     crearCajaPlanta(452, 267.4, 459.7, 268.2, 4.2, 0.72, mat.estuco),
     crearCajaPlanta(451.4, 261, 452.5, 267, 4.24, 2.55, maderaOscuraMat),
-    crearTechoUnAguaMesh(452, 260, 459.5, 269, 7.05, 'E', {
-      altura: 0.75,
-      alero: { n: 0.8, s: 0.8, e: 1.0, o: 0 },
-      materialTecho: mat.tejaHito,
-      materialCumbrera: mat.tejaCumbrera,
-      materialHastial: mat.estuco,
-      materialMadera: maderaOscuraMat,
-    }),
   );
   {
     const [bx1, bz1] = aMundo(452.5, 233);

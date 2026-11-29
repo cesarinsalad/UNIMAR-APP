@@ -17,6 +17,7 @@ import type { Lugar, Punto } from '../types';
  * - Bloque Sala de Conferencias 2 / A-40 a 42 (2 pisos).
  * - Bloque Labs 3, 5/6 y A-27 a 29 (Lab. 5 en PB y Lab. 6 en Piso 1).
  */
+export const MIN_X_PLANO = -160;
 export const ANCHO_PLANO = 1024;
 export const ALTO_PLANO = 800;
 
@@ -126,6 +127,12 @@ export const LUGARES: readonly Lugar[] = [
     ],
   },
   { id: 'caja', nombre: 'Caja', tipo: 'ADMINISTRATIVO', referente: true, poligono: rect(768, 191, 834, 272) },
+  {
+    id: 'cafetin-este',
+    nombre: 'Cafetín',
+    tipo: 'COMIDA',
+    poligono: rect(706, 214, 754, 268),
+  },
   { id: 'seguridad', nombre: 'Seguridad', tipo: 'SERVICIOS', poligono: rect(892, 260, 918, 334) },
 
   // ── Biblioteca, Idiomas y Serv. Comunitario (1 piso) + Rectorado / Uniradio (2 pisos) ─
@@ -138,8 +145,8 @@ export const LUGARES: readonly Lugar[] = [
       [272, 232],
       [380, 232],
       [380, 361],
-      [315, 361],
-      [315, 318],
+      [346, 361],
+      [346, 318],
       [272, 318],
     ],
   },
@@ -148,7 +155,7 @@ export const LUGARES: readonly Lugar[] = [
     nombre: 'Servicio Comunitario',
     rotulo: 'Serv. Com.',
     tipo: 'SERVICIOS',
-    poligono: rect(272, 318, 315, 361),
+    poligono: rect(318, 318, 346, 338),
   },
   {
     id: 'rectorado',
@@ -182,6 +189,19 @@ export const LUGARES: readonly Lugar[] = [
     tipo: 'SALA',
     referente: true,
     poligono: rect(526, 314, 632, 380),
+  },
+  {
+    id: 'aula-magna',
+    nombre: 'Aula Magna',
+    tipo: 'SALA',
+    pisos: 0,
+    referente: true,
+    poligono: [
+      [188, 196],
+      [216, 193],
+      [220, 235],
+      [192, 238],
+    ],
   },
 
   // ── Bloques sur-centro ──────────────────────────────────────────────
@@ -336,7 +356,7 @@ export const LUGARES: readonly Lugar[] = [
     tipo: 'ESTACIONAMIENTO',
     pisos: 0,
     referente: true,
-    poligono: rect(12, 160, 118, 395),
+    poligono: rect(-124, 245, -6, 572),
   },
   {
     id: 'estacionamiento',

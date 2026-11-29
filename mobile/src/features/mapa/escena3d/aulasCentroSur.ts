@@ -467,25 +467,42 @@ export function construirAulasCentroSur(
   // =========================================================================
   const plazaEsperaGrupo = new THREE.Group();
   plazaEsperaGrupo.name = 'plaza-espera-a12-13';
+  const rejillaMat = new THREE.MeshLambertMaterial({ color: '#A6B0B9' });
 
   plazaEsperaGrupo.add(
     crearCajaPlanta(356, 410, 391, 445, 0.042, 0.014, gravillaMat),
+    crearCajaPlanta(344, 445, 391, 522, 0, 0.045, gravillaMat),
     crearBancaSinEspaldar(375, 437, 0.056, 0.06, bancaMat, aceroPosteMat),
     crearBancaSinEspaldar(366, 428, 0.056, Math.PI / 2 - 0.08, bancaMat, aceroPosteMat),
     crearBancaSinEspaldar(375, 419, 0.056, -0.1, bancaMat, aceroPosteMat),
     crearCajaPlanta(382, 435, 384, 437, 0.05, 0.44, mat.zocalo),
+    crearCajaPlanta(382, 461, 384, 463, 0.05, 0.44, mat.zocalo),
     crearGranArbolSombra(363, 411, mat),
     crearArbustoLowPoly(366, 413, 2.3, mat.copaOscura),
     crearArbustoLowPoly(358, 434, 2.4, trinitariaMat),
+    crearArbustoLowPoly(377, 452, 1.9, mat.copaOscura),
+    crearArbustoLowPoly(349, 512, 2.5, mat.copaOscura),
+    // Seto verde continuo frente a A-13 y A-12 y esquina delantera con rejilla
+    crearCajaPlanta(398, 406, 404, 464, 0, 0.055, mat.copaClara),
+    crearCajaPlanta(396, 390, 404, 404, 0.045, 0.011, mat.copaClara),
+    crearCajaPlanta(397.5, 395, 400.5, 398.5, 0.056, 0.016, rejillaMat),
   );
-  const [wxFarE, wzFarE] = aMundo(383, 436);
-  const lampEspera = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.13, 7), farolFocoMat);
-  lampEspera.position.set(wxFarE, 3.3, wzFarE + 0.28);
-  plazaEsperaGrupo.add(
-    crearBarraEntre([wxFarE, 0.49, wzFarE], [wxFarE, 3.35, wzFarE], 0.065, aceroPosteMat, true),
-    crearBarraEntre([wxFarE, 3.32, wzFarE], [wxFarE, 3.42, wzFarE + 0.28], 0.035, aceroPosteMat),
-    lampEspera,
-  );
+  for (const sy of [410, 419, 428, 437, 446, 455, 462]) {
+    plazaEsperaGrupo.add(crearArbustoLowPoly(400.5, sy, 1.55, mat.copaBrillante));
+  }
+  for (const jy of [412, 434, 456, 478, 500, 518]) {
+    plazaEsperaGrupo.add(crearCajaPlanta(391, jy - 0.35, 398, jy + 0.35, 0.05, 0.01, caicoMat));
+  }
+  for (const fy of [436, 462]) {
+    const [wxFarE, wzFarE] = aMundo(383, fy);
+    const lampEspera = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.13, 7), farolFocoMat);
+    lampEspera.position.set(wxFarE, 3.3, wzFarE + 0.28);
+    plazaEsperaGrupo.add(
+      crearBarraEntre([wxFarE, 0.49, wzFarE], [wxFarE, 3.35, wzFarE], 0.065, aceroPosteMat, true),
+      crearBarraEntre([wxFarE, 3.32, wzFarE], [wxFarE, 3.42, wzFarE + 0.28], 0.035, aceroPosteMat),
+      lampEspera,
+    );
+  }
   grupo.add(plazaEsperaGrupo);
 
   return grupo;

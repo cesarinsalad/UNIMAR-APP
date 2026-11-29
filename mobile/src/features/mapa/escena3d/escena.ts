@@ -27,6 +27,7 @@ import {
   type EventoMapa3D,
 } from './constantes';
 import { construirAulaAbierta } from './aulaAbierta';
+import { construirAulaMagna } from './aulaMagna';
 import { construirAulasCentroSur } from './aulasCentroSur';
 import { construirBibliotecaRectorado } from './bibliotecaRectorado';
 import { construirBloqueA01 } from './bloqueA01';
@@ -37,10 +38,14 @@ import { construirBloqueLabs356 } from './bloqueLabs356';
 import { construirBloqueSalaConf1 } from './bloqueSalaConf1';
 import { construirBloqueVicerrectorado } from './bloqueVicerrectorado';
 import { construirCafetinComedor } from './cafetinComedor';
+import { construirCafetinEste } from './cafetinEste';
 import { construirCopiadoBanos } from './copiadoBanos';
 import { construirBaseCampus, type RegistroLugarMesh } from './edificiosBase';
+import { construirEstacionamientoEstudiantes } from './estacionamientoEstudiantes';
 import { construirExtensionHumanidades } from './extensionHumanidades';
 import { construirInnovarPev } from './innovarPev';
+import { construirJardinCentral } from './jardinCentral';
+import { construirPlazaBiblioteca } from './plazaBiblioteca';
 import { construirPuenteCanchas } from './puenteCanchas';
 import { construirSalaConferencias2 } from './salaConferencias2';
 import { construirSector1, type MaterialesSector1 } from './sector1';
@@ -66,7 +71,7 @@ const PITCH_2D = (2.5 * Math.PI) / 180;
 const DIST_INICIAL = 242;
 const DIST_MIN = 38;
 const DIST_MAX = 330;
-const LIMITE_PAN_X = 145;
+const LIMITE_PAN_X = 225;
 const LIMITE_PAN_Z = 135;
 
 export function montarMapa3D(
@@ -208,6 +213,11 @@ export function montarMapa3D(
   const bloqueSalaConf1 = construirBloqueSalaConf1(materiales, registrarTecho);
   const bloqueVicerrectorado = construirBloqueVicerrectorado(materiales, registrarTecho);
   const bloqueEmblematico = construirBloqueEmblematico(materiales, registrarTecho);
+  const jardinCentral = construirJardinCentral(materiales, registrarTecho);
+  const cafetinEste = construirCafetinEste(materiales, registrarTecho);
+  const estacionamientoEstudiantes = construirEstacionamientoEstudiantes(materiales, registrarTecho);
+  const plazaBiblioteca = construirPlazaBiblioteca(materiales);
+  const aulaMagna = construirAulaMagna(materiales);
   escena.add(
     base.grupo,
     sector1,
@@ -227,6 +237,11 @@ export function montarMapa3D(
     bloqueSalaConf1,
     bloqueVicerrectorado,
     bloqueEmblematico,
+    jardinCentral,
+    cafetinEste,
+    estacionamientoEstudiantes,
+    plazaBiblioteca,
+    aulaMagna,
   );
 
   const registrosPorId = new Map<string, RegistroLugarMesh>();

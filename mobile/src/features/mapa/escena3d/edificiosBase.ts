@@ -12,13 +12,10 @@ import {
 } from './constantes';
 import {
   crearArbolRealista,
-  crearArbustoLowPoly,
-  crearBancaParque,
   crearCajaPlanta,
   crearExtrusionPoligono,
   crearTechoCuatroAguasMesh,
   crearTechoDosAguasMesh,
-  crearVehiculo,
 } from './primitivas';
 import type { MaterialesSector1 } from './sector1';
 import { crearTexturaPisoAulaAbierta } from './texturas';
@@ -76,26 +73,22 @@ const CAMINERIAS: readonly [number, number, number, number][] = [
   [486, 574, 510, 740],
   [684, 48, 702, 312],
   [668, 376, 686, 576],
-  [88, 395, 114, 434],
   [226, 108, 406, 121],
   [368, 12, 392, 108],
   [391, 97, 702, 115],
   [250, 214, 586, 231],
   [380, 274, 586, 313],
-  [250, 364, 526, 388],
+  [384, 364, 526, 388],
   [522, 380, 718, 396],
   [391, 467, 684, 481],
   [250, 561, 684, 576],
   [486, 658, 782, 680],
   [460, 722, 510, 740],
-  [102, 432, 118, 510],
-  [118, 494, 192, 510],
+  [-4, 496, 192, 508],
   [250, 452, 266, 566],
 ];
 
 const PLAZAS_GRAVILLA: readonly [number, number, number, number][] = [
-  [468, 304, 524, 382],
-  [268, 366, 386, 444],
   [672, 316, 712, 364],
 ];
 
@@ -135,12 +128,6 @@ const POLIGONO_MURO_GALERIA: Readonly<Record<string, readonly Punto[]>> = {
     [506, 236],
     [506, 292],
     [477, 292],
-  ],
-  'servicio-comunitario': [
-    [282, 318],
-    [315, 318],
-    [315, 361],
-    [282, 361],
   ],
   innovar: [
     [394, 740],
@@ -379,12 +366,11 @@ export function construirBaseCampus(
     roughness: 0.25,
     metalness: 0.08,
   });
-  const puenteMat = new THREE.MeshStandardMaterial({ color: '#E8DAC4', roughness: 0.84 });
   const ladrilloMat = new THREE.MeshStandardMaterial({ color: '#C85E3B', roughness: 0.8 });
   const balconMat = new THREE.MeshStandardMaterial({ color: '#FFFBF4', roughness: 0.82 });
 
   grupo.add(
-    crearCajaPlanta(-12, -14, 928, 820, -0.1, 0.1, terrenoMat),
+    crearCajaPlanta(-195, -14, 928, 820, -0.1, 0.1, terrenoMat),
     crearExtrusionPoligono(cintaPts(QUEBRADA, 42), -0.02, 0.03, bosqueMat),
     crearExtrusionPoligono(
       [
@@ -399,7 +385,6 @@ export function construirBaseCampus(
     ),
     crearExtrusionPoligono(cintaPts(QUEBRADA, 14), -0.01, 0.03, rioOrillaMat),
     crearExtrusionPoligono(cintaPts(QUEBRADA, 7.5), 0, 0.04, rioAguaMat),
-    crearCajaPlanta(-26, 254, 12, 302, -0.01, 0.03, puenteMat),
   );
 
   for (const [x1, y1, x2, y2] of CAMINERIAS) {
@@ -415,16 +400,26 @@ export function construirBaseCampus(
   for (const lugar of LUGARES) {
     const h = ALTURA_MURO_PERSONALIZADA[lugar.id] ?? alturaMetros3D(lugar);
     if (lugar.pisos === 0) {
+      const esAulaMagna = lugar.id === 'aula-magna';
       const colorNormal =
         lugar.id === 'canchas'
           ? '#D3C9B4'
           : lugar.id === 'estacionamiento'
             ? COLOR_GRAVILLA
-            : '#E4DDD0';
+            : lugar.id === 'estacionamiento-estudiantes'
+              ? '#B5946D'
+              : esAulaMagna
+                ? '#4F9880'
+                : '#E4DDD0';
 
       const materialBase = new THREE.MeshStandardMaterial({ color: colorNormal, roughness: 0.88 });
 
-      const mallaBase = crearExtrusionPoligono(lugar.poligono, 0.005, 0.028, materialBase);
+      const mallaBase = crearExtrusionPoligono(
+        lugar.poligono,
+        esAulaMagna ? 0.34 : 0.005,
+        esAulaMagna ? 0.08 : 0.028,
+        materialBase,
+      );
       mallaBase.userData.lugarId = lugar.id;
       grupo.add(mallaBase);
       registros.push({ lugar, mallaBase, materialBase, colorNormal });
@@ -432,9 +427,10 @@ export function construirBaseCampus(
       continue;
     }
 
-    if (lugar.id === 'aula-abierta' || lugar.id === 'cafetin-sur') {
+    if (lugar.id === 'aula-abierta' || lugar.id === 'cafetin-sur' || lugar.id === 'cafetin-este') {
       const esAula = lugar.id === 'aula-abierta';
-      const colorNormal = esAula ? '#58AEB0' : '#5E7F7A';
+      const esCafetinEste = lugar.id === 'cafetin-este';
+      const colorNormal = esAula ? '#58AEB0' : esCafetinEste ? COLOR_GRAVILLA : '#5E7F7A';
       const materialBase =
         esAula && pisoAulaTex
           ? new THREE.MeshStandardMaterial({ color: '#FFFFFF', map: pisoAulaTex, roughness: 0.78 })
@@ -442,7 +438,7 @@ export function construirBaseCampus(
       const mallaBase = crearExtrusionPoligono(
         lugar.poligono,
         0.02,
-        esAula ? 0.68 : 0.36,
+        esAula ? 0.68 : esCafetinEste ? 0.03 : 0.36,
         materialBase,
       );
       mallaBase.userData.lugarId = lugar.id;
@@ -472,27 +468,6 @@ export function construirBaseCampus(
     grupo.add(mallaBase);
     registros.push({ lugar, mallaBase, materialBase, colorNormal: colorMuro });
     mallasInteractivas.push(mallaBase);
-  }
-
-  grupo.add(crearCajaPlanta(18, 270, 112, 286, 0.04, 0.14, bosqueMat));
-  const carrosEst: readonly [number, number, string][] = [
-    [38, 208, '#5B6E87'],
-    [74, 208, '#FFFDF7'],
-    [102, 208, '#E86A58'],
-    [52, 250, '#3B82F6'],
-    [90, 250, '#FFFDF7'],
-    [36, 340, '#F2B84B'],
-    [72, 340, '#49B0A4'],
-    [100, 380, '#FFFDF7'],
-  ];
-  for (const [cx, cy, color] of carrosEst) {
-    grupo.add(
-      crearVehiculo(cx, cy, 0, color, 'auto', {
-        vidrio: mat.vidrio,
-        llanta: mat.llanta,
-        zocaloAzul: mat.zocalo,
-      }),
-    );
   }
 
   for (const p of PABELLONES_BASE) {
@@ -565,23 +540,6 @@ export function construirBaseCampus(
     }
   }
 
-  const bancas: readonly [number, number][] = [
-    [486, 326],
-    [504, 348],
-    [486, 366],
-  ];
-  for (const [bx, by] of bancas) {
-    grupo.add(crearBancaParque(bx, by, 0, mat.madera, mat.hierro));
-  }
-
-  // Arbustos low-poly en las plazas internas
-  for (const [ax, ay] of [
-    [474, 314],
-    [516, 370],
-  ] as const) {
-    grupo.add(crearArbustoLowPoly(ax, ay, 2.6, mat.copaBrillante));
-  }
-
   const arbolesBase: readonly [number, number, number, 'frondoso' | 'palmera' | 'flamboyan'][] = [
     [130, 32, 14, 'frondoso'],
     [144, 86, 13, 'frondoso'],
@@ -589,7 +547,6 @@ export function construirBaseCampus(
     [184, 52, 13, 'frondoso'],
     [192, 128, 12, 'frondoso'],
     [142, 206, 13, 'frondoso'],
-    [196, 208, 13, 'frondoso'],
     [136, 274, 14, 'frondoso'],
     [196, 294, 13, 'frondoso'],
     [142, 348, 13, 'frondoso'],
@@ -603,13 +560,6 @@ export function construirBaseCampus(
     [172, 704, 13, 'frondoso'],
     [214, 692, 13, 'frondoso'],
     [28, 678, 14, 'frondoso'],
-    [28, 278, 10, 'palmera'],
-    [48, 278, 10, 'palmera'],
-    [68, 278, 10, 'palmera'],
-    [88, 278, 10, 'palmera'],
-    [106, 278, 10, 'palmera'],
-    [490, 336, 11, 'frondoso'],
-    [490, 372, 10, 'palmera'],
     [622, 28, 12, 'frondoso'],
     [664, 30, 12, 'frondoso'],
     [634, 654, 12, 'frondoso'],
