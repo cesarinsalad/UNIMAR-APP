@@ -10,6 +10,7 @@ import { construirBloqueA24 } from './bloqueA24';
 import { construirBloqueA30 } from './bloqueA30';
 import { construirBloqueLabs356 } from './bloqueLabs356';
 import { construirBloqueSalaConf1 } from './bloqueSalaConf1';
+import { construirBloqueVicerrectorado } from './bloqueVicerrectorado';
 import { construirCafetinComedor } from './cafetinComedor';
 import { construirCopiadoBanos } from './copiadoBanos';
 import {
@@ -260,6 +261,7 @@ describe('motor 3D Three.js offline', () => {
     const bloqueA24 = construirBloqueA24(mat, (o) => techos.push(o));
     const bloqueLabs356 = construirBloqueLabs356(mat, (o) => techos.push(o));
     const bloqueSalaConf1 = construirBloqueSalaConf1(mat, (o) => techos.push(o));
+    const bloqueVicerrectorado = construirBloqueVicerrectorado(mat, (o) => techos.push(o));
 
     expect(base.registros).toHaveLength(LUGARES.length);
     expect(base.mallasInteractivas).toHaveLength(LUGARES.length);
@@ -281,6 +283,32 @@ describe('motor 3D Three.js offline', () => {
     expect(verificarGeometriaFinita(bloqueA24)).toBeGreaterThan(80);
     expect(verificarGeometriaFinita(bloqueLabs356)).toBeGreaterThan(100);
     expect(verificarGeometriaFinita(bloqueSalaConf1)).toBeGreaterThan(100);
+    expect(verificarGeometriaFinita(bloqueVicerrectorado)).toBeGreaterThan(150);
+
+    // Bloque Vicerrectorado Académico: núcleo de 2 pisos y anexos coloniales de 1 piso
+    bloqueVicerrectorado.updateMatrixWorld(true);
+    const techoViceAcad = bloqueVicerrectorado.getObjectByName('techo-vicerrectorado');
+    const galeriaVice = bloqueVicerrectorado.getObjectByName('galeria-escalera-vicerrectorado');
+    const anexosVice = bloqueVicerrectorado.getObjectByName('anexos-vicerrectorado');
+    const entornoVice = bloqueVicerrectorado.getObjectByName('entorno-vicerrectorado');
+    expect(techoViceAcad).toBeDefined();
+    expect(techos).toContain(techoViceAcad);
+    expect(galeriaVice).toBeDefined();
+    expect(anexosVice).toBeDefined();
+    expect(entornoVice).toBeDefined();
+    for (const id2Pisos of ['vicerrectorado-academico', 'a-20', 'a-21'] as const) {
+      const reg = base.registros.find((r) => r.lugar.id === id2Pisos)!;
+      expect(new THREE.Box3().setFromObject(reg.mallaBase).max.y).toBeGreaterThan(6.8);
+    }
+    for (const id1Piso of ['a-18', 'a-19', 'decanato-estudios-generales', 'decanato-ingenieria'] as const) {
+      const reg = base.registros.find((r) => r.lugar.id === id1Piso)!;
+      expect(new THREE.Box3().setFromObject(reg.mallaBase).max.y).toBeLessThan(4.5);
+    }
+    const boxA21 = new THREE.Box3().setFromObject(base.registros.find((r) => r.lugar.id === 'a-21')!.mallaBase);
+    const boxDecEG = new THREE.Box3().setFromObject(
+      base.registros.find((r) => r.lugar.id === 'decanato-estudios-generales')!.mallaBase,
+    );
+    expect(boxDecEG.min.x).toBeGreaterThan(boxA21.max.x + 10.0);
 
     // Bloque Sala de Conferencias 1, A-22, A-23 y Salón de Dibujo: pasillo central entre alas
     bloqueSalaConf1.updateMatrixWorld(true);
@@ -544,6 +572,7 @@ describe('motor 3D Three.js offline', () => {
 
     // Bloque A-01 a 04 / Lab. 4 / Decanatos: techo curvo continuo, esquina SW retranqueada y Lab. 4 al sur
     bloqueA01.updateMatrixWorld(true);
+    bloqueA01.updateMatrixWorld(true);
     const techoBloqueA01 = bloqueA01.getObjectByName('techo-bloque-a01');
     expect(techoBloqueA01).toBeDefined();
     expect(techos).toContain(techoBloqueA01);
@@ -557,8 +586,8 @@ describe('motor 3D Three.js offline', () => {
     expect(escA01).toBeDefined();
     expect(entLab4).toBeDefined();
     expect(jaulaLab4).toBeDefined();
-    const [xCentroA01, zCentroA01] = aMundo(564, 606);
-    const [xRetorno, zRetranqueoLab4] = aMundo(548, 618);
+    const [xCentroA01, zCentroA01] = aMundo(564, 618);
+    const [xRetorno, zRetranqueoLab4] = aMundo(548, 630);
     expect(new THREE.Box3().setFromObject(escA01!).min.x).toBeLessThan(xCentroA01);
     expect(new THREE.Box3().setFromObject(entLab4!).max.z).toBeGreaterThan(zCentroA01);
     expect(new THREE.Box3().setFromObject(entLab4!).min.x).toBeLessThanOrEqual(xRetorno + 1);
@@ -568,6 +597,11 @@ describe('motor 3D Three.js offline', () => {
       const [, minZNorte] = aMundo(cajaDe(reg.lugar.poligono).minX, cajaDe(reg.lugar.poligono).minY);
       expect(new THREE.Box3().setFromObject(reg.mallaBase).min.z).toBeGreaterThan(minZNorte + 2.0);
     }
+    const regCst = base.registros.find((r) => r.lugar.id === 'cst')!;
+    const regDecEGSep = base.registros.find((r) => r.lugar.id === 'decanato-estudios-generales')!;
+    expect(new THREE.Box3().setFromObject(regCst.mallaBase).min.z).toBeGreaterThan(
+      new THREE.Box3().setFromObject(regDecEGSep.mallaBase).max.z + 6.5,
+    );
     const regLab4 = base.registros.find((r) => r.lugar.id === 'lab-4')!;
     const regA01 = base.registros.find((r) => r.lugar.id === 'a-01-04')!;
     expect(new THREE.Box3().setFromObject(regA01.mallaBase).max.z).toBeGreaterThan(

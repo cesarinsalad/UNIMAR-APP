@@ -671,7 +671,6 @@ export function construirSector1(
     [696, 356, 10, 'palmera'],
     [686, 412, 11, 'palmera'],
     [696, 448, 11, 'palmera'],
-    [688, 492, 12, 'frondoso'],
     [696, 536, 11, 'palmera'],
   ];
   arbolesSector1.forEach(([ax, ay, rad, tipo], idx) => {

@@ -553,22 +553,19 @@ const PABELLONES: readonly Pabellon[] = [
   { rect: [525, 400, 667, 466], pisos: 1, estilo: 'emblematico' },
   { rect: [264, 455, 386, 559], pisos: 1, estilo: 'colonial' },
   { rect: [404, 482, 508, 560], pisos: 1, estilo: 'colonial' },
-  {
-    rect: [525, 482, 667, 561],
-    pisos: 2,
-    estilo: 'colonial',
-    escalera: [667, 504, 674, 532],
-  },
+  { rect: [525, 482, 625, 536], pisos: 2, estilo: 'colonial' },
+  { rect: [525, 536, 553, 561], pisos: 1, estilo: 'colonial' },
+  { rect: [625, 482, 667, 561], pisos: 1, estilo: 'colonial' },
 
   // Franja sur
   { rect: [343, 627, 416, 663], pisos: 2, estilo: 'colonial' },
   { rect: [343, 663, 436, 700], pisos: 1, estilo: 'colonial' },
   { rect: [440, 630, 484, 700], pisos: 1, estilo: 'colonial' },
   {
-    rect: [511, 577, 617, 635],
+    rect: [511, 589, 617, 647],
     pisos: 3,
     estilo: 'colonial',
-    escalera: [617, 592, 624, 620],
+    escalera: [617, 604, 624, 632],
   },
   { rect: [394, 740, 509, 779], pisos: 2, estilo: 'colonial' },
   { rect: [872, 532, 920, 637], pisos: 1, estilo: 'ceu' },

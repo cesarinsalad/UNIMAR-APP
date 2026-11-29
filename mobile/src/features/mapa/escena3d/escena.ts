@@ -34,6 +34,7 @@ import { construirBloqueA24 } from './bloqueA24';
 import { construirBloqueA30 } from './bloqueA30';
 import { construirBloqueLabs356 } from './bloqueLabs356';
 import { construirBloqueSalaConf1 } from './bloqueSalaConf1';
+import { construirBloqueVicerrectorado } from './bloqueVicerrectorado';
 import { construirCafetinComedor } from './cafetinComedor';
 import { construirCopiadoBanos } from './copiadoBanos';
 import { construirBaseCampus, type RegistroLugarMesh } from './edificiosBase';
@@ -204,6 +205,7 @@ export function montarMapa3D(
   const bloqueA24 = construirBloqueA24(materiales, registrarTecho);
   const bloqueLabs356 = construirBloqueLabs356(materiales, registrarTecho);
   const bloqueSalaConf1 = construirBloqueSalaConf1(materiales, registrarTecho);
+  const bloqueVicerrectorado = construirBloqueVicerrectorado(materiales, registrarTecho);
   escena.add(
     base.grupo,
     sector1,
@@ -221,6 +223,7 @@ export function montarMapa3D(
     bloqueA24,
     bloqueLabs356,
     bloqueSalaConf1,
+    bloqueVicerrectorado,
   );
 
   const registrosPorId = new Map<string, RegistroLugarMesh>();

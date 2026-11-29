@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-import { COLOR_CAICO, METROS_POR_PISO, aMundo } from './constantes';
+import { COLOR_CAICO, ESCALA, METROS_POR_PISO, aMundo } from './constantes';
 import {
   crearArbolRealista,
   crearArbustoLowPoly,
@@ -93,6 +93,7 @@ export function construirBloqueA01(
 ): THREE.Group {
   const grupo = new THREE.Group();
   grupo.name = 'bloque-a01-hito';
+  grupo.position.z = 12 * ESCALA;
 
   const h1 = METROS_POR_PISO;
   const h2 = 2 * METROS_POR_PISO;
@@ -433,10 +434,11 @@ export function construirBloqueA01(
 
   // ── E. Caminerías con franjas de caico, 2 faroles y caja azul frontal ────
   grupo.add(
+    crearCajaPlanta(509, 561, 620, 577, 0, 0.048, concretoMat),
     crearCajaPlanta(509, 631, 550, 640, 0, 0.05, concretoMat),
-    crearCajaPlanta(564, 646, 574, 654, 0, 0.68, mat.zocalo),
+    crearCajaPlanta(564, 639, 574, 645, 0, 0.68, mat.zocalo),
     crearArbustoLowPoly(530, 573, 2.2, mat.copaBrillante),
-    crearArbustoLowPoly(506, 650, 2.2, setoMat),
+    crearArbustoLowPoly(506, 642, 2.2, setoMat),
   );
   for (let y = 578; y <= 638; y += 15) {
     grupo.add(crearCajaPlanta(486, y, 509, y + 1.4, 0.01, 0.05, caicoMat));

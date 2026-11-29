@@ -33,7 +33,6 @@ interface PabellonBase {
 /** Pabellones restantes (Sectores 2–8) en estilo low-poly cálido. */
 const PABELLONES_BASE: readonly PabellonBase[] = [
   { rect: [525, 400, 667, 466], pisos: 1, emblematico: true },
-  { rect: [525, 482, 667, 561], pisos: 2, escalera: [667, 504, 674, 532] },
   // Franja sur: bloques restantes aún sin modelado propio
 ];
 
@@ -163,22 +162,22 @@ const POLIGONO_MURO_GALERIA: Readonly<Record<string, readonly Punto[]>> = {
     [452, 762],
   ],
   cst: [
-    [511, 588],
-    [548, 588],
-    [548, 606],
-    [511, 606],
-  ],
-  'decanato-derecho': [
-    [548, 588],
-    [617, 588],
-    [617, 606],
-    [548, 606],
-  ],
-  'lab-4': [
-    [511, 606],
-    [548, 606],
+    [511, 600],
+    [548, 600],
     [548, 618],
     [511, 618],
+  ],
+  'decanato-derecho': [
+    [548, 600],
+    [617, 600],
+    [617, 618],
+    [548, 618],
+  ],
+  'lab-4': [
+    [511, 618],
+    [548, 618],
+    [548, 630],
+    [511, 630],
   ],
   'decanato-humanidades': [
     [381, 627],
@@ -248,6 +247,26 @@ const POLIGONO_MURO_GALERIA: Readonly<Record<string, readonly Punto[]>> = {
     [652, 238],
     [642, 238],
   ],
+  'vicerrectorado-academico': [
+    [536, 492],
+    [570, 492],
+    [570, 520],
+    [525, 520],
+    [525, 514],
+    [536, 514],
+  ],
+  cejum: [
+    [570, 492],
+    [625, 492],
+    [625, 500],
+    [570, 500],
+  ],
+  'a-21': [
+    [525, 520],
+    [580, 520],
+    [580, 536],
+    [525, 536],
+  ],
 };
 
 const ALTURA_MURO_PERSONALIZADA: Readonly<Record<string, number>> = {
@@ -288,6 +307,14 @@ const ALTURA_MURO_PERSONALIZADA: Readonly<Record<string, number>> = {
   'a-23': 3.65,
   'sala-conferencias-1': 3.65,
   'a-22': 3.65,
+  'vicerrectorado-academico': 7.4,
+  cejum: 7.4,
+  'a-20': 7.4,
+  'a-21': 7.4,
+  'a-18': 3.55,
+  'a-19': 3.55,
+  'decanato-estudios-generales': 3.55,
+  'decanato-ingenieria': 3.55,
 };
 
 const COLOR_MURO_PERSONALIZADO: Readonly<Record<string, string>> = {

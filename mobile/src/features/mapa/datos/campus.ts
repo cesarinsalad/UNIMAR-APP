@@ -239,8 +239,6 @@ export const LUGARES: readonly Lugar[] = [
     nombre: 'A-18',
     tipo: 'AULA',
     codigos: ['A18'],
-    pisos: 2,
-    piso: 1,
     poligono: rect(625, 482, 667, 500),
   },
   {
@@ -248,8 +246,6 @@ export const LUGARES: readonly Lugar[] = [
     nombre: 'A-19',
     tipo: 'AULA',
     codigos: ['A19'],
-    pisos: 2,
-    piso: 1,
     poligono: rect(625, 500, 667, 520),
   },
   {
@@ -267,16 +263,14 @@ export const LUGARES: readonly Lugar[] = [
     nombre: 'Decanato de Estudios Generales',
     rotulo: 'Dec. E. G.',
     tipo: 'ADMINISTRATIVO',
-    pisos: 2,
-    poligono: rect(580, 520, 625, 561),
+    poligono: rect(625, 520, 646, 561),
   },
   {
     id: 'decanato-ingenieria',
     nombre: 'Decanato de Ingeniería',
     rotulo: 'Dec. Ing.',
     tipo: 'ADMINISTRATIVO',
-    pisos: 2,
-    poligono: rect(625, 520, 667, 561),
+    poligono: rect(646, 520, 667, 561),
   },
 
   // ── Franja sur ──────────────────────────────────────────────────────
@@ -299,14 +293,14 @@ export const LUGARES: readonly Lugar[] = [
     referente: true,
     poligono: rect(440, 630, 484, 700),
   },
-  { id: 'cst', nombre: 'CST', tipo: 'SERVICIOS', pisos: 3, poligono: rect(511, 577, 548, 606) },
+  { id: 'cst', nombre: 'CST', tipo: 'SERVICIOS', pisos: 3, poligono: rect(511, 589, 548, 618) },
   {
     id: 'decanato-derecho',
     nombre: 'Decanato de Derecho, Adm. y Contaduría',
     rotulo: 'Dec. Derecho',
     tipo: 'ADMINISTRATIVO',
     pisos: 3,
-    poligono: rect(548, 577, 617, 606),
+    poligono: rect(548, 589, 617, 618),
   },
   {
     id: 'lab-4',
@@ -314,7 +308,7 @@ export const LUGARES: readonly Lugar[] = [
     tipo: 'LABORATORIO',
     codigos: ['L4'],
     pisos: 3,
-    poligono: rect(511, 606, 548, 635),
+    poligono: rect(511, 618, 548, 647),
   },
   {
     id: 'a-01-04',
@@ -324,7 +318,7 @@ export const LUGARES: readonly Lugar[] = [
     pisos: 3,
     notaPisos: '3 pisos (PB, Piso 1 y Piso 2)',
     referente: true,
-    poligono: rect(548, 606, 617, 635),
+    poligono: rect(548, 618, 617, 647),
   },
   { id: 'innovar', nombre: 'Innovar', tipo: 'SERVICIOS', pisos: 2, poligono: rect(394, 740, 452, 762) },
   { id: 'pev', nombre: 'PEV', tipo: 'SERVICIOS', pisos: 2, poligono: rect(452, 740, 509, 762) },
