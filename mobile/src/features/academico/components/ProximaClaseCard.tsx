@@ -1,5 +1,4 @@
-import { useEffect, useRef } from 'react';
-import { Animated, Easing, Image, Pressable, StyleSheet, View } from 'react-native';
+import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import {
@@ -17,7 +16,6 @@ import IsotipoUnimar from '../../../../assets/images/unimar/isotipo-blanco.png';
 import { hrefMapa } from '@/shared/lib/mapa';
 import { colors, elevation, radius, spacing } from '@/shared/ui';
 import { Card, PressableScale, ThemedButton, ThemedText } from '@/shared/ui';
-import { useMovimientoReducido } from '@/shared/ui/useMovimientoReducido';
 import { formatearHora12, formatearRango12 } from '../horario-bloques';
 import {
   etiquetaCuenta,
@@ -30,38 +28,6 @@ function hhmm24(d: Date): string {
   const hh = String(d.getHours()).padStart(2, '0');
   const mm = String(d.getMinutes()).padStart(2, '0');
   return `${hh}:${mm}`;
-}
-
-function PuntoEnCurso() {
-  const reducido = useMovimientoReducido();
-  const pulso = useRef(new Animated.Value(1)).current;
-
-  useEffect(() => {
-    if (reducido) {
-      pulso.setValue(1);
-      return undefined;
-    }
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(pulso, {
-          toValue: 0.45,
-          duration: 900,
-          easing: Easing.inOut(Easing.ease),
-          useNativeDriver: true,
-        }),
-        Animated.timing(pulso, {
-          toValue: 1,
-          duration: 900,
-          easing: Easing.inOut(Easing.ease),
-          useNativeDriver: true,
-        }),
-      ]),
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [pulso, reducido]);
-
-  return <Animated.View style={[estilos.puntoLive, { opacity: pulso }]} />;
 }
 
 export interface ProximaClaseCardProps {
@@ -188,7 +154,7 @@ export function ProximaClaseCard({
           <View style={estilos.filaSuperior}>
             <View style={estilos.pillEstado}>
               {enCurso ? (
-                <PuntoEnCurso />
+                <View style={estilos.reglaAhora} />
               ) : (
                 <ClockIcon size={13} color={colors.brand.primary} weight="bold" />
               )}
@@ -316,11 +282,11 @@ const estilos = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
   },
-  puntoLive: {
-    width: 7,
-    height: 7,
+  reglaAhora: {
+    width: 3,
+    height: 12,
     borderRadius: radius.pill,
-    backgroundColor: colors.status.success,
+    backgroundColor: colors.brand.primary,
   },
   textoPill: {
     color: colors.brand.primary,
