@@ -155,7 +155,7 @@ export const LUGARES: readonly Lugar[] = [
     nombre: 'Servicio Comunitario',
     rotulo: 'Serv. Com.',
     tipo: 'SERVICIOS',
-    poligono: rect(318, 318, 346, 338),
+    poligono: rect(278, 318, 346, 338),
   },
   {
     id: 'rectorado',
@@ -217,7 +217,7 @@ export const LUGARES: readonly Lugar[] = [
   { id: 'lab-2', nombre: 'Lab. 2', tipo: 'LABORATORIO', codigos: ['L2'], poligono: rect(570, 433, 625, 466) },
   { id: 'a-17', nombre: 'A-17', tipo: 'AULA', codigos: ['A17'], poligono: rect(625, 433, 667, 466) },
   { id: 'comedor', nombre: 'Comedor', tipo: 'COMIDA', referente: true, poligono: rect(264, 466, 316, 508) },
-  { id: 'banos-comedor', nombre: 'Baños', tipo: 'BANOS', poligono: rect(318, 466, 344, 508) },
+  { id: 'banos-comedor', nombre: 'Baños', tipo: 'BANOS', poligono: rect(318, 466, 366, 508) },
   { id: 'cafetin-sur', nombre: 'Cafetín', tipo: 'COMIDA', referente: true, poligono: rect(266, 508, 342, 558) },
   { id: 'a-07', nombre: 'A-07', tipo: 'AULA', codigos: ['A7'], poligono: rect(404, 482, 452, 534) },
   { id: 'a-08', nombre: 'A-08', tipo: 'AULA', codigos: ['A8'], poligono: rect(452, 482, 480, 534) },

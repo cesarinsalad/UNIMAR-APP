@@ -270,7 +270,7 @@ const POLIGONO_MURO_GALERIA: Readonly<Record<string, readonly Punto[]>> = {
 const ALTURA_MURO_PERSONALIZADA: Readonly<Record<string, number>> = {
   'centro-copiado': 3.45,
   biblioteca: 3.75,
-  'servicio-comunitario': 3.75,
+  'servicio-comunitario': 3.12,
   'centro-idiomas': 3.75,
   'recursos-humanos': 3.85,
   'secretaria-general': 3.85,

@@ -475,13 +475,13 @@ export function construirCafetinComedor(
   grupo.add(cafetinGrupo);
 
   // =========================================================================
-  // 4. MÓDULO DE BAÑOS, BEBEDEROS Y CARTELERA (`318..344, 466..508`, SIN VOLADO)
+  // 4. MÓDULO DE BAÑOS, BEBEDEROS Y CARTELERA (`318..366, 466..508`)
   // =========================================================================
   const hBano = 3.55;
   const banosGrupo = new THREE.Group();
   banosGrupo.name = 'banos-comedor-bloque';
 
-  const techoBanos = crearTechoDosAguasMesh(318, 466, 344, 508, hBano + 0.03, {
+  const techoBanos = crearTechoDosAguasMesh(318, 466, 366, 508, hBano + 0.03, {
     eje: 'y',
     altura: 1.3,
     alero: { n: 1.2, s: 1.2, e: 1.4, o: 0.6 },
@@ -497,10 +497,10 @@ export function construirCafetinComedor(
 
   // Puerta en cada lado del bloque (norte y sur), pilastras de hastial y ventanas altas
   banosGrupo.add(
-    crearCajaPlanta(326, 465.4, 333, 466.5, 0.05, 2.35, mat.madera),
-    crearCajaPlanta(326, 507.4, 333, 508.5, 0.05, 2.35, mat.madera),
-    crearCajaPlanta(332.4, 507.2, 333.8, 508.5, 2.35, 2.45, mat.madera),
-    crearCajaPlanta(332.4, 465.4, 333.8, 466.6, 2.35, 2.45, mat.madera),
+    crearCajaPlanta(337, 465.4, 344, 466.5, 0.05, 2.35, mat.madera),
+    crearCajaPlanta(337, 507.4, 344, 508.5, 0.05, 2.35, mat.madera),
+    crearCajaPlanta(343.4, 507.2, 344.8, 508.5, 2.35, 2.45, mat.madera),
+    crearCajaPlanta(343.4, 465.4, 344.8, 466.6, 2.35, 2.45, mat.madera),
   );
   agregarVentanaReja(banosGrupo, 'N', 466, 320, 324, 2.0, 0.8, mat.vidrio, mat.hierro, mat.madera);
   agregarVentanaReja(banosGrupo, 'S', 508, 320, 324, 2.0, 0.8, mat.vidrio, mat.hierro, mat.madera);
@@ -509,23 +509,23 @@ export function construirCafetinComedor(
   const senalBlancaMat = new THREE.MeshLambertMaterial({ color: '#F5F5F0' });
   const senalRojaMat = new THREE.MeshLambertMaterial({ color: '#C82828' });
 
-  // Entre ambos baños (pared este x = 344): cerámica clara + 2 bebederos + carteleras y señalética
+  // Pared este hacia la plaza: cerámica, bebederos, carteleras y señalética.
   banosGrupo.add(
-    crearCajaPlanta(343.8, 474, 344.4, 501, 0.35, 1.55, ceramicaBanoMat),
+    crearCajaPlanta(365.8, 474, 366.4, 501, 0.35, 1.55, ceramicaBanoMat),
     // Bebedero 1 y Bebedero 2
-    crearCajaPlanta(344.2, 476, 346.6, 480, 0.05, 0.92, aceroInoxMat),
-    crearCajaPlanta(344.2, 482, 346.6, 486, 0.05, 0.92, aceroInoxMat),
-    crearCajaPlanta(345.0, 477.4, 346.0, 478.6, 0.96, 0.16, mat.hierro),
-    crearCajaPlanta(345.0, 483.4, 346.0, 484.6, 0.96, 0.16, mat.hierro),
+    crearCajaPlanta(366.2, 476, 368.6, 480, 0.05, 0.92, aceroInoxMat),
+    crearCajaPlanta(366.2, 482, 368.6, 486, 0.05, 0.92, aceroInoxMat),
+    crearCajaPlanta(367.0, 477.4, 368.0, 478.6, 0.96, 0.16, mat.hierro),
+    crearCajaPlanta(367.0, 483.4, 368.0, 484.6, 0.96, 0.16, mat.hierro),
     // Cartelera de corcho con marco de madera
-    crearCajaPlanta(343.9, 467.5, 344.7, 473.5, 1.25, 1.05, mat.madera),
-    crearCajaPlanta(344.1, 468.0, 344.85, 473.0, 1.33, 0.89, corchoMat),
+    crearCajaPlanta(365.9, 467.5, 366.7, 473.5, 1.25, 1.05, mat.madera),
+    crearCajaPlanta(366.1, 468.0, 366.85, 473.0, 1.33, 0.89, corchoMat),
     // Cartelera informativa acristalada
-    crearCajaPlanta(343.9, 489, 344.7, 500, 1.25, 1.05, mat.madera),
-    crearCajaPlanta(344.1, 489.8, 344.85, 499.2, 1.33, 0.89, mat.vidrio),
+    crearCajaPlanta(365.9, 489, 366.7, 500, 1.25, 1.05, mat.madera),
+    crearCajaPlanta(366.1, 489.8, 366.85, 499.2, 1.33, 0.89, mat.vidrio),
     // Señal blanca y roja "No Fumar"
-    crearCajaPlanta(344.0, 501.5, 344.7, 503.2, 1.85, 0.37, senalBlancaMat),
-    crearCajaPlanta(344.1, 501.9, 344.8, 502.8, 1.93, 0.21, senalRojaMat),
+    crearCajaPlanta(366.0, 501.5, 366.7, 503.2, 1.85, 0.37, senalBlancaMat),
+    crearCajaPlanta(366.1, 501.9, 366.8, 502.8, 1.93, 0.21, senalRojaMat),
   );
   grupo.add(banosGrupo);
 

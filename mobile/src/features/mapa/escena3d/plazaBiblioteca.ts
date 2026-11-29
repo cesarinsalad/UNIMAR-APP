@@ -115,8 +115,8 @@ export function construirPlazaBiblioteca(mat: MaterialesSector1): THREE.Group {
   caminos.add(
     // Explanada principal de gravilla + claros abiertos por el recorte de Serv. Comunitario
     crearCajaPlanta(266, 340, 388, 446, 0, 0.03, gravillaMat),
-    crearCajaPlanta(266, 318, 318, 340, 0, 0.03, gravillaMat),
-    crearCajaPlanta(318, 338, 346, 340, 0, 0.03, gravillaMat),
+    crearCajaPlanta(266, 318, 278, 338, 0, 0.03, gravillaMat),
+    crearCajaPlanta(266, 338, 346, 340, 0, 0.03, gravillaMat),
   );
   grupo.add(caminos);
 

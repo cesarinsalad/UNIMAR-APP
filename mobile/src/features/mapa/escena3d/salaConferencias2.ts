@@ -464,6 +464,30 @@ export function construirSalaConferencias2(
     crearCajaPlanta(264.1, 103.8, 264.9, 105.2, 1.75, 0.35, extintorRojoMat),
     trashBin,
   );
+  // Sobre el tramo libre de la barra, frente al taburete junto a la papelera.
+  const postres = new THREE.Group();
+  postres.name = 'plato-galleta-brownie';
+  const [platoX, platoZ] = aMundo(265.2, 100.5);
+  postres.position.set(platoX, 1.06, platoZ);
+  const plato = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.087, 0.014, 16), discoBlancoMat);
+  plato.scale.z = 1.65;
+  plato.position.y = 0.007;
+  const masa = new THREE.MeshLambertMaterial({ color: '#D69851' });
+  const chocolate = new THREE.MeshLambertMaterial({ color: '#50291E' });
+  const galleta = new THREE.Mesh(new THREE.CylinderGeometry(0.064, 0.069, 0.022, 12), masa);
+  galleta.position.set(0, 0.025, -0.068);
+  const brownie = new THREE.Mesh(new THREE.BoxGeometry(0.113, 0.048, 0.113), chocolate);
+  brownie.position.set(0, 0.038, 0.067);
+  brownie.rotation.y = 0.09;
+  postres.add(plato, galleta, brownie);
+  const chispa = new THREE.IcosahedronGeometry(0.01);
+  for (const [x, z] of [[-0.032, -0.014], [0.01, -0.036], [0.037, 0.004], [-0.012, 0.028], [0, 0]] as const) {
+    const trozo = new THREE.Mesh(chispa, chocolate);
+    trozo.position.set(x, 0.012, z);
+    galleta.add(trozo);
+  }
+  cafetinNorteGrupo.add(postres);
+
   for (const pyPart of [73, 88, 103]) {
     cafetinNorteGrupo.add(
       crearCajaPlanta(263.5, pyPart - 0.3, 264.9, pyPart + 0.3, 0.14, 3.16, metalOscuroMat),

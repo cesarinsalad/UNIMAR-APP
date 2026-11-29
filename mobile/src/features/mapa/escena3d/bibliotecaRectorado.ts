@@ -270,14 +270,6 @@ export function construirBibliotecaRectorado(
       materialHastial: mat.estuco,
       materialMadera: maderaOscuraMat,
     }),
-    crearTechoUnAguaMesh(318, 318, 346, 338, h1 + 0.03, 'S', {
-      altura: 1.15,
-      alero: { n: 0, s: 1.6, e: 0, o: 1.2 },
-      materialTecho: mat.tejaHito,
-      materialCumbrera: mat.tejaCumbrera,
-      materialHastial: mat.estuco,
-      materialMadera: maderaOscuraMat,
-    }),
     crearTechoDosAguasMesh(380, 244, 412, 272, h1 + 0.03, {
       eje: 'x',
       altura: 1.47,
@@ -331,12 +323,25 @@ export function construirBibliotecaRectorado(
     );
   }
 
-  // ── D. Servicio Comunitario — Fachada oeste sin volado (x = 318, 318..338) ─
+  // El borde alto del anexo queda bajo el alero sur de Biblioteca, incluida la cumbrera.
+  const techoServicio = crearTechoUnAguaMesh(278, 318, 346, 338, 3.12, 'S', {
+    altura: 0.38,
+    alero: { n: 0, s: 1.6, e: 0, o: 1.2 },
+    materialTecho: mat.tejaHito,
+    materialCumbrera: mat.tejaCumbrera,
+    materialHastial: mat.estuco,
+    materialMadera: maderaOscuraMat,
+  });
+  techoServicio.name = 'techo-servicio-comunitario';
+  registrarTechoColonial(techoServicio);
+  grupo.add(techoServicio);
+
+  // ── D. Servicio Comunitario — Fachada oeste hacia la plaza ─
   const galeriaServ = new THREE.Group();
   galeriaServ.name = 'galeria-servicio-comunitario';
   galeriaServ.add(
-    crearCajaPlanta(317.5, 321, 318.5, 327, 0.66, 2.25, maderaOscuraMat),
-    crearCajaPlanta(317.5, 329, 318.5, 335, 1.15, 1.65, mat.vidrio),
+    crearCajaPlanta(277.5, 321, 278.5, 327, 0.66, 2.25, maderaOscuraMat),
+    crearCajaPlanta(277.5, 329, 278.5, 335, 1.15, 1.65, mat.vidrio),
   );
   grupo.add(galeriaServ);
 
