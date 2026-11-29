@@ -233,7 +233,8 @@ export default function AppLayout() {
                       total={totalNoLeidas.data?.total ?? 0}
                       tono="azul"
                       compacto
-                      tamano={21}
+                      tamano={22}
+                      peso="fill"
                     />
                   )}
                 </View>

@@ -10,7 +10,7 @@ jest.mock('expo-router', () => ({
 }));
 
 jest.mock('phosphor-react-native', () => ({
-  MapTrifoldIcon: () => null,
+  MapPinAreaIcon: () => null,
 }));
 
 jest.mock('@/shared/ui/HojaInferior', () => ({

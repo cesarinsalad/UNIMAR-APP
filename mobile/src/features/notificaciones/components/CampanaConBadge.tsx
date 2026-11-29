@@ -29,7 +29,7 @@ export function CampanaConBadge({
   /** Tamaño del icono Phosphor (default 24). */
   tamano?: number;
   /** Peso del trazo Phosphor (default regular — casa con los iconos del nav bar). */
-  peso?: 'regular' | 'bold';
+  peso?: 'regular' | 'bold' | 'fill';
 }) {
   const color = tono === 'azul' ? colors.text.onPrimary : colors.brand.primary;
   return (
