@@ -9,6 +9,7 @@ import {
   ThemedView,
 } from '@/shared/ui';
 import type { GrupoAno, MateriasParticionadas } from '../helpers';
+import { ordenarMateriasActuales } from '../orden-materias';
 import { AcordeonAno } from './AcordeonAno';
 import { LeyendaActivo } from './LeyendaActivo';
 import { MateriaActualCard } from './MateriaActualCard';
@@ -61,6 +62,10 @@ export function SeccionNotas({
     );
   }
 
+  // Prioridad de lectura: primero las materias con clase hoy, luego
+  // alfabético dentro de cada grupo.
+  const actuales = ordenarMateriasActuales(particion.actuales);
+
   return (
     <ScrollView
       contentContainerStyle={[
@@ -79,17 +84,17 @@ export function SeccionNotas({
           tintColor={colors.brand.primary}
         />
       }>
-      {particion.actuales.length > 0 ? (
+      {actuales.length > 0 ? (
         <>
           <ThemedText variant="caption" weight="semibold" style={estilos.etiquetaGrupo}>
             MATERIAS EN CURSO
           </ThemedText>
           {/* Sin franjas la barra siempre es sólida: la leyenda mentiría. */}
-          {particion.actuales.some((materia) => materia.franjas?.length) ? (
+          {actuales.some((materia) => materia.franjas?.length) ? (
             <LeyendaActivo />
           ) : null}
           <View style={estilos.tarjetasActuales}>
-            {particion.actuales.map((materia) => (
+            {actuales.map((materia) => (
               <MateriaActualCard key={materia.id} materia={materia} />
             ))}
           </View>
