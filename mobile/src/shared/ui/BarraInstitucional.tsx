@@ -1,7 +1,7 @@
 import { Image, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import Logo from '../../../assets/images/unimar/logo-horizontal-blanco.png';
+import Logo from '../../../assets/images/unimar/logo-horizontal-blanco-barra.png';
 
 import { colors, spacing } from './theme';
 
@@ -17,16 +17,30 @@ import { colors, spacing } from './theme';
  *
  * Vive FUERA del Stack en (app)/_layout, de modo que es fija en toda la
  * app autenticada — incluso durante transiciones. Los screens NO vuelven
- * a sumar insets.top: la barra es la única dueña de ese inset.
+ * a sumar insets.top: la barra es la única dueña de ese inset. También
+ * absorbe los insets laterales para no chocar con el cutout en landscape.
+ * El logo usa un export @3x del lockup (321×108) en vez del original de
+ * 8957 px, que solo se justifica en splash/login.
  */
 export function BarraInstitucional({ action }: { action?: React.ReactNode }) {
   const insets = useSafeAreaInsets();
   return (
     <View style={estilos.base}>
       <View style={[estilos.franjaStatus, { height: insets.top }]} />
-      <View style={estilos.chapa}>
+      <View
+        style={[
+          estilos.chapa,
+          {
+            paddingLeft: spacing.md + insets.left,
+            paddingRight: spacing.md + insets.right,
+          },
+        ]}>
         <Image source={Logo} style={estilos.logo} resizeMode="contain" />
-        {action ? <View style={estilos.action}>{action}</View> : null}
+        {action ? (
+          <View style={[estilos.action, { right: spacing.sm + insets.right }]}>
+            {action}
+          </View>
+        ) : null}
       </View>
     </View>
   );
@@ -42,7 +56,6 @@ const estilos = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'flex-start',
     alignItems: 'center',
-    paddingHorizontal: spacing.md,
     backgroundColor: colors.brand.primary,
   },
   logo: { width: 107, height: 36, marginLeft: spacing.xs },

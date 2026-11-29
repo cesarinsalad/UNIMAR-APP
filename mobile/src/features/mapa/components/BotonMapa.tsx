@@ -21,7 +21,7 @@ export function BotonMapa() {
       onPress={() => router.push(hrefMapa())}
       hitSlop={8}
       style={estilos.zona}>
-      <MapTrifoldIcon size={20} color={colors.text.onPrimary} />
+      <MapTrifoldIcon size={19} color={colors.text.onPrimary} />
     </Pressable>
   );
 }

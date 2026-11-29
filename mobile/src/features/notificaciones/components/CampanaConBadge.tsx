@@ -7,11 +7,12 @@ import { ThemedText } from '@/shared/ui';
 import { formatearBadge } from '../hooks/badge';
 
 /**
- * Campana con badge naranja si hay no leídas; navega a la bandeja
+ * Campana con badge si hay no leídas; navega a la bandeja
  * (/notificaciones). Componente del módulo Notificaciones: lo consumen
- * los headers de las tabs (vía HeaderTab action) y el header nativo.
- * Badge = cifra en pill ("9+"/"99+") — triage real. El naranja es SU
- * territorio único en la app (Regla Naranja Exclusiva de DESIGN.md).
+ * la BarraInstitucional (compacto) y cualquier header de contenido.
+ * Badge = cifra en pill ("9"/"99+") — triage real, también sobre la barra
+ * azul. El relleno es `alerta.solid` con cifra blanca (5.18:1, AA): el
+ * naranja puro `accent.urgent` nunca sostiene texto (Regla del Indicador).
  */
 export function CampanaConBadge({
   total,
@@ -23,7 +24,7 @@ export function CampanaConBadge({
   total: number;
   /** 'azul': sobre fondo brand (icono blanco). 'claro': sobre superficie. */
   tono?: 'azul' | 'claro';
-  /** Sin padding horizontal, centrado en 44px (uso en BarraInstitucional). */
+  /** Zona 44×44 sin padding, con el badge pegado a la esquina (barra). */
   compacto?: boolean;
   /** Tamaño del icono Phosphor (default 24). */
   tamano?: number;
@@ -42,18 +43,14 @@ export function CampanaConBadge({
       style={compacto ? estilos.zonaCompacta : estilos.zona}>
       <BellIcon size={tamano} color={color} weight={peso} />
       {total > 0 ? (
-        compacto ? (
-          <View style={estilos.puntoCompacto} />
-        ) : (
-          <View style={estilos.pill}>
-            <ThemedText
-              variant="caption"
-              weight="bold"
-              style={estilos.cifraBadge}>
-              {formatearBadge(total)}
-            </ThemedText>
-          </View>
-        )
+        <View style={compacto ? estilos.pillCompacta : estilos.pill}>
+          <ThemedText
+            variant="caption"
+            weight="bold"
+            style={estilos.cifraBadge}>
+            {formatearBadge(total)}
+          </ThemedText>
+        </View>
       ) : null}
     </Pressable>
   );
@@ -63,7 +60,7 @@ const pillBase = {
   position: 'absolute',
   top: 0,
   right: spacing.xs,
-  backgroundColor: colors.accent.urgent,
+  backgroundColor: colors.alerta.solid,
   borderRadius: radius.pill,
   // Piso de legibilidad de la auditoría (AA): cifra a 12px exige pill más
   // alta que la de 10px; el borde canvas la separa del icono.
@@ -87,17 +84,11 @@ const estilos = StyleSheet.create({
   pill: {
     ...pillBase,
   },
-  /** Punto discreto sobre el azul de la barra; el conteo vive en a11y. */
-  puntoCompacto: {
-    position: 'absolute',
-    top: 9,
-    right: 10,
-    width: 8,
-    height: 8,
-    borderRadius: radius.pill,
-    backgroundColor: colors.accent.urgent,
-    borderWidth: 1.5,
-    borderColor: colors.brand.primary,
+  /** Sobre la barra azul: el borde claro recorta la pill del fondo. */
+  pillCompacta: {
+    ...pillBase,
+    top: 3,
+    right: 3,
   },
   cifraBadge: {
     color: colors.text.onPrimary,

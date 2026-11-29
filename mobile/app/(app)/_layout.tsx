@@ -233,7 +233,7 @@ export default function AppLayout() {
                       total={totalNoLeidas.data?.total ?? 0}
                       tono="azul"
                       compacto
-                      tamano={20}
+                      tamano={21}
                     />
                   )}
                 </View>
@@ -269,6 +269,6 @@ const estilos = StyleSheet.create({
   accionesBarra: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.md,
+    gap: spacing.sm,
   },
 });

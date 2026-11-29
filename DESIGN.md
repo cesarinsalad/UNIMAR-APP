@@ -133,7 +133,7 @@ de estados aspiracionales.
 - Naranja `#FF7A00` solo en puntos de notificación/estado de calendario.
 - Montserrat única, escala 2-en-2 desde 12px; jerarquía por peso.
 - Tab bar flotante tipo pill, siempre blanca con 5 iconos duotone.
-- Headers de pantalla vivos en el contenido (headline + campana), sin headers nativos.
+- Headers de pantalla vivos en el contenido (headline; campana global en la barra), sin headers nativos.
 - Estados vacíos y errores con texto sereno, sin dramatismo rojo salvo reprobadas.
 
 ## Colors
@@ -222,8 +222,9 @@ tipos con la paleta UNIMAR de puntos).
 "esto destruye o está mal" (Eliminar, Cerrar sesión, Reprobada, un error de
 validación). Un aviso urgente usa `colors.alerta.*` aunque sea irreversible:
 el rojo de error en un anuncio de la universidad lo hace leer como falla del
-sistema. El punto de la campana y el de la pestaña Alertas son
-`{colors.accent-urgent}`, el mismo color para el mismo concepto.
+sistema. El indicador de la campana y el de la pestaña Alertas viven en la
+familia naranja; la cifra del badge usa `{colors.alerta.solid}` con texto
+blanco (5.18:1, AA), porque el naranja puro no sostiene texto.
 
 ## Typography
 
@@ -273,8 +274,8 @@ tarjetas/botones, el padding vertical es siempre menor que el horizontal.
   Back, F5 y los enlaces compartidos funcionan. La chapa institucional se
   omite dentro de la consola: su encabezado es la única fuente de contexto.
 - **Pantalla:** padding lateral `{spacing.lg}` (16); header de contenido con
-  `paddingTop: insets.top + 16` (los tabs usan `headerShown: false` y dibujan
-  su propio header claro — headline + campana).
+  `paddingTop: spacing.lg` (los tabs usan `headerShown: false` y dibujan
+  su propio header claro — solo headline; el inset lo absorbe la barra).
 - **Bottom:** ninguna lista termina en el borde; el contenido respeta
   `layout.bottomTabInset` (88px) para la tab bar flotante.
 - **Densidad:** naturaleza lista = filas con separadores hairline dentro de
@@ -446,10 +447,17 @@ el mismo orden de lectura.
   bienvenida: saludo, card de impacto de la última publicación y noticias de la
   audiencia; los eventos tienen su propia sección y los controles operativos
   viven en `/gestion`.
-- **Headers de tab:** en contenido; `headline` 600 "Papel Bond" + campana
-  `CampanaConBadge` (bell Phosphor, punto naranja `{colors.accent.urgent}`
-  con unread > 0). **Detalles:** el título vive EN CONTENIDO — nunca en
-  barra centrada — sobre el back circular blanco flotante (40px,
+- **Barra institucional:** chapa azul `{colors.primary}` fija sobre el
+  Stack en toda la app autenticada (fuera de `/admin` y del editor de
+  comunicados): lockup horizontal blanco a la izquierda y acciones a la
+  derecha (mapa solo móvil + campana global). La campana usa
+  `CampanaConBadge` compacto: cifra de no leídas en pill `{colors.alerta.solid}`
+  con texto blanco (5.18:1) — nunca texto sobre el naranja puro. La chapa
+  absorbe `insets.top` y los insets laterales.
+- **Headers de tab:** en contenido; solo `headline` 600 "Papel Bond" (la
+  campana es global en la barra, no por tab). **Detalles:** el título vive
+  EN CONTENIDO — nunca en barra centrada — sobre el back circular blanco
+  flotante (40px,
   `elevation.sm`, icono `ArrowLeft` azul institucional con fallback a la
   tab de origen en deep-links fríos): `headline` 28 como cabecera del
   documento (detalle de materia) o `subtitle` 600 dentro del documento
@@ -489,8 +497,9 @@ el mismo orden de lectura.
   conservan iniciales.
 
 - **CampanaConBadge:** campana Phosphor 24 sobre contenido claro (tono
-  `claro`) o sobre azul (blanca); punto naranja absoluto 8px cuando hay
-  no leídas.
+  `claro`) o sobre azul (blanca; 21 en la barra); cifra en pill
+  `{colors.alerta.solid}` con texto blanco cuando hay no leídas — compacta
+  en la BarraInstitucional, píldora estándar en contenido.
 - **Tarjetas de estado (Materia/Evento):** fila precedida de barra lateral
   vertical 3px color de estado (azul OFICIAL / azul en curso / gris
   PERSONAL / rojo…) — la firma visual de "esto es un documento con estado".
@@ -577,8 +586,9 @@ el mismo orden de lectura.
 
 ### Do:
 
-- **Do** dibujar headers de tab en contenido (headline + campana) con
-  `headerShown: false` y `paddingTop: insets.top + 16`.
+- **Do** dibujar headers de tab en contenido (headline; la campana global
+  vive en la `BarraInstitucional`) con `headerShown: false` y
+  `paddingTop: spacing.lg` — el inset superior lo absorbe la barra.
 - **Do** usar los tokens de `mobile/src/shared/ui/theme.ts` siempre; valor
   exacto → token → componente, en ese orden de reuso.
 - **Do** colorear notas de datos con el semáforo real: aprobada (azul sello
