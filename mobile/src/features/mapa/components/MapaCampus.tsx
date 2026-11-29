@@ -10,6 +10,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { CompassIcon } from 'phosphor-react-native';
 
 import { colors, elevation, radius } from '@/shared/ui';
+import { useMovimientoReducido } from '@/shared/ui/useMovimientoReducido';
 
 import { lugarPorId } from '../catalogo';
 import type { ComandoMapa3D } from '../escena3d/constantes';
@@ -45,6 +46,7 @@ export function MapaCampus({
   const onTocarRef = useRef(onTocarLugar);
   onTocarRef.current = onTocarLugar;
   const [bearing, setBearing] = useState(-28);
+  const reducido = useMovimientoReducido();
 
   useEffect(() => {
     const el = contenedorRef.current as unknown as HTMLElement | null;
@@ -81,6 +83,10 @@ export function MapaCampus({
       tipos: tiposVisibles ? Array.from(tiposVisibles) : null,
     });
   }, [tiposVisibles, despachar]);
+
+  useEffect(() => {
+    despachar({ type: 'reducirMovimiento', reducido });
+  }, [despachar, reducido]);
 
   useImperativeHandle(
     ref,

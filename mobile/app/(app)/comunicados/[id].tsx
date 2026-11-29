@@ -1,5 +1,4 @@
 import {
-  Image,
   Platform,
   Pressable,
   ScrollView,
@@ -12,8 +11,8 @@ import { useEffect, useState } from 'react';
 import { ArrowLeft, ShareNetwork as ShareIcon } from 'phosphor-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 
-import { fuenteImagen } from '@/features/comunicaciones/api/adjuntos.api';
 import { CuerpoMarkdown } from '@/features/comunicaciones/components/CuerpoMarkdown';
+import { ImagenPortada } from '@/features/comunicaciones/components/ImagenPortada';
 import { SeccionAdjuntos } from '@/features/comunicaciones/components/SeccionAdjuntos';
 import { SeccionInteres } from '@/features/comunicaciones/components/SeccionInteres';
 import { SkeletonComunicadoDetalle } from '@/features/comunicaciones/components/SkeletonComunicadoDetalle';
@@ -288,23 +287,22 @@ function PortadaDetalle({ comunicadoId, pie }: { comunicadoId: string; pie: stri
   if (estado !== 'imagen' || !portada.url) return null;
   return (
     <View style={estilos.portadaWrap}>
-      <Image
-        source={fuenteImagen(portada.url)}
+      <ImagenPortada
+        url={portada.url}
         style={estilos.portadaDetalle}
-        resizeMode="cover"
-        onError={() => setFalloCarga(true)}
-      />
-      {pie ? (
-        <>
-          <LinearGradient
-            colors={['transparent', 'rgba(0,0,0,0.65)']}
-            style={estilos.pieGradiente}
-          />
-          <ThemedText variant="caption" style={estilos.pieTexto} numberOfLines={2}>
-            {pie}
-          </ThemedText>
-        </>
-      ) : null}
+        onError={() => setFalloCarga(true)}>
+        {pie ? (
+          <>
+            <LinearGradient
+              colors={['transparent', 'rgba(0,0,0,0.65)']}
+              style={estilos.pieGradiente}
+            />
+            <ThemedText variant="caption" style={estilos.pieTexto} numberOfLines={2}>
+              {pie}
+            </ThemedText>
+          </>
+        ) : null}
+      </ImagenPortada>
     </View>
   );
 }

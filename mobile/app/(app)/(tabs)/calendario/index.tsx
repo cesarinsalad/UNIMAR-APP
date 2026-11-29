@@ -8,6 +8,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { CaretLeftIcon, CaretRightIcon, PlusIcon, XIcon } from 'phosphor-react-native';
+import Animated, { FadeIn } from 'react-native-reanimated';
 
 import {
   agruparPorDia,
@@ -40,6 +41,8 @@ import {
 } from '@/features/calendario/components/SkeletonProximoEvento';
 import { TarjetaProximoEvento } from '@/features/calendario/components/TarjetaProximoEvento';
 import { colors, layout, radius, spacing, type TipoEventoCalendario } from '@/shared/ui';
+import { CURVA_SALIDA, MOVIMIENTO } from '@/shared/ui/movimiento';
+import { useMovimientoReducido } from '@/shared/ui/useMovimientoReducido';
 import {
   Card,
   EmptyState,
@@ -68,6 +71,7 @@ const MESES_ADELANTE = 72;
  */
 export default function CalendarioScreen() {
   const insets = useSafeAreaInsets();
+  const reducido = useMovimientoReducido();
   const hoy = useMemo(() => new Date(), []);
   const [posicion, setPosicion] = useState<[number, number]>([hoy.getFullYear(), hoy.getMonth()]);
   const [diaSeleccionado, setDiaSeleccionado] = useState<string | null>(null);
@@ -284,7 +288,14 @@ export default function CalendarioScreen() {
           />
         </Card>
 
-      <View style={estilos.seccionDia}>
+      <Animated.View
+        key={seleccion}
+        entering={
+          reducido
+            ? undefined
+            : FadeIn.duration(MOVIMIENTO.seleccion).easing(CURVA_SALIDA)
+        }
+        style={estilos.seccionDia}>
         <View style={estilos.cabeceraDia}>
           <View style={estilos.marcoDia}>
             <ThemedText
@@ -319,7 +330,7 @@ export default function CalendarioScreen() {
           eventos={eventosDelDia(grupos, seleccion)}
           onPresionar={(evento) => setEventoIdHoja(evento.id)}
         />
-      </View>
+      </Animated.View>
 
         <SectionHeader
           title="Próximos eventos"

@@ -1,8 +1,9 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { BellIcon } from 'phosphor-react-native';
 
 import { colors, radius, spacing, typography, fontFamily } from '@/shared/ui';
+import { PressableScale } from '@/shared/ui/PressableScale';
 import { ThemedText } from '@/shared/ui';
 import { formatearBadge } from '../hooks/badge';
 
@@ -33,7 +34,7 @@ export function CampanaConBadge({
 }) {
   const color = tono === 'azul' ? colors.text.onPrimary : colors.brand.primary;
   return (
-    <Pressable
+    <PressableScale
       accessibilityRole="button"
       accessibilityLabel={
         total > 0 ? `Notificaciones, ${total} sin leer` : 'Notificaciones'
@@ -52,7 +53,7 @@ export function CampanaConBadge({
           </ThemedText>
         </View>
       ) : null}
-    </Pressable>
+    </PressableScale>
   );
 }
 

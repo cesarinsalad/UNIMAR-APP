@@ -1,6 +1,7 @@
 import { Modal, Pressable, ScrollView, StyleSheet } from 'react-native';
 
 import { colors, radius, spacing, layout } from './theme';
+import { useMovimientoReducido } from './useMovimientoReducido';
 
 export interface HojaOpener {
   /** Cierra la hoja de inmediato (web: alterna estado del Modal). */
@@ -30,8 +31,14 @@ export interface HojaInferiorProps {
  * archivo-platforma: las pantallas solo hablan abierto/onCerrar/cerrar.
  */
 export function HojaInferior({ abierto, onCerrar, children }: HojaInferiorProps) {
+  const reducido = useMovimientoReducido();
+
   return (
-    <Modal transparent visible={abierto} animationType="slide" onRequestClose={onCerrar}>
+    <Modal
+      transparent
+      visible={abierto}
+      animationType={reducido ? 'none' : 'slide'}
+      onRequestClose={onCerrar}>
       <Pressable accessibilityLabel="Cerrar hoja" style={estilos.cortina} onPress={onCerrar}>
         <Pressable style={estilos.hoja}>
           <ScrollView

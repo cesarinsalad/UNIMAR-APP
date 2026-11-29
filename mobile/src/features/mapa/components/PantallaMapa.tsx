@@ -17,6 +17,7 @@ import {
   PlusIcon,
   XIcon,
 } from 'phosphor-react-native';
+import Animated, { FadeIn } from 'react-native-reanimated';
 
 import { volverA } from '@/shared/lib/navegacion';
 import {
@@ -31,6 +32,8 @@ import {
   spacing,
   touchTarget,
 } from '@/shared/ui';
+import { CURVA_SALIDA, MOVIMIENTO } from '@/shared/ui/movimiento';
+import { useMovimientoReducido } from '@/shared/ui/useMovimientoReducido';
 
 import {
   ETIQUETA_TIPO,
@@ -69,6 +72,7 @@ const FRECUENTES: readonly Lugar[] = IDS_FRECUENTES.map((id) => lugarPorId(id)).
 export function PantallaMapa({ aula, lugar: lugarInicial }: { aula?: string; lugar?: string }) {
   const insets = useSafeAreaInsets();
   const mapa = useRef<MapaCampusHandle>(null);
+  const reducido = useMovimientoReducido();
 
   const ubicacion = useMemo(() => (aula ? resolverAula(aula) : null), [aula]);
   const inicial = ubicacion?.lugar ?? (lugarInicial ? lugarPorId(lugarInicial) : undefined);
@@ -118,6 +122,11 @@ export function PantallaMapa({ aula, lugar: lugarInicial }: { aula?: string; lug
   const mostrarFrecuentes = buscando && !tieneTexto;
   const mostrarTiraFiltrados =
     Boolean(filtro) && !seleccionado && !sinUbicar && lugaresFiltrados.length > 0;
+  const modoPanel = mostrarResultados
+    ? 'resultados'
+    : mostrarFrecuentes
+      ? 'frecuentes'
+      : 'filtros';
 
   return (
     <View style={estilos.pantalla}>
@@ -176,45 +185,61 @@ export function PantallaMapa({ aula, lugar: lugarInicial }: { aula?: string; lug
           </View>
         </View>
 
-        {mostrarResultados ? (
-          <View style={estilos.resultados}>
-            {resultados.length === 0 ? (
-              <ThemedText variant="bodySm" tone="secondary" style={estilos.sinResultados}>
-                Sin coincidencias para «{consulta.trim()}»
+        <Animated.View
+          key={modoPanel}
+          entering={
+            reducido
+              ? undefined
+              : FadeIn.duration(MOVIMIENTO.entrada).easing(CURVA_SALIDA)
+          }>
+          {mostrarResultados ? (
+            <View style={estilos.resultados}>
+              {resultados.length === 0 ? (
+                <ThemedText variant="bodySm" tone="secondary" style={estilos.sinResultados}>
+                  Sin coincidencias para «{consulta.trim()}»
+                </ThemedText>
+              ) : (
+                resultados.map((l) => (
+                  <FilaLugar key={l.id} lugar={l} onPress={() => seleccionar(l)} />
+                ))
+              )}
+            </View>
+          ) : mostrarFrecuentes ? (
+            <View style={estilos.resultados}>
+              <ThemedText
+                variant="caption"
+                tone="secondary"
+                style={estilos.tituloFrecuentes}>
+                Destinos frecuentes
               </ThemedText>
-            ) : (
-              resultados.map((l) => (
+              {FRECUENTES.map((l) => (
                 <FilaLugar key={l.id} lugar={l} onPress={() => seleccionar(l)} />
-              ))
-            )}
-          </View>
-        ) : mostrarFrecuentes ? (
-          <View style={estilos.resultados}>
-            <ThemedText variant="caption" tone="secondary" style={estilos.tituloFrecuentes}>
-              Destinos frecuentes
-            </ThemedText>
-            {FRECUENTES.map((l) => (
-              <FilaLugar key={l.id} lugar={l} onPress={() => seleccionar(l)} />
-            ))}
-          </View>
-        ) : (
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={estilos.chips}
-            keyboardShouldPersistTaps="handled">
-            <Chip size="sm" etiqueta="Todo" activa={filtro === null} onPress={() => setFiltro(null)} />
-            {TIPOS.map((tipo) => (
+              ))}
+            </View>
+          ) : (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={estilos.chips}
+              keyboardShouldPersistTaps="handled">
               <Chip
-                key={tipo}
                 size="sm"
-                etiqueta={ETIQUETA_TIPO[tipo]}
-                activa={filtro === tipo}
-                onPress={() => setFiltro(filtro === tipo ? null : tipo)}
+                etiqueta="Todo"
+                activa={filtro === null}
+                onPress={() => setFiltro(null)}
               />
-            ))}
-          </ScrollView>
-        )}
+              {TIPOS.map((tipo) => (
+                <Chip
+                  key={tipo}
+                  size="sm"
+                  etiqueta={ETIQUETA_TIPO[tipo]}
+                  activa={filtro === tipo}
+                  onPress={() => setFiltro(filtro === tipo ? null : tipo)}
+                />
+              ))}
+            </ScrollView>
+          )}
+        </Animated.View>
       </View>
 
       {/* Capa inferior: controles táctiles 48×48 + tira de categoría / tarjeta. */}
@@ -262,6 +287,7 @@ export function PantallaMapa({ aula, lugar: lugarInicial }: { aula?: string; lug
 
         {seleccionado ? (
           <TarjetaLugar
+            key={seleccionado.id}
             lugar={seleccionado}
             ubicacion={ubicacion}
             onCerrar={() => setSeleccionado(null)}

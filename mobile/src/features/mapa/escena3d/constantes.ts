@@ -169,7 +169,8 @@ export type ComandoMapa3D =
   | { type: 'acercar' }
   | { type: 'alejar' }
   | { type: 'alternarVista3D'; vista3D: boolean }
-  | { type: 'restablecerNorte' };
+  | { type: 'restablecerNorte' }
+  | { type: 'reducirMovimiento'; reducido: boolean };
 
 export type EventoMapa3D =
   | { type: 'ready' }

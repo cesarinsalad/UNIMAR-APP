@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet } from 'react-native';
-import Animated, { useReducedMotion } from 'react-native-reanimated';
+import Animated from 'react-native-reanimated';
 
+import { MOVIMIENTO } from './movimiento';
 import { colors, radius, spacing, touchTarget } from './theme';
 import { ThemedText } from './ThemedText';
+import { useMovimientoReducido } from './useMovimientoReducido';
 
 /**
  * Chip tonal estilo mock: pill con estado por peso óptico/TONO, no borde.
@@ -40,7 +42,7 @@ export function Chip({
 }) {
   const activaColor = tono === 'alerta' ? colors.alerta.ink : colors.brand.primary;
   const [presionada, setPresionada] = useState(false);
-  const reducido = useReducedMotion();
+  const reducido = useMovimientoReducido();
 
   return (
     <Pressable
@@ -99,7 +101,7 @@ const estilos = StyleSheet.create({
   },
   transicion: {
     transitionProperty: 'transform, background-color',
-    transitionDuration: '150ms',
+    transitionDuration: `${MOVIMIENTO.seleccion}ms`,
     transitionTimingFunction: 'ease-in-out',
   },
   activa: { backgroundColor: colors.brand.surfaceBlue },

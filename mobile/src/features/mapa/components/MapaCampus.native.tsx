@@ -11,6 +11,7 @@ import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 import { CompassIcon } from 'phosphor-react-native';
 
 import { colors, elevation, radius } from '@/shared/ui';
+import { useMovimientoReducido } from '@/shared/ui/useMovimientoReducido';
 
 import { lugarPorId } from '../catalogo';
 import type { ComandoMapa3D, EventoMapa3D } from '../escena3d/constantes';
@@ -50,6 +51,7 @@ export function MapaCampus({
   const pendientesRef = useRef<ComandoMapa3D[]>([]);
   const vista3DRef = useRef(true);
   const [bearing, setBearing] = useState(-28);
+  const reducido = useMovimientoReducido();
 
   const despachar = useCallback((cmd: ComandoMapa3D) => {
     if (!listoRef.current || !webViewRef.current) {
@@ -71,6 +73,10 @@ export function MapaCampus({
       tipos: tiposVisibles ? Array.from(tiposVisibles) : null,
     });
   }, [tiposVisibles, despachar]);
+
+  useEffect(() => {
+    despachar({ type: 'reducirMovimiento', reducido });
+  }, [despachar, reducido]);
 
   useImperativeHandle(
     ref,

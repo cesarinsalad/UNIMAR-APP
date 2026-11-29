@@ -4,6 +4,10 @@ module.exports = {
   // El orden importa: '@/(.*)$' capturaría también '@/assets/*' si fuera primero.
   moduleNameMapper: {
     '^@/assets/(.*)$': '<rootDir>/assets/$1',
+    // Reanimated 4 exige el runtime nativo de Worklets. Jest usa el mock
+    // oficial (hooks síncronos, presets y Easing reales) salvo que un test
+    // declare uno local más pequeño.
+    '^react-native-reanimated$': '<rootDir>/__mocks__/react-native-reanimated.ts',
     // Sheets (true-sheet) al mock oficial: el módulo nativo no existe en el
     // runtime de test — wirse por API declarativa (present/dismiss noops).
     '^@lodev09/react-native-true-sheet$': '@lodev09/react-native-true-sheet/mock',

@@ -10,7 +10,7 @@ jest.mock('expo-router', () => ({
 }));
 jest.mock('react-native-reanimated', () => ({
   __esModule: true,
-  default: { View: () => null },
+  default: { View: jest.requireActual('react-native').View },
   useReducedMotion: () => true,
 }));
 // El barrel de shared/ui arrastra Select → HojaInferior (TrueSheet ESM que

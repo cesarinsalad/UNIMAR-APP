@@ -138,6 +138,7 @@ function Documento({
    *  (automático y fijo), así que no se ofrece agregar/quitar. */
   const autoEnAgenda = esDeMiDecanato(evento, usuario?.decanato_id ?? null);
   const [errorMutacion, setErrorMutacion] = useState<string | null>(null);
+  const [errorParticipacion, setErrorParticipacion] = useState<string | null>(null);
   const [confirmarBorrado, setConfirmarBorrado] = useState(false);
 
   async function ejecutarEliminacion() {
@@ -164,6 +165,24 @@ function Documento({
   function pedirBorrado() {
     if (eliminar.isPending) return;
     setConfirmarBorrado(true);
+  }
+
+  async function alternarParticipacion() {
+    if (participar.agregar.isPending || participar.quitar.isPending) return;
+    setErrorParticipacion(null);
+    try {
+      if (evento.participo) {
+        await participar.quitar.mutateAsync(evento.id);
+      } else {
+        await participar.agregar.mutateAsync(evento.id);
+      }
+    } catch (e) {
+      setErrorParticipacion(
+        e instanceof ApiError
+          ? e.message
+          : 'No se pudo actualizar tu agenda. Verifica tu conexión e inténtalo de nuevo.',
+      );
+    }
   }
 
   return (
@@ -241,7 +260,7 @@ function Documento({
       {/* ── Cluster de cierre de la hoja: CTA de agenda (OFICIAL global) +
           nota de agenda automática (OFICIAL de mi decanato) + error de
           mutación — el staff (crud) ya vive en la barra del tope ── */}
-      {evento.tipo === 'OFICIAL' || errorMutacion ? (
+      {evento.tipo === 'OFICIAL' || errorMutacion || errorParticipacion ? (
         <View style={estilos.clusterAcciones}>
           {evento.tipo === 'OFICIAL' ? (
             autoEnAgenda ? (
@@ -256,18 +275,14 @@ function Documento({
                 variant={evento.participo ? 'tonal' : 'primary'}
                 size="md"
                 loading={participar.agregar.isPending || participar.quitar.isPending}
-                onPress={() =>
-                  evento.participo
-                    ? participar.quitar.mutate(evento.id)
-                    : participar.agregar.mutate(evento.id)
-                }
+                onPress={() => void alternarParticipacion()}
               />
             )
           ) : null}
 
-          {errorMutacion ? (
+          {errorMutacion || errorParticipacion ? (
             <ThemedText variant="caption" style={estilos.errorTexto}>
-              {errorMutacion}
+              {errorMutacion ?? errorParticipacion}
             </ThemedText>
           ) : null}
         </View>

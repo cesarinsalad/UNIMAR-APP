@@ -16,13 +16,13 @@ import Animated, {
   cancelAnimation,
   Easing,
   useAnimatedStyle,
-  useReducedMotion,
   useSharedValue,
   withTiming,
   type SharedValue,
 } from 'react-native-reanimated';
 
 import { colors, radius, spacing, touchTarget } from '@/shared/ui';
+import { useMovimientoReducido } from '@/shared/ui/useMovimientoReducido';
 import {
   Card,
   EmptyState,
@@ -130,7 +130,7 @@ export function SeccionHorario({
   const ultimoOffset = useRef(0);
   /** True mientras el dedo está apoyado: en ese lapso no se asienta nada. */
   const arrastrando = useRef(false);
-  const reducido = useReducedMotion();
+  const reducido = useMovimientoReducido();
 
   const hoyIso = diaIsoHoy();
   const ahora = new Date();
@@ -202,7 +202,7 @@ export function SeccionHorario({
   /** Chip de la tira: selecciona y anima la hoja hasta ese día. */
   function irADia(iso: number) {
     setDiaSeleccionado(iso);
-    scrollRef.current?.scrollTo({ x: (iso - 1) * anchoPagina, animated: true });
+    scrollRef.current?.scrollTo({ x: (iso - 1) * anchoPagina, animated: !reducido });
   }
 
   /**
@@ -216,7 +216,7 @@ export function SeccionHorario({
     const iso = indice + 1;
     const objetivo = indice * anchoPagina;
     if (Math.abs(offset - objetivo) > 1) {
-      scrollRef.current?.scrollTo({ x: objetivo, animated: true });
+      scrollRef.current?.scrollTo({ x: objetivo, animated: !reducido });
     }
     // Sin guard por "día actual": si dos asentamientos caen en el mismo batch,
     // el último debe ganar (volver al día de origen no puede descartarse).

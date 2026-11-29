@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Image, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { router } from 'expo-router';
 
 import { spacing, typography } from '@/shared/ui';
 import { PressableScale, Skeleton, ThemedText, ThemedView } from '@/shared/ui';
+import { ImagenPortada } from './ImagenPortada';
 import { PortadaPlaceholder } from './PortadaPlaceholder';
-import { fuenteImagen } from '../api/adjuntos.api';
 import { estadoCargaPortada } from '../helpers';
 import { usePortada } from '../hooks/usePortada';
 import type { Comunicado } from '../types';
@@ -51,10 +51,9 @@ export function NoticiaCard({
       <ThemedView variant="card" style={estilos.card}>
         <View style={estilos.banner}>
           {estadoPortada === 'imagen' && portada.url ? (
-            <Image
-              source={fuenteImagen(portada.url)}
+            <ImagenPortada
+              url={portada.url}
               style={estilos.imagen}
-              resizeMode="cover"
               onError={() => setFalloImagen(true)}
             />
           ) : estadoPortada === 'cargando' ? (

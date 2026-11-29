@@ -2,11 +2,17 @@ import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'rea
 
 import { BarraEliminarNotificaciones } from './BarraEliminarNotificaciones';
 
-jest.mock('react-native-reanimated', () => ({
-  __esModule: true,
-  default: { View: () => null },
-  useReducedMotion: () => true,
-}));
+jest.mock('react-native-reanimated', () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { View } = require('react-native');
+  const transicion = { duration: () => transicion, easing: () => transicion };
+  return {
+    __esModule: true,
+    default: { View },
+    FadeInDown: transicion,
+    FadeOutDown: transicion,
+  };
+});
 
 // El barrel de shared/ui arrastra Select → HojaInferior (TrueSheet ESM que
 // Jest no transforma).

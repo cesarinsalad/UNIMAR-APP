@@ -1,4 +1,5 @@
 import { Pressable, StyleSheet, View } from 'react-native';
+import Animated, { FadeOut, LinearTransition } from 'react-native-reanimated';
 import {
   BellRingingIcon,
   CalendarPlusIcon,
@@ -18,6 +19,8 @@ import {
   radius,
   spacing,
 } from '@/shared/ui';
+import { MOVIMIENTO } from '@/shared/ui/movimiento';
+import { useMovimientoReducido } from '@/shared/ui/useMovimientoReducido';
 import type { Notificacion, TipoNotificacion } from '../types';
 import { horaNotificacion } from '../grupos';
 
@@ -104,6 +107,7 @@ export function NotificacionFila({
   const noLeida = !notificacion.leida;
   const { etiqueta, Icono, tono } = presentacionDe(notificacion);
   const hora = horaNotificacion(notificacion.createdAt);
+  const reducido = useMovimientoReducido();
 
   function manejarPress() {
     if (modoSeleccion) {
@@ -114,81 +118,101 @@ export function NotificacionFila({
   }
 
   return (
-    <Pressable
-      onPress={manejarPress}
-      onLongPress={
-        !modoSeleccion && onIniciarSeleccion
-          ? () => onIniciarSeleccion(notificacion.id)
-          : undefined
+    <Animated.View
+      layout={
+        reducido
+          ? undefined
+          : LinearTransition.duration(MOVIMIENTO.reacomodo)
       }
-      accessibilityRole={modoSeleccion ? 'checkbox' : 'button'}
-      accessibilityState={modoSeleccion ? { checked: seleccionada } : undefined}
-      accessibilityLabel={`${etiqueta}${noLeida ? ', sin leer' : ''}. ${notificacion.titulo}. ${notificacion.cuerpo}`}
-      android_ripple={{ color: colors.brand.surfaceBlue }}
-      style={({ pressed }) => [
-        estilos.fila,
-        modoSeleccion && seleccionada && estilos.seleccionada,
-        pressed && estilos.presionada,
-      ]}>
-      {modoSeleccion ? (
+      exiting={reducido ? undefined : FadeOut.duration(MOVIMIENTO.salida)}>
+      <Pressable
+        onPress={manejarPress}
+        onLongPress={
+          !modoSeleccion && onIniciarSeleccion
+            ? () => onIniciarSeleccion(notificacion.id)
+            : undefined
+        }
+        accessibilityRole={modoSeleccion ? 'checkbox' : 'button'}
+        accessibilityState={modoSeleccion ? { checked: seleccionada } : undefined}
+        accessibilityLabel={`${etiqueta}${noLeida ? ', sin leer' : ''}. ${notificacion.titulo}. ${notificacion.cuerpo}`}
+        android_ripple={{ color: colors.brand.surfaceBlue }}
+        style={({ pressed }) => [
+          estilos.fila,
+          pressed && estilos.presionada,
+        ]}>
+        <Animated.View
+          pointerEvents="none"
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          style={[
+            StyleSheet.absoluteFill,
+            estilos.seleccionada,
+            !reducido && estilos.transicionSeleccion,
+            { opacity: modoSeleccion && seleccionada ? 1 : 0 },
+          ]}
+        />
+        {modoSeleccion ? (
+          <View
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+            style={estilos.selector}>
+            {seleccionada ? (
+              <CheckCircleIcon size={22} color={colors.brand.primary} weight="fill" />
+            ) : (
+              <CircleIcon size={22} color={colors.border.strong} weight="regular" />
+            )}
+          </View>
+        ) : null}
+
         <View
           accessibilityElementsHidden
           importantForAccessibility="no-hide-descendants"
-          style={estilos.selector}>
-          {seleccionada ? (
-            <CheckCircleIcon size={22} color={colors.brand.primary} weight="fill" />
-          ) : (
-            <CircleIcon size={22} color={colors.border.strong} weight="regular" />
-          )}
-        </View>
-      ) : null}
-
-      <View
-        accessibilityElementsHidden
-        importantForAccessibility="no-hide-descendants"
-        style={[
-          estilos.tile,
-          tono === 'rechazo' && { backgroundColor: PALETA_ESTADO_PUBLICACION.DEVUELTO.bgLight },
-          tono === 'aviso' && { backgroundColor: colors.alerta.tint },
-        ]}>
-        <Icono
-          size={20}
-          color={
-            tono === 'rechazo'
-              ? PALETA_ESTADO_PUBLICACION.DEVUELTO.color
-              : tono === 'aviso'
-                ? colors.alerta.ink
-                : colors.brand.primary
-          }
-          weight="regular"
-        />
-        {noLeida ? (
-          <View
-            style={[
-              estilos.punto,
-              modoSeleccion && seleccionada && estilos.puntoSeleccionado,
-            ]}
+          style={[
+            estilos.tile,
+            tono === 'rechazo' && {
+              backgroundColor: PALETA_ESTADO_PUBLICACION.DEVUELTO.bgLight,
+            },
+            tono === 'aviso' && { backgroundColor: colors.alerta.tint },
+          ]}>
+          <Icono
+            size={20}
+            color={
+              tono === 'rechazo'
+                ? PALETA_ESTADO_PUBLICACION.DEVUELTO.color
+                : tono === 'aviso'
+                  ? colors.alerta.ink
+                  : colors.brand.primary
+            }
+            weight="regular"
           />
-        ) : null}
-      </View>
+          {noLeida ? (
+            <View
+              style={[
+                estilos.punto,
+                modoSeleccion && seleccionada && estilos.puntoSeleccionado,
+              ]}
+            />
+          ) : null}
+        </View>
 
-      <View style={estilos.textos}>
-        <ThemedText
-          variant="caption"
-          weight={noLeida ? 'semibold' : 'medium'}
-          numberOfLines={2}>
-          {notificacion.titulo}
-        </ThemedText>
-        {notificacion.cuerpo ? (
-          <ThemedText variant="caption" tone="secondary" numberOfLines={1}>
-            {notificacion.cuerpo}
+        <View style={estilos.textos}>
+          <ThemedText
+            variant="caption"
+            weight={noLeida ? 'semibold' : 'medium'}
+            numberOfLines={2}>
+            {notificacion.titulo}
           </ThemedText>
-        ) : null}
-        <ThemedText variant="caption" tone="secondary" numberOfLines={1}>
-          {hora ? `${etiqueta} · ${hora}` : etiqueta}
-        </ThemedText>
-      </View>
-    </Pressable>
+          {notificacion.cuerpo ? (
+            <ThemedText variant="caption" tone="secondary" numberOfLines={1}>
+              {notificacion.cuerpo}
+            </ThemedText>
+          ) : null}
+          <ThemedText variant="caption" tone="secondary" numberOfLines={1}>
+            {hora ? `${etiqueta} · ${hora}` : etiqueta}
+          </ThemedText>
+        </View>
+      </Pressable>
+    </Animated.View>
   );
 }
 
@@ -205,6 +229,11 @@ const estilos = StyleSheet.create({
   },
   seleccionada: {
     backgroundColor: colors.brand.surfaceBlue,
+  },
+  transicionSeleccion: {
+    transitionProperty: 'opacity',
+    transitionDuration: `${MOVIMIENTO.seleccion}ms`,
+    transitionTimingFunction: 'ease-out',
   },
   presionada: {
     backgroundColor: colors.bg.canvas,

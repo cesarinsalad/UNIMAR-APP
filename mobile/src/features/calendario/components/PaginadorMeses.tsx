@@ -11,6 +11,7 @@ import {
 
 import { aplanarPaginas } from '@/shared/lib/paginar';
 import type { TipoEventoCalendario } from '@/shared/ui';
+import { useMovimientoReducido } from '@/shared/ui/useMovimientoReducido';
 import {
   agruparPorDia,
   matrizMes,
@@ -95,16 +96,20 @@ export const PaginadorMeses = forwardRef<PaginadorMesesHandle, PaginadorMesesPro
     mesesRef.current = meses;
     const cambiarMesRef = useRef(onCambiarMes);
     cambiarMesRef.current = onCambiarMes;
+    const reducido = useMovimientoReducido();
 
     useImperativeHandle(ref, () => ({
       irAIndice(indice, opciones) {
         const lista = listaRef.current;
         if (!lista || mesesRef.current.length === 0) return false;
         const destino = Math.max(0, Math.min(mesesRef.current.length - 1, indice));
-        lista.scrollToIndex({ index: destino, animated: opciones?.animated ?? true });
+        lista.scrollToIndex({
+          index: destino,
+          animated: opciones?.animated ?? !reducido,
+        });
         return true;
       },
-    }), []);
+    }), [reducido]);
 
     useEffect(
       () => () => {
@@ -205,7 +210,7 @@ export const PaginadorMeses = forwardRef<PaginadorMesesHandle, PaginadorMesesPro
       );
       const objetivo = indice * anchoPagina;
       if (Math.abs(ultimoOffset.current - objetivo) > 1) {
-        listaRef.current?.scrollToOffset({ offset: objetivo, animated: true });
+        listaRef.current?.scrollToOffset({ offset: objetivo, animated: !reducido });
       }
       if (indice === indiceActualRef.current) return;
       const mes = mesesRef.current[indice];

@@ -1,5 +1,7 @@
 import { Pressable, StyleSheet, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 
+import { MOVIMIENTO } from '@/shared/ui/movimiento';
 import {
   PALETA_CALENDARIO_UNIMAR,
   colors,
@@ -8,6 +10,7 @@ import {
   type TipoEventoCalendario,
 } from '@/shared/ui/theme';
 import { ThemedText } from '@/shared/ui/ThemedText';
+import { useMovimientoReducido } from '@/shared/ui/useMovimientoReducido';
 import { type CeldaDia, type InfoDia, desdeClave } from '../calendario-calculo';
 
 const DIAS_SEMANA = ['LUN', 'MAR', 'MIE', 'JUE', 'VIE', 'SAB', 'DOM'];
@@ -33,6 +36,8 @@ export function GridMes({
   tipoDestacado = null,
   onSeleccionar,
 }: Props) {
+  const reducido = useMovimientoReducido();
+
   return (
     <View>
       <View style={estilos.capsulaSemana}>
@@ -55,6 +60,7 @@ export function GridMes({
                 seleccionado={seleccionado}
                 tipoDestacado={tipoDestacado}
                 onSeleccionar={onSeleccionar}
+                reducido={reducido}
               />
             ))}
           </View>
@@ -98,12 +104,14 @@ function Celda({
   seleccionado,
   tipoDestacado,
   onSeleccionar,
+  reducido,
 }: {
   celda: CeldaDia;
   puntos: ReadonlyMap<string, InfoDia>;
   seleccionado: string | null;
   tipoDestacado: TipoEventoCalendario | null;
   onSeleccionar: (clave: string) => void;
+  reducido: boolean;
 }) {
   const esSeleccionado = celda.clave === seleccionado;
   const info = puntos.get(celda.clave);
@@ -156,13 +164,21 @@ function Celda({
       accessibilityRole="button"
       accessibilityState={{ selected: esSeleccionado }}
       accessibilityLabel={etiquetaDia(celda, info, coincideFiltro)}
-      style={estilos.celda}
+      style={({ pressed }) => [
+        estilos.celda,
+        pressed && estilos.celdaPresionada,
+      ]}
       onPress={() => onSeleccionar(celda.clave)}>
       {/* Círculo-halo del dígito: la selección es el BORDE del propio
-          círculo (un solo elemento, sin capas que alinear) — día no-hoy →
-          círculo con borde, "hoy" → tinte + borde en el mismo bloque. */}
-      <View
-        style={[estilos.circulo, fondoEstilo, esSeleccionado && estilos.bordeSeleccion]}>
+          círculo. El borde existe siempre (transparente) para que cambiar
+          de día solo cruce el color, sin mover el dígito ni el layout. */}
+      <Animated.View
+        style={[
+          estilos.circulo,
+          fondoEstilo,
+          !reducido && estilos.transicionSeleccion,
+          esSeleccionado && estilos.bordeSeleccion,
+        ]}>
         <ThemedText
           variant="body"
           // Cifras del mes en bold por defecto (el estatus lo cargan los puntos
@@ -172,7 +188,7 @@ function Celda({
           style={[{ color: colorTexto }, atenuado && filtroActivo && estilos.textoAtenuadoFiltro]}>
           {String(celda.dia).padStart(2, '0')}
         </ThemedText>
-      </View>
+      </Animated.View>
       {/* Puntos en la banda inferior de la celda, por fuera del halo —
           como hijos del Pressable (no del círculo) no los recorta el radio.
           Se mantiene el contenedor siempre montado para igualar alturas. */}
@@ -214,6 +230,9 @@ const estilos = StyleSheet.create({
     marginHorizontal: 2,
     paddingVertical: 2,
   },
+  celdaPresionada: {
+    opacity: 0.7,
+  },
   // Celdas del membrete: mismas 7 columnas (flex igual al grid) sin altura
   // cuadrada — la cápsula manda en la altura, las letras quedan centradas
   // sobre las columna de cifras de abajo.
@@ -242,6 +261,13 @@ const estilos = StyleSheet.create({
     // dispositivo). La base garantiza el drawable y el borde circular.
     backgroundColor: colors.bg.surface,
     borderRadius: radius.pill,
+    borderWidth: 2,
+    borderColor: 'transparent',
+  },
+  transicionSeleccion: {
+    transitionProperty: 'background-color, border-color',
+    transitionDuration: `${MOVIMIENTO.seleccion}ms`,
+    transitionTimingFunction: 'ease-out',
   },
   etiquetaSemana: {
     color: colors.text.primary,
@@ -253,7 +279,6 @@ const estilos = StyleSheet.create({
   // borde cuadrado reapareciera, el fallback documentado es el overlay
   // dedicado (probadamente redondo).
   bordeSeleccion: {
-    borderWidth: 2,
     borderColor: colors.brand.primary,
   },
   // Puntos en la banda inferior de la celda en flujo normal — FUERA de la

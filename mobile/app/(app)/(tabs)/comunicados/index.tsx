@@ -28,6 +28,7 @@ import { NoticiaCompacta } from '@/features/comunicaciones/components/NoticiaCom
 import { SkeletonFeed } from '@/features/comunicaciones/components/SkeletonFeed';
 import { CarruselNoticias } from '@/features/comunicaciones/components/CarruselNoticias';
 import { EventoAgendaCard } from '@/features/calendario/components/EventoAgendaCard';
+import { SkeletonListaProximos } from '@/features/calendario/components/SkeletonProximoEvento';
 import { DIAS_DISCOVERY, ventanaDias } from '@/features/calendario/calendario-calculo';
 import { useAgenda } from '@/features/calendario/hooks/useAgenda';
 
@@ -210,7 +211,12 @@ export default function ComunicadosScreen() {
               </PressableScale>
             }
           />
-          {proximos.length === 0 ? (
+          {eventos.isPending ? (
+            <SkeletonListaProximos
+              filas={2}
+              label="Cargando eventos del campus"
+            />
+          ) : proximos.length === 0 ? (
             <EmptyState
               title="Sin eventos próximos"
               message="Explora todos los eventos del campus y agrega los que te interesen."

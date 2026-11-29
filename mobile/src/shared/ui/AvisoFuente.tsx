@@ -31,7 +31,7 @@ export function AvisoFuente({
           Información oficial de unimar.edu.ve
         </ThemedText>
         <ThemedText variant="caption" tone="secondaryStrong">
-          {`${texto} `}
+          {`${texto} Revisado el ${revisadoEl}.`}
         </ThemedText>
       </View>
     </View>

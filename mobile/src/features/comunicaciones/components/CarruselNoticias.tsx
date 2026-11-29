@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   FlatList,
   Pressable,
@@ -8,13 +8,15 @@ import {
   type ViewabilityConfig,
   View,
 } from 'react-native';
+import { useFocusEffect } from 'expo-router';
 
 import { colors, layout, spacing } from '@/shared/ui';
+import { useMovimientoReducido } from '@/shared/ui/useMovimientoReducido';
 import { NoticiaDestacada } from './NoticiaDestacada';
 import type { Comunicado } from '../types';
 
 const DURACION_MS = 6000;
-/** Tras un gesto manual, esperar este silencio antes de reanudar el auto-avance. */
+/** Tras una interacción manual, esperar este silencio antes de reanudar el avance. */
 const REANUDAR_MS = 3000;
 /** Umbral del track de viewable: 60% del slide visible = pantalla activa. */
 const CONFIG_VIEWABLE: ViewabilityConfig = { viewAreaCoveragePercentThreshold: 60 };
@@ -29,11 +31,13 @@ function Punto({ activo }: { activo: boolean }) {
 /**
  * Carrusel de noticias destacadas: FlatList horizontal insetted (respeta el
  * padding.screenPadding del padre), avanza al siguiente item cada 6 s (con
- * 3 s de pausa tras cualquier gesto manual) y se envuelve al llegar al
- * final. El ancho del slide se fija en píxeles y se declara `getItemLayout`,
- * de modo que `scrollToIndex` nunca depende de estimaciones de RN (error
- * clásico del carrusel: rebote al índice 0 por offsets mal estimados).
- * Con 1 sola noticia se comporta como tarjeta estática (sin dots ni timer).
+ * 3 s de espera tras cualquier interacción manual) y se envuelve al llegar al
+ * final. Con movimiento reducido nunca arranca, y se detiene mientras la
+ * pantalla no tiene el foco. El ancho del slide se fija en píxeles y se
+ * declara `getItemLayout`, de modo que `scrollToIndex` nunca depende de
+ * estimaciones de RN (error clásico del carrusel: rebote al índice 0 por
+ * offsets mal estimados). Con 1 sola noticia se comporta como tarjeta
+ * estática (sin dots ni timer).
  */
 export function CarruselNoticias({ comunicados }: { comunicados: Comunicado[] }) {
   const { width: pantalla } = useWindowDimensions();
@@ -43,8 +47,17 @@ export function CarruselNoticias({ comunicados }: { comunicados: Comunicado[] })
   const total = items.length;
   const listRef = useRef<FlatList<Comunicado>>(null);
   const [indice, setIndice] = useState(0);
-  // Timestamp del último gesto manual: el timer consulta, no lo despierta.
-  const lastInteraction = useRef(0);
+  const [enfocado, setEnfocado] = useState(true);
+  const reducido = useMovimientoReducido();
+  // Timestamp de la última interacción manual: el timer lo consulta, no lo despierta.
+  const ultimaInteraccion = useRef(0);
+
+  useFocusEffect(
+    useCallback(() => {
+      setEnfocado(true);
+      return () => setEnfocado(false);
+    }, []),
+  );
 
   // Track de viewable: el índice real lo manda el gesto (scroll manual).
   const onViewableItemsRef = useRef(
@@ -56,14 +69,22 @@ export function CarruselNoticias({ comunicados }: { comunicados: Comunicado[] })
   ).current;
 
   useEffect(() => {
-    if (total <= 1) return;
+    if (total <= 1 || reducido || !enfocado) return;
     const timer = setInterval(() => {
-      if (Date.now() - lastInteraction.current < REANUDAR_MS) return;
+      if (Date.now() - ultimaInteraccion.current < REANUDAR_MS) return;
       const siguiente = indice + 1 >= total ? 0 : indice + 1;
       listRef.current?.scrollToIndex({ index: siguiente, animated: true });
     }, DURACION_MS);
     return () => clearInterval(timer);
-  }, [indice, total]);
+  }, [enfocado, indice, reducido, total]);
+
+  function irAIndice(indiceDestino: number) {
+    ultimaInteraccion.current = Date.now();
+    listRef.current?.scrollToIndex({
+      index: indiceDestino,
+      animated: !reducido,
+    });
+  }
 
   if (total === 0) return null;
 
@@ -83,7 +104,7 @@ export function CarruselNoticias({ comunicados }: { comunicados: Comunicado[] })
           index: i,
         })}
         onScrollBeginDrag={() => {
-          lastInteraction.current = Date.now();
+          ultimaInteraccion.current = Date.now();
         }}
         viewabilityConfig={CONFIG_VIEWABLE}
         onViewableItemsChanged={onViewableItemsRef}
@@ -94,14 +115,11 @@ export function CarruselNoticias({ comunicados }: { comunicados: Comunicado[] })
         )}
       />
       {total > 1 ? (
-        <View
-          style={estilos.indicador}
-          accessible
-          accessibilityLabel={`Noticia ${indice + 1} de ${total}`}>
+        <View style={estilos.indicador}>
           {items.map((item, i) => (
             <Pressable
               key={item.id}
-              onPress={() => listRef.current?.scrollToIndex({ index: i, animated: true })}
+              onPress={() => irAIndice(i)}
               hitSlop={6}
               accessibilityRole="button"
               accessibilityLabel={`Ir a la noticia ${i + 1}`}>

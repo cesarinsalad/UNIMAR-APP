@@ -6,7 +6,7 @@ import { PasoDetallesComunicado } from './PasoDetallesComunicado';
 // PressableScale: en Jest no hay worklets, así que el mock sigue siendo local.
 jest.mock('react-native-reanimated', () => ({
   __esModule: true,
-  default: { View: () => null },
+  default: { View: jest.requireActual('react-native').View },
   useReducedMotion: () => true,
 }));
 

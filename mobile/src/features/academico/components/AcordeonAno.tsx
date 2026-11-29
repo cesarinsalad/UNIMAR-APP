@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import Animated, { FadeIn, FadeOut, useReducedMotion } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { CaretDownIcon } from 'phosphor-react-native';
 
+import { MOVIMIENTO } from '@/shared/ui/movimiento';
+import { useMovimientoReducido } from '@/shared/ui/useMovimientoReducido';
 import { colors, radius, spacing, touchTarget } from '@/shared/ui';
 import { ThemedText } from '@/shared/ui';
 import type { GrupoAno } from '../helpers';
@@ -20,7 +22,7 @@ import { AcordeonPeriodo } from './AcordeonPeriodo';
  */
 export function AcordeonAno({ ano }: { ano: GrupoAno }) {
   const [abierto, setAbierto] = useState(false);
-  const reducido = useReducedMotion();
+  const reducido = useMovimientoReducido();
   const total = ano.grupos.reduce((n, grupo) => n + grupo.materias.length, 0);
 
   return (
@@ -50,8 +52,8 @@ export function AcordeonAno({ ano }: { ano: GrupoAno }) {
       </Pressable>
       {abierto ? (
         <Animated.View
-          entering={reducido ? undefined : FadeIn.duration(120)}
-          exiting={reducido ? undefined : FadeOut.duration(100)}
+          entering={reducido ? undefined : FadeIn.duration(MOVIMIENTO.entrada)}
+          exiting={reducido ? undefined : FadeOut.duration(MOVIMIENTO.salida)}
           style={estilos.contenido}>
           {ano.grupos.map((grupo) => (
             <AcordeonPeriodo
@@ -91,7 +93,7 @@ const estilos = StyleSheet.create({
   },
   transicionCaret: {
     transitionProperty: 'transform',
-    transitionDuration: '150ms',
+    transitionDuration: `${MOVIMIENTO.seleccion}ms`,
     transitionTimingFunction: 'ease-in-out',
   },
   caretAbierto: {

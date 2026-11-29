@@ -1,8 +1,10 @@
 import { Fragment, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import Animated, { FadeIn, FadeOut, useReducedMotion } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { CaretDownIcon } from 'phosphor-react-native';
 
+import { MOVIMIENTO } from '@/shared/ui/movimiento';
+import { useMovimientoReducido } from '@/shared/ui/useMovimientoReducido';
 import {
   colors,
   elevation,
@@ -37,7 +39,7 @@ export function AcordeonPeriodo({
   materias: MateriaHistoricaDTO[];
 }) {
   const [abierto, setAbierto] = useState(false);
-  const reducido = useReducedMotion();
+  const reducido = useMovimientoReducido();
   const partes = partesPeriodo(periodo);
   const etiquetaTermino = partes.termino !== null;
 
@@ -81,8 +83,8 @@ export function AcordeonPeriodo({
       </Pressable>
       {abierto ? (
         <Animated.View
-          entering={reducido ? undefined : FadeIn.duration(120)}
-          exiting={reducido ? undefined : FadeOut.duration(100)}
+          entering={reducido ? undefined : FadeIn.duration(MOVIMIENTO.entrada)}
+          exiting={reducido ? undefined : FadeOut.duration(MOVIMIENTO.salida)}
           style={estilos.contenido}>
           {materias.map((materia, indice) => (
             <Fragment key={materia.id}>
@@ -151,7 +153,7 @@ const estilos = StyleSheet.create({
   },
   transicionCaret: {
     transitionProperty: 'transform',
-    transitionDuration: '150ms',
+    transitionDuration: `${MOVIMIENTO.seleccion}ms`,
     transitionTimingFunction: 'ease-in-out',
   },
   caretAbierto: {

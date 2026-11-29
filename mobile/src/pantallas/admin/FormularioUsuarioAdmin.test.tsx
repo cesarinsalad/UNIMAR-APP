@@ -91,7 +91,7 @@ const mockActualizarMutateAsync = jest.fn();
 
 jest.mock('react-native-reanimated', () => ({
   __esModule: true,
-  default: { View: () => null },
+  default: { View: jest.requireActual('react-native').View },
   useReducedMotion: () => true,
 }));
 

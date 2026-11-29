@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
-import { Image, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 
 import { colors, radius, spacing } from '@/shared/ui';
 import { PressableScale, Skeleton, ThemedText } from '@/shared/ui';
 import { haceRelativo, minutosLectura } from '@/shared/lib/tiempo';
 import { EtiquetaCategoria } from './EtiquetaCategoria';
+import { ImagenPortada } from './ImagenPortada';
 import { PortadaPlaceholder } from './PortadaPlaceholder';
-import { fuenteImagen } from '../api/adjuntos.api';
 import { estadoCargaPortada } from '../helpers';
 import { usePortada } from '../hooks/usePortada';
 import type { Comunicado } from '../types';
@@ -45,10 +45,9 @@ export function NoticiaCompacta({ comunicado }: { comunicado: Comunicado }) {
         accessibilityLabel={comunicado.titulo}
         style={estilos.contenido}>
         {estadoPortada === 'imagen' && portada.url ? (
-          <Image
-            source={fuenteImagen(portada.url)}
+          <ImagenPortada
+            url={portada.url}
             style={estilos.thumb}
-            resizeMode="cover"
             onError={() => setFalloImagen(true)}
           />
         ) : estadoPortada === 'cargando' ? (

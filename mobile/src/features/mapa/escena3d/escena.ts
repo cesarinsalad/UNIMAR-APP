@@ -85,6 +85,7 @@ export function montarMapa3D(
 ): ControladorMapa3D {
   const anchoInit = Math.max(1, contenedor.clientWidth || 360);
   const altoInit = Math.max(1, contenedor.clientHeight || 640);
+  let movimientoReducido = false;
 
   const escena = new THREE.Scene();
   escena.background = new THREE.Color(COLOR_FONDO_ESCENA);
@@ -506,20 +507,29 @@ export function montarMapa3D(
   }
 
   function animarHacia(destino: Partial<typeof camEstado>, duracion = 450) {
+    const hacia = {
+      tx: Math.max(-LIMITE_PAN_X, Math.min(LIMITE_PAN_X, destino.tx ?? camEstado.tx)),
+      tz: Math.max(-LIMITE_PAN_Z, Math.min(LIMITE_PAN_Z, destino.tz ?? camEstado.tz)),
+      distancia: Math.max(DIST_MIN, Math.min(DIST_MAX, destino.distancia ?? camEstado.distancia)),
+      yaw: destino.yaw ?? camEstado.yaw,
+      pitch: destino.pitch ?? camEstado.pitch,
+    };
+    velPanX = 0;
+    velPanZ = 0;
+
+    if (movimientoReducido) {
+      Object.assign(camEstado, hacia);
+      animacion = null;
+      solicitarRender();
+      return;
+    }
+
     animacion = {
       inicio: performance.now(),
       duracion,
       desde: { ...camEstado },
-      hacia: {
-        tx: Math.max(-LIMITE_PAN_X, Math.min(LIMITE_PAN_X, destino.tx ?? camEstado.tx)),
-        tz: Math.max(-LIMITE_PAN_Z, Math.min(LIMITE_PAN_Z, destino.tz ?? camEstado.tz)),
-        distancia: Math.max(DIST_MIN, Math.min(DIST_MAX, destino.distancia ?? camEstado.distancia)),
-        yaw: destino.yaw ?? camEstado.yaw,
-        pitch: destino.pitch ?? camEstado.pitch,
-      },
+      hacia,
     };
-    velPanX = 0;
-    velPanZ = 0;
     solicitarRender();
   }
 
@@ -625,7 +635,7 @@ export function montarMapa3D(
   const terminarArrastre = () => {
     arrastrando = false;
     ultimoFrame = performance.now();
-    if (ultimoFrame - ultimoPan > 80) velPanX = velPanZ = 0;
+    if (movimientoReducido || ultimoFrame - ultimoPan > 80) velPanX = velPanZ = 0;
     solicitarRender();
   };
   const cancelarGesto = () => {
@@ -813,6 +823,15 @@ export function montarMapa3D(
       }
       case 'restablecerNorte': {
         animarHacia({ yaw: YAW_INICIAL }, 380);
+        break;
+      }
+      case 'reducirMovimiento': {
+        movimientoReducido = cmd.reducido;
+        if (movimientoReducido) {
+          animacion = null;
+          velPanX = velPanZ = 0;
+          solicitarRender();
+        }
         break;
       }
     }

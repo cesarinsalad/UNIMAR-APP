@@ -1,7 +1,10 @@
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { TrashIcon } from 'phosphor-react-native';
+import Animated, { FadeInDown, FadeOutDown } from 'react-native-reanimated';
 
+import { CURVA_SALIDA, MOVIMIENTO } from '@/shared/ui/movimiento';
+import { useMovimientoReducido } from '@/shared/ui/useMovimientoReducido';
 import {
   ThemedButton,
   ThemedText,
@@ -34,9 +37,20 @@ export function BarraEliminarNotificaciones({
   onEliminar,
 }: BarraEliminarNotificacionesProps) {
   const insets = useSafeAreaInsets();
+  const reducido = useMovimientoReducido();
 
   return (
-    <View
+    <Animated.View
+      entering={
+        reducido
+          ? undefined
+          : FadeInDown.duration(MOVIMIENTO.flotante).easing(CURVA_SALIDA)
+      }
+      exiting={
+        reducido
+          ? undefined
+          : FadeOutDown.duration(MOVIMIENTO.salida).easing(CURVA_SALIDA)
+      }
       style={[
         estilos.barra,
         elevation.md,
@@ -57,7 +71,7 @@ export function BarraEliminarNotificaciones({
           style={estilos.botonEliminar}
         />
       </View>
-    </View>
+    </Animated.View>
   );
 }
 

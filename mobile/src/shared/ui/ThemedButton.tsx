@@ -1,8 +1,17 @@
-import type { ReactNode } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
+import { useState, type ReactNode } from 'react';
+import {
+  ActivityIndicator,
+  Pressable,
+  StyleSheet,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native';
+import Animated from 'react-native-reanimated';
 
+import { MOVIMIENTO } from './movimiento';
 import { colors, elevation, radius, spacing, typography } from './theme';
 import { ThemedText } from './ThemedText';
+import { useMovimientoReducido } from './useMovimientoReducido';
 
 type Variant = 'primary' | 'secondary' | 'ghost' | 'tonal' | 'alerta';
 type Size = 'sm' | 'md' | 'lg';
@@ -38,20 +47,18 @@ export function ThemedButton({
   const sizeStyles = SIZE_STYLES[size];
   const variantStyles = VARIANT_STYLES[variant];
   const isDisabled = disabled || loading;
+  const [presionado, setPresionado] = useState(false);
+  const reducido = useMovimientoReducido();
 
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel ?? title}
-      accessibilityState={{ disabled: isDisabled, busy: loading }}
-      onPress={isDisabled ? undefined : onPress}
-      disabled={isDisabled}
-      style={({ pressed }) => [
+    <Animated.View
+      style={[
         styles.base,
         sizeStyles.container,
         variantStyles.container,
         icon || trailingIcon ? styles.conIcono : null,
-        pressed && !isDisabled && styles.pressed,
+        !reducido && styles.transicion,
+        presionado && !isDisabled && (reducido ? styles.presionReducida : styles.presionado),
         isDisabled && styles.disabled,
         style,
       ]}>
@@ -69,7 +76,20 @@ export function ThemedButton({
           {trailingIcon}
         </>
       )}
-    </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel ?? title}
+        accessibilityState={{ disabled: isDisabled, busy: loading }}
+        onPress={isDisabled ? undefined : onPress}
+        disabled={isDisabled}
+        onPressIn={() => {
+          if (!isDisabled) setPresionado(true);
+        }}
+        onPressOut={() => setPresionado(false)}
+        pressRetentionOffset={16}
+        style={StyleSheet.absoluteFill}
+      />
+    </Animated.View>
   );
 }
 
@@ -141,15 +161,25 @@ const VARIANT_STYLES: Record<Variant, { container: ViewStyle; labelColor: string
 
 const styles = StyleSheet.create({
   base: {
+    position: 'relative',
     borderRadius: radius.button,
     alignItems: 'center',
     justifyContent: 'center',
+    transform: [{ scale: 1 }],
   },
   conIcono: {
     flexDirection: 'row',
     gap: spacing.sm,
   },
-  pressed: {
+  transicion: {
+    transitionProperty: 'transform',
+    transitionDuration: `${MOVIMIENTO.presion}ms`,
+    transitionTimingFunction: 'ease-out',
+  },
+  presionado: {
+    transform: [{ scale: 0.97 }],
+  },
+  presionReducida: {
     opacity: 0.85,
   },
   disabled: {

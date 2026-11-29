@@ -1,8 +1,11 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 import { MapPinIcon, StairsIcon, XIcon } from 'phosphor-react-native';
+import Animated, { FadeIn } from 'react-native-reanimated';
 
 import { colors, elevation, radius, spacing } from '@/shared/ui';
+import { CURVA_SALIDA, MOVIMIENTO } from '@/shared/ui/movimiento';
 import { ThemedText } from '@/shared/ui';
+import { useMovimientoReducido } from '@/shared/ui/useMovimientoReducido';
 
 import { ETIQUETA_PISO, ETIQUETA_TIPO_SINGULAR, rotuloCodigo } from '../catalogo';
 import { PALETA_LUGAR } from '../paleta';
@@ -24,6 +27,7 @@ export function TarjetaLugar({
   ubicacion?: UbicacionResuelta | null;
   onCerrar: () => void;
 }) {
+  const reducido = useMovimientoReducido();
   const paleta = PALETA_LUGAR[lugar.tipo];
   const deAula = ubicacion && ubicacion.lugar.id === lugar.id ? ubicacion : null;
   const titulo = deAula ? rotuloCodigo(deAula.codigo) : lugar.nombre;
@@ -37,7 +41,14 @@ export function TarjetaLugar({
         (lugar.pisos && lugar.pisos > 1 ? `Edificio de ${lugar.pisos} pisos` : null));
 
   return (
-    <View style={estilos.tarjeta} accessibilityLiveRegion="polite">
+    <Animated.View
+      entering={
+        reducido
+          ? undefined
+          : FadeIn.duration(MOVIMIENTO.flotante).easing(CURVA_SALIDA)
+      }
+      style={estilos.tarjeta}
+      accessibilityLiveRegion="polite">
       <View style={[estilos.icono, { backgroundColor: paleta.relleno }]}>
         <MapPinIcon size={20} color={paleta.tinta} weight="fill" />
       </View>
@@ -70,14 +81,23 @@ export function TarjetaLugar({
         style={estilos.cerrar}>
         <XIcon size={18} color={colors.text.secondary} weight="bold" />
       </Pressable>
-    </View>
+    </Animated.View>
   );
 }
 
 /** Aviso cuando el código de aula no está en el catálogo del mapa. */
 export function TarjetaSinUbicar({ aula, onCerrar }: { aula: string; onCerrar: () => void }) {
+  const reducido = useMovimientoReducido();
+
   return (
-    <View style={estilos.tarjeta} accessibilityLiveRegion="polite">
+    <Animated.View
+      entering={
+        reducido
+          ? undefined
+          : FadeIn.duration(MOVIMIENTO.flotante).easing(CURVA_SALIDA)
+      }
+      style={estilos.tarjeta}
+      accessibilityLiveRegion="polite">
       <View style={[estilos.icono, { backgroundColor: colors.bg.sunken }]}>
         <MapPinIcon size={20} color={colors.text.secondary} />
       </View>
@@ -97,7 +117,7 @@ export function TarjetaSinUbicar({ aula, onCerrar }: { aula: string; onCerrar: (
         style={estilos.cerrar}>
         <XIcon size={18} color={colors.text.secondary} weight="bold" />
       </Pressable>
-    </View>
+    </Animated.View>
   );
 }
 

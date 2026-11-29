@@ -1,6 +1,10 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useState } from 'react';
+import { Pressable, StyleSheet } from 'react-native';
+import Animated from 'react-native-reanimated';
 
+import { MOVIMIENTO } from './movimiento';
 import { colors, elevation, radius } from './theme';
+import { useMovimientoReducido } from './useMovimientoReducido';
 
 /**
  * Botón circular blanco con elevación (back/share) flotante sobre el
@@ -18,17 +22,30 @@ export function BotonCircular({
   children: React.ReactNode;
   style?: object;
 }) {
+  const [presionado, setPresionado] = useState(false);
+  const reducido = useMovimientoReducido();
+
   return (
-    <View style={[styles.circulo, elevation.sm, style]}>
+    <Animated.View
+      style={[
+        styles.circulo,
+        elevation.sm,
+        style,
+        !reducido && styles.transicion,
+        presionado && (reducido ? styles.presionReducida : styles.presionado),
+      ]}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={label}
         onPress={onPress}
+        onPressIn={() => setPresionado(true)}
+        onPressOut={() => setPresionado(false)}
         hitSlop={8}
-        style={({ pressed }) => [styles.zona, pressed && { opacity: 0.85 }]}>
+        pressRetentionOffset={16}
+        style={styles.zona}>
         {children}
       </Pressable>
-    </View>
+    </Animated.View>
   );
 }
 
@@ -42,11 +59,23 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     backgroundColor: colors.bg.surface,
     overflow: 'hidden',
+    transform: [{ scale: 1 }],
   },
   zona: {
     flex: 1,
     borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  transicion: {
+    transitionProperty: 'transform',
+    transitionDuration: `${MOVIMIENTO.presion}ms`,
+    transitionTimingFunction: 'ease-out',
+  },
+  presionado: {
+    transform: [{ scale: 0.97 }],
+  },
+  presionReducida: {
+    opacity: 0.85,
   },
 });

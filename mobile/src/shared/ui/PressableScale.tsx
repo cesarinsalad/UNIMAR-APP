@@ -6,7 +6,10 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
-import Animated, { useReducedMotion } from 'react-native-reanimated';
+import Animated from 'react-native-reanimated';
+
+import { MOVIMIENTO } from './movimiento';
+import { useMovimientoReducido } from './useMovimientoReducido';
 
 export interface PressableScaleProps extends Omit<PressableProps, 'style'> {
   children?: ReactNode;
@@ -24,7 +27,7 @@ export interface PressableScaleProps extends Omit<PressableProps, 'style'> {
  */
 export function PressableScale({ children, containerStyle, style, ...rest }: PressableScaleProps) {
   const [presionado, setPresionado] = useState(false);
-  const reducido = useReducedMotion();
+  const reducido = useMovimientoReducido();
 
   return (
     <Pressable
@@ -32,7 +35,7 @@ export function PressableScale({ children, containerStyle, style, ...rest }: Pre
       style={containerStyle}
       pressRetentionOffset={16}
       onPressIn={(e) => {
-        setPresionado(true);
+        if (!rest.disabled) setPresionado(true);
         rest.onPressIn?.(e);
       }}
       onPressOut={(e) => {
@@ -56,7 +59,7 @@ const estilos = StyleSheet.create({
   base: { transform: [{ scale: 1 }] },
   transicion: {
     transitionProperty: 'transform',
-    transitionDuration: '120ms',
+    transitionDuration: `${MOVIMIENTO.presion}ms`,
     // Reanimated CSS solo acepta funciones predefinidas en nativo
     // (no cubic-bezier): ease-out es la equivalente para este micro-momento.
     transitionTimingFunction: 'ease-out',

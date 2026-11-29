@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
-import { Image, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 
 import { radius, spacing } from '@/shared/ui';
 import { PressableScale, Skeleton, ThemedText, ThemedView } from '@/shared/ui';
 import { haceRelativo, minutosLectura } from '@/shared/lib/tiempo';
+import { ImagenPortada } from './ImagenPortada';
 import { PortadaPlaceholder } from './PortadaPlaceholder';
-import { fuenteImagen } from '../api/adjuntos.api';
 import { estadoCargaPortada } from '../helpers';
 import { usePortada } from '../hooks/usePortada';
 import type { Comunicado } from '../types';
@@ -54,10 +54,9 @@ export function NoticiaDestacada({
       accessibilityLabel={comunicado.titulo}>
       <ThemedView variant="card" style={estilos.card}>
         {estadoPortada === 'imagen' && portada.url ? (
-          <Image
-            source={fuenteImagen(portada.url)}
+          <ImagenPortada
+            url={portada.url}
             style={[estilos.imagen, { height: alturaImagen }]}
-            resizeMode="cover"
             onError={() => setFalloImagen(true)}
           />
         ) : estadoPortada === 'cargando' ? (

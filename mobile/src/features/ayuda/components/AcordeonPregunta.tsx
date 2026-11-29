@@ -1,12 +1,15 @@
-import { CaretDownIcon, CaretUpIcon } from 'phosphor-react-native';
+import { CaretDownIcon } from 'phosphor-react-native';
 import { Pressable, StyleSheet, View } from 'react-native';
+import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 
+import { MOVIMIENTO } from '@/shared/ui/movimiento';
 import {
   ThemedText,
   colors,
   radius,
   spacing,
 } from '@/shared/ui';
+import { useMovimientoReducido } from '@/shared/ui/useMovimientoReducido';
 
 import type { PreguntaAyuda } from '../types';
 
@@ -19,6 +22,8 @@ export function AcordeonPregunta({
   abierto: boolean;
   onToggle: () => void;
 }) {
+  const reducido = useMovimientoReducido();
+
   return (
     <View style={estilos.contenedor}>
       <Pressable
@@ -26,23 +31,33 @@ export function AcordeonPregunta({
         accessibilityState={{ expanded: abierto }}
         accessibilityLabel={pregunta.pregunta}
         onPress={onToggle}
-        style={estilos.cabecera}>
+        style={({ pressed }) => [
+          estilos.cabecera,
+          pressed && estilos.cabeceraPresionada,
+        ]}>
         <View style={estilos.titulos}>
           <ThemedText variant="body" weight="semibold">
             {pregunta.pregunta}
           </ThemedText>
         </View>
-        <View style={estilos.chevron}>
-          {abierto ? (
-            <CaretUpIcon size={18} color={colors.brand.primary} weight="bold" />
-          ) : (
-            <CaretDownIcon size={18} color={colors.text.secondary} />
-          )}
-        </View>
+        <Animated.View
+          style={[
+            estilos.chevron,
+            !reducido && estilos.transicionChevron,
+            abierto && estilos.chevronAbierto,
+          ]}>
+          <CaretDownIcon
+            size={18}
+            color={abierto ? colors.brand.primary : colors.text.secondary}
+          />
+        </Animated.View>
       </Pressable>
 
       {abierto ? (
-        <View style={estilos.cuerpo}>
+        <Animated.View
+          entering={reducido ? undefined : FadeIn.duration(MOVIMIENTO.entrada)}
+          exiting={reducido ? undefined : FadeOut.duration(MOVIMIENTO.salida)}
+          style={estilos.cuerpo}>
           <ThemedText variant="bodySm" tone="secondaryStrong">
             {pregunta.respuesta}
           </ThemedText>
@@ -69,7 +84,7 @@ export function AcordeonPregunta({
               ))}
             </View>
           ) : null}
-        </View>
+        </Animated.View>
       ) : null}
     </View>
   );
@@ -86,6 +101,9 @@ const estilos = StyleSheet.create({
     paddingVertical: spacing.md,
     minHeight: 56,
   },
+  cabeceraPresionada: {
+    opacity: 0.85,
+  },
   titulos: {
     flex: 1,
     gap: spacing.xs / 2,
@@ -94,6 +112,15 @@ const estilos = StyleSheet.create({
     width: 24,
     alignItems: 'center',
     justifyContent: 'center',
+    transform: [{ rotate: '0deg' }],
+  },
+  transicionChevron: {
+    transitionProperty: 'transform',
+    transitionDuration: `${MOVIMIENTO.seleccion}ms`,
+    transitionTimingFunction: 'ease-in-out',
+  },
+  chevronAbierto: {
+    transform: [{ rotate: '180deg' }],
   },
   cuerpo: {
     paddingBottom: spacing.lg,

@@ -1,5 +1,6 @@
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
+import { PressableScale } from '@/shared/ui/PressableScale';
 import {
   SelectorSeccionClases,
   seccionClasesDesdeParam,
@@ -20,7 +21,9 @@ function montar(seccion: SeccionClases, onSelect = jest.fn()): {
 function obtenerPestanas(arbol: ReactTestRenderer) {
   return arbol.root.findAll(
     (nodo) =>
-      nodo.props.accessibilityRole === 'tab' && typeof nodo.props.onPress === 'function',
+      nodo.type === PressableScale &&
+      nodo.props.accessibilityRole === 'tab' &&
+      typeof nodo.props.onPress === 'function',
   );
 }
 

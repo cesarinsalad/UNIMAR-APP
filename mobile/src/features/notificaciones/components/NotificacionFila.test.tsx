@@ -5,11 +5,17 @@ import { colors, PALETA_ESTADO_PUBLICACION } from '@/shared/ui/theme';
 import type { Notificacion } from '../types';
 import { NotificacionFila } from './NotificacionFila';
 
-jest.mock('react-native-reanimated', () => ({
-  __esModule: true,
-  default: { View: () => null },
-  useReducedMotion: () => true,
-}));
+jest.mock('react-native-reanimated', () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { View } = require('react-native');
+  const transicion = { duration: () => transicion, easing: () => transicion };
+  return {
+    __esModule: true,
+    default: { View },
+    FadeOut: transicion,
+    LinearTransition: transicion,
+  };
+});
 
 // El barrel de shared/ui arrastra Select → HojaInferior (TrueSheet ESM que
 // Jest no transforma).
@@ -108,10 +114,14 @@ describe('NotificacionFila', () => {
     expect(fila.props.accessibilityRole).toBe('checkbox');
     expect(fila.props.accessibilityState).toEqual({ checked: true });
 
-    const estilo = StyleSheet.flatten(
-      typeof fila.props.style === 'function' ? fila.props.style({ pressed: false }) : fila.props.style,
+    const capaSeleccion = arbol.root.find(
+      (nodo) =>
+        typeof nodo.type === 'string' &&
+        StyleSheet.flatten(nodo.props.style)?.backgroundColor ===
+          colors.brand.surfaceBlue &&
+        StyleSheet.flatten(nodo.props.style)?.opacity === 1,
     );
-    expect(estilo.backgroundColor).toBe(colors.brand.surfaceBlue);
+    expect(capaSeleccion).toBeDefined();
   });
 
   it('renderiza ALERTA_URGENTE con etiqueta "Alerta urgente"', () => {

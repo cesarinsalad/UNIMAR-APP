@@ -6,7 +6,9 @@ import { FichaTramite } from './FichaTramite';
 jest.mock('react-native-reanimated', () => ({
   __esModule: true,
   default: { View: jest.requireActual('react-native').View },
-  useReducedMotion: () => true,
+  useSharedValue: (valor: unknown) => ({ value: valor, get: () => valor, set: () => {} }),
+  useAnimatedStyle: (estilo: () => unknown) => estilo(),
+  withTiming: (valor: unknown) => valor,
 }));
 
 jest.mock('@/shared/ui/HojaInferior', () => ({

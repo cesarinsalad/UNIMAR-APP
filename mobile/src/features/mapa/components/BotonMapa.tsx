@@ -1,9 +1,10 @@
-import { Platform, Pressable, StyleSheet } from 'react-native';
+import { Platform, StyleSheet } from 'react-native';
 import { router } from 'expo-router';
 import { MapPinAreaIcon } from 'phosphor-react-native';
 
 import { hrefMapa } from '@/shared/lib/mapa';
 import { colors } from '@/shared/ui';
+import { PressableScale } from '@/shared/ui/PressableScale';
 
 /**
  * Acceso al mapa desde la BarraInstitucional, gemelo visual de la campana
@@ -15,14 +16,14 @@ export function BotonMapa() {
   if (Platform.OS === 'web') return null;
 
   return (
-    <Pressable
+    <PressableScale
       accessibilityRole="button"
       accessibilityLabel="Mapa del campus"
       onPress={() => router.push(hrefMapa())}
       hitSlop={8}
       style={estilos.zona}>
       <MapPinAreaIcon size={22} color={colors.text.onPrimary} weight="fill" />
-    </Pressable>
+    </PressableScale>
   );
 }
 

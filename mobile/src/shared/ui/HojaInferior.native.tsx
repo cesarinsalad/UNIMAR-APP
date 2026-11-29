@@ -4,6 +4,7 @@ import { TrueSheet } from '@lodev09/react-native-true-sheet';
 
 import type { HojaInferiorProps } from './HojaInferior';
 import { colors, radius, spacing, layout } from './theme';
+import { useMovimientoReducido } from './useMovimientoReducido';
 
 /**
  * Hoja inferior genérica del sistema, VARIANTE NATIVA: hoja del sistema
@@ -25,6 +26,12 @@ export function HojaInferior({ abierto, onCerrar, children }: HojaInferiorProps)
   const hoja = useRef<TrueSheet>(null);
   // Conexión del scrollable: el detent 'auto' mide este ScrollView.
   const scrollRef = useRef<ScrollView>(null);
+  const reducido = useMovimientoReducido();
+  // La preferencia puede cambiar en caliente, pero el efecto de presentación
+  // solo debe reaccionar a `abierto`; si no, un cambio de accesibilidad
+  // volvería a presentar una hoja ya visible.
+  const reducidoRef = useRef(reducido);
+  reducidoRef.current = reducido;
 
   /**
    * Guard de presentación: marca el ciclo present→dismiss de la hoja.
@@ -47,16 +54,16 @@ export function HojaInferior({ abierto, onCerrar, children }: HojaInferiorProps)
     onCerrar();
   }, [onCerrar]);
   const cerrar = useCallback(() => {
-    hoja.current?.dismiss().catch(() => undefined);
+    hoja.current?.dismiss(!reducidoRef.current).catch(() => undefined);
   }, []);
 
   useEffect(() => {
     if (abierto) {
       presentada.current = true;
-      hoja.current?.present().catch(() => undefined);
+      hoja.current?.present(0, !reducidoRef.current).catch(() => undefined);
     } else if (presentada.current) {
       presentada.current = false;
-      hoja.current?.dismiss().catch(() => undefined);
+      hoja.current?.dismiss(!reducidoRef.current).catch(() => undefined);
     }
   }, [abierto]);
 
