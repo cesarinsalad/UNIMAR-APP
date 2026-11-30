@@ -6,18 +6,10 @@ import { colors, spacing } from './theme';
 
 /**
  * Pie de procedencia para contenido informativo tomado de la web
- * institucional: fuente, fecha de revisión y que la app no ejecuta gestión.
- * Es una caption de dos líneas, no una tarjeta: la procedencia no debe
- * competir con el contenido que el usuario vino a leer.
+ * institucional. Es una caption de una línea, no una tarjeta: la procedencia
+ * no debe competir con el contenido que el usuario vino a leer.
  */
-export function AvisoFuente({
-  revisadoEl,
-  texto = 'La app no gestiona estos datos: te enlaza a la universidad.',
-}: {
-  /** Fecha legible de la última revisión, p. ej. "23 de noviembre de 2026". */
-  revisadoEl: string;
-  texto?: string;
-}) {
+export function AvisoFuente() {
   return (
     <View style={estilos.aviso}>
       <InfoIcon

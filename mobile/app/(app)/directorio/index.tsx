@@ -6,7 +6,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
   CORREOS_DIRECTORIO,
-  REVISADO_EL_TEXTO,
   TELEFONOS_DIRECTORIO,
   URL_DIRECTORIO,
 } from '@/features/directorio/datos/directorio';
@@ -88,10 +87,7 @@ export default function DirectorioScreen() {
           </ThemedText>
         </View>
 
-        <AvisoFuente
-          revisadoEl={REVISADO_EL_TEXTO}
-          texto="Datos de contacto publicados por la universidad."
-        />
+        <AvisoFuente />
 
         {SECCIONES.map((seccion) => (
           <View key={seccion.titulo} style={estilos.seccion}>

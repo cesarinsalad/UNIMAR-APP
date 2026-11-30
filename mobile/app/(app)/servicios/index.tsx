@@ -7,10 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSesionStore } from '@/features/identidad/store/sesion.store';
 import { FilaServicio } from '@/features/servicios/components/FilaServicio';
 import { IconoDeServicio } from '@/features/servicios/components/IconoDeServicio';
-import {
-  CATALOGO_SERVICIOS,
-  REVISADO_EL_TEXTO,
-} from '@/features/servicios/datos/catalogo';
+import { CATALOGO_SERVICIOS } from '@/features/servicios/datos/catalogo';
 import {
   ETIQUETA_CATEGORIA,
   serviciosDe,
@@ -139,10 +136,7 @@ export default function ServiciosScreen() {
           </ThemedText>
         </View>
 
-        <AvisoFuente
-          revisadoEl={REVISADO_EL_TEXTO}
-          texto="Los trámites no se realizan dentro de la app. Todo el contenido es informativo."
-        />
+        <AvisoFuente />
 
         {/* La tarea primero: los trámites abren el directorio, no el aviso. */}
         {seccion('tramites')}

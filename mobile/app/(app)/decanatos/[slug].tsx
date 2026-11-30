@@ -5,10 +5,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { FichaDecanato } from '@/features/decanatos/components/FichaDecanato';
-import {
-  CATALOGO_DECANATOS,
-  REVISADO_EL_TEXTO,
-} from '@/features/decanatos/datos/decanatos';
+import { CATALOGO_DECANATOS } from '@/features/decanatos/datos/decanatos';
 import { ETIQUETA_GRUPO, buscarDecanato } from '@/features/decanatos/helpers';
 import { abrirEnlace } from '@/shared/lib/enlaces';
 import { volverA } from '@/shared/lib/navegacion';
@@ -107,7 +104,7 @@ export default function DecanatoDetalleScreen() {
           {errorEnlace ? <TextoError>{errorEnlace}</TextoError> : null}
         </View>
 
-        <AvisoFuente revisadoEl={REVISADO_EL_TEXTO} />
+        <AvisoFuente />
       </ScrollView>
     </ThemedView>
   );

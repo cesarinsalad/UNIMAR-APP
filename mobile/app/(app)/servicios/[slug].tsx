@@ -7,10 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSesionStore } from '@/features/identidad/store/sesion.store';
 import { FichaDetalle } from '@/features/servicios/components/FichaDetalle';
 import { FichaTramite } from '@/features/servicios/components/FichaTramite';
-import {
-  CATALOGO_SERVICIOS,
-  REVISADO_EL_TEXTO,
-} from '@/features/servicios/datos/catalogo';
+import { CATALOGO_SERVICIOS } from '@/features/servicios/datos/catalogo';
 import {
   ETIQUETA_CATEGORIA,
   buscarServicio,
@@ -139,10 +136,7 @@ export default function ServicioDetalleScreen() {
           </View>
         ) : null}
 
-        <AvisoFuente
-          revisadoEl={REVISADO_EL_TEXTO}
-          texto="Los trámites no se realizan dentro de la app. Todo el contenido es informativo."
-        />
+        <AvisoFuente />
       </ScrollView>
     </ThemedView>
   );

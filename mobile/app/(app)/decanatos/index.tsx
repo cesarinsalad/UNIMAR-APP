@@ -4,10 +4,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { FilaDecanato } from '@/features/decanatos/components/FilaDecanato';
-import {
-  CATALOGO_DECANATOS,
-  REVISADO_EL_TEXTO,
-} from '@/features/decanatos/datos/decanatos';
+import { CATALOGO_DECANATOS } from '@/features/decanatos/datos/decanatos';
 import { ETIQUETA_GRUPO, decanatosDe } from '@/features/decanatos/helpers';
 import type { GrupoDecanato } from '@/features/decanatos/types';
 import { volverA } from '@/shared/lib/navegacion';
@@ -62,10 +59,7 @@ export default function DecanatosScreen() {
           </ThemedText>
         </View>
 
-        <AvisoFuente
-          revisadoEl={REVISADO_EL_TEXTO}
-          texto="Datos de contacto publicados por la universidad."
-        />
+        <AvisoFuente />
 
         {GRUPOS.map((grupo) => {
           const decanatos = decanatosDe(CATALOGO_DECANATOS, grupo);
