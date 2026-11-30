@@ -30,9 +30,6 @@ export function AvisoFuente({
         <ThemedText variant="caption" weight="semibold" tone="secondaryStrong">
           Información oficial de unimar.edu.ve
         </ThemedText>
-        <ThemedText variant="caption" tone="secondaryStrong">
-          {`${texto} Revisado el ${revisadoEl}.`}
-        </ThemedText>
       </View>
     </View>
   );
