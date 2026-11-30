@@ -47,8 +47,9 @@ export interface SeccionCalculadoraProps {
 
 /**
  * Sección "Calculadora" de la tab Clases: herramienta pura de cálculo
- * con resumen fijo superior visible mientras se edita y tabla compacta
- * en formato libro de registro (Evaluación · Nota · %).
+ * con el resumen como primer bloque desplazable y tabla compacta en
+ * formato libro de registro (Evaluación · Nota · %). El resumen no es
+ * una banda fija: así el teclado no deja los campos detrás del IME.
  */
 export function SeccionCalculadora({ paddingBottom }: SeccionCalculadoraProps) {
   const evaluaciones = useCalculadoraStore((s) => s.evaluaciones);
@@ -94,8 +95,99 @@ export function SeccionCalculadora({ paddingBottom }: SeccionCalculadoraProps) {
   const esWeb = Platform.OS === 'web';
   const contenidoScrollStyle = [estilos.scroll, { paddingTop: spacing.sm, paddingBottom }];
 
-  const listaEvaluaciones = (
+  const contenido = (
     <>
+      {/* Resumen como primer bloque del scroll: al abrir el teclado se
+          desplaza y no deja los campos de nota y % detrás del IME. */}
+      <View testID="calculadora-resumen">
+        <Card paddingH="lg" paddingV="md" style={estilos.tarjetaResultado}>
+          <View style={estilos.filaPrincipal}>
+            <View style={estilos.bloqueNota}>
+              <View style={estilos.filaCifra}>
+                <ThemedText variant="headline" weight="bold" style={{ color: colorCifra }}>
+                  {resultado.puntosAcumulados === null
+                    ? '0'
+                    : formatearNotaDecimal(resultado.puntosAcumulados)}
+                </ThemedText>
+                <ThemedText variant="bodySm" tone="secondary">
+                  / 20
+                </ThemedText>
+              </View>
+              <ThemedText variant="caption" tone="secondary">
+                {resultado.esFinal
+                  ? 'Nota final'
+                  : resultado.puntosAcumulados !== null
+                    ? 'Acumulado'
+                    : 'Sin notas'}
+              </ThemedText>
+            </View>
+
+            <View style={estilos.bloqueMeta}>
+              {resultado.estado === 'aprobada' || resultado.proyeccion?.tipo === 'asegurada' ? (
+                <View style={estilos.pillAprobada}>
+                  <ThemedText variant="caption" weight="semibold" style={estilos.textoAccion}>
+                    Aprobada
+                  </ThemedText>
+                </View>
+              ) : resultado.estado === 'reprobada' ? (
+                <View style={estilos.pillReprobada}>
+                  <ThemedText variant="caption" weight="semibold" style={estilos.textoPeligro}>
+                    Reprobada
+                  </ThemedText>
+                </View>
+              ) : resultado.proyeccion?.tipo === 'alcanzable' ? (
+                <>
+                  <ThemedText
+                    variant="caption"
+                    weight="semibold"
+                    style={[estilos.textoAccion, estilos.textoDerecha]}>
+                    Necesitas {formatearNotaDecimal(resultado.proyeccion.notaNecesaria)}
+                  </ThemedText>
+                  <ThemedText variant="caption" tone="secondary" style={estilos.textoDerecha}>
+                    en {formatearPorcentaje(resultado.proyeccion.ponderacionRestante)} restante
+                  </ThemedText>
+                </>
+              ) : resultado.proyeccion?.tipo === 'inalcanzable' ? (
+                <>
+                  <ThemedText
+                    variant="caption"
+                    weight="semibold"
+                    style={[estilos.textoPeligro, estilos.textoDerecha]}>
+                    No alcanza (≥ 9,5)
+                  </ThemedText>
+                  <ThemedText variant="caption" tone="secondary" style={estilos.textoDerecha}>
+                    requiere {formatearNotaDecimal(resultado.proyeccion.notaNecesaria)}
+                  </ThemedText>
+                </>
+              ) : (
+                <ThemedText variant="caption" tone="secondary" style={estilos.textoDerecha}>
+                  Escala 01–20
+                </ThemedText>
+              )}
+            </View>
+          </View>
+
+          <View style={estilos.bloqueProgreso}>
+            <View style={estilos.trackProgreso}>
+              <View style={[estilos.tramoAsignado, { width: `${pctAsignada}%` }]} />
+              <View style={[estilos.tramoEvaluado, { width: `${pctEvaluada}%` }]} />
+            </View>
+            <View style={estilos.filaProgresoTexto}>
+              <ThemedText
+                variant="caption"
+                tone="secondary"
+                numberOfLines={1}
+                style={estilos.captionIzq}>
+                {textoEvaluado}
+              </ThemedText>
+              <ThemedText variant="caption" weight="medium" tone="secondary" numberOfLines={1}>
+                {textoDisponible}
+              </ThemedText>
+            </View>
+          </View>
+        </Card>
+      </View>
+
       {/* Evaluaciones en formato acta compacta */}
       <SectionHeader
         title="Evaluaciones"
@@ -234,96 +326,6 @@ export function SeccionCalculadora({ paddingBottom }: SeccionCalculadoraProps) {
 
   return (
     <View style={estilos.flex}>
-      {/* Banda de resumen fija: permanece visible mientras se editan filas */}
-      <View style={estilos.resumenFijo}>
-        <Card paddingH="lg" paddingV="md" style={estilos.tarjetaResultado}>
-          <View style={estilos.filaPrincipal}>
-            <View style={estilos.bloqueNota}>
-              <View style={estilos.filaCifra}>
-                <ThemedText variant="headline" weight="bold" style={{ color: colorCifra }}>
-                  {resultado.puntosAcumulados === null
-                    ? '0'
-                    : formatearNotaDecimal(resultado.puntosAcumulados)}
-                </ThemedText>
-                <ThemedText variant="bodySm" tone="secondary">
-                  / 20
-                </ThemedText>
-              </View>
-              <ThemedText variant="caption" tone="secondary">
-                {resultado.esFinal
-                  ? 'Nota final'
-                  : resultado.puntosAcumulados !== null
-                    ? 'Acumulado'
-                    : 'Sin notas'}
-              </ThemedText>
-            </View>
-
-            <View style={estilos.bloqueMeta}>
-              {resultado.estado === 'aprobada' || resultado.proyeccion?.tipo === 'asegurada' ? (
-                <View style={estilos.pillAprobada}>
-                  <ThemedText variant="caption" weight="semibold" style={estilos.textoAccion}>
-                    Aprobada
-                  </ThemedText>
-                </View>
-              ) : resultado.estado === 'reprobada' ? (
-                <View style={estilos.pillReprobada}>
-                  <ThemedText variant="caption" weight="semibold" style={estilos.textoPeligro}>
-                    Reprobada
-                  </ThemedText>
-                </View>
-              ) : resultado.proyeccion?.tipo === 'alcanzable' ? (
-                <>
-                  <ThemedText
-                    variant="caption"
-                    weight="semibold"
-                    style={[estilos.textoAccion, estilos.textoDerecha]}>
-                    Necesitas {formatearNotaDecimal(resultado.proyeccion.notaNecesaria)}
-                  </ThemedText>
-                  <ThemedText variant="caption" tone="secondary" style={estilos.textoDerecha}>
-                    en {formatearPorcentaje(resultado.proyeccion.ponderacionRestante)} restante
-                  </ThemedText>
-                </>
-              ) : resultado.proyeccion?.tipo === 'inalcanzable' ? (
-                <>
-                  <ThemedText
-                    variant="caption"
-                    weight="semibold"
-                    style={[estilos.textoPeligro, estilos.textoDerecha]}>
-                    No alcanza (≥ 9,5)
-                  </ThemedText>
-                  <ThemedText variant="caption" tone="secondary" style={estilos.textoDerecha}>
-                    requiere {formatearNotaDecimal(resultado.proyeccion.notaNecesaria)}
-                  </ThemedText>
-                </>
-              ) : (
-                <ThemedText variant="caption" tone="secondary" style={estilos.textoDerecha}>
-                  Escala 01–20
-                </ThemedText>
-              )}
-            </View>
-          </View>
-
-          <View style={estilos.bloqueProgreso}>
-            <View style={estilos.trackProgreso}>
-              <View style={[estilos.tramoAsignado, { width: `${pctAsignada}%` }]} />
-              <View style={[estilos.tramoEvaluado, { width: `${pctEvaluada}%` }]} />
-            </View>
-            <View style={estilos.filaProgresoTexto}>
-              <ThemedText
-                variant="caption"
-                tone="secondary"
-                numberOfLines={1}
-                style={estilos.captionIzq}>
-                {textoEvaluado}
-              </ThemedText>
-              <ThemedText variant="caption" weight="medium" tone="secondary" numberOfLines={1}>
-                {textoDisponible}
-              </ThemedText>
-            </View>
-          </View>
-        </Card>
-      </View>
-
       {esWeb ? (
         <ScrollView
           testID="calculadora-scroll-web"
@@ -331,7 +333,7 @@ export function SeccionCalculadora({ paddingBottom }: SeccionCalculadoraProps) {
           contentContainerStyle={contenidoScrollStyle}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}>
-          {listaEvaluaciones}
+          {contenido}
         </ScrollView>
       ) : (
         <KeyboardAwareScrollView
@@ -343,7 +345,7 @@ export function SeccionCalculadora({ paddingBottom }: SeccionCalculadoraProps) {
           showsVerticalScrollIndicator={false}
           bottomOffset={spacing.xl}
           extraKeyboardSpace={0}>
-          {listaEvaluaciones}
+          {contenido}
         </KeyboardAwareScrollView>
       )}
     </View>
@@ -400,11 +402,6 @@ const ANCHO_COL_BORRAR = 36;
 const estilos = StyleSheet.create({
   flex: {
     flex: 1,
-  },
-  resumenFijo: {
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.sm,
-    paddingBottom: spacing.xs,
   },
   scroll: {
     paddingHorizontal: spacing.lg,

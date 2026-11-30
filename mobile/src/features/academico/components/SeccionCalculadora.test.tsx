@@ -49,6 +49,15 @@ describe('SeccionCalculadora', () => {
       expect(scrollNativo.props.keyboardShouldPersistTaps).toBe('handled');
       expect(arbol.root.findAllByProps({ testID: 'calculadora-scroll-web' })).toHaveLength(0);
 
+      // El resumen es el primer bloque del scroll, no una banda fija fuera
+      // de él: así el teclado puede desplazarlo y dejar los campos visibles.
+      const resumen = scrollNativo.findAllByProps({ testID: 'calculadora-resumen' });
+      expect(resumen.length).toBeGreaterThan(0);
+      const orden = scrollNativo.findAll(
+        (nodo) => nodo.props.testID === 'calculadora-resumen' || nodo.type === TextInput,
+      );
+      expect(orden[0]?.props.testID).toBe('calculadora-resumen');
+
       const inputs = arbol.root.findAllByType(TextInput);
       expect(inputs).toHaveLength(4);
       expect(inputs.map((i) => i.props.accessibilityLabel)).toEqual([
@@ -69,6 +78,9 @@ describe('SeccionCalculadora', () => {
     const scrollWeb = arbol.root.findByProps({ testID: 'calculadora-scroll-web' });
     expect(scrollWeb.props.keyboardShouldPersistTaps).toBe('handled');
     expect(arbol.root.findAllByProps({ testID: 'calculadora-scroll-nativo' })).toHaveLength(0);
+    expect(
+      scrollWeb.findAllByProps({ testID: 'calculadora-resumen' }).length,
+    ).toBeGreaterThan(0);
 
     act(() => arbol.unmount());
   });
