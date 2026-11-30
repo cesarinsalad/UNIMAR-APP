@@ -28,6 +28,7 @@ import {
   COLOR_ZOCALO_UNIMAR,
   METROS_POR_PISO,
   aMundo,
+  alturaMetros3D,
   calcularDeltaPanMundo,
   etiqueta3DDe,
   tier3DDe,
@@ -39,6 +40,7 @@ import { construirInnovarPev } from './innovarPev';
 import { construirJardinCentral } from './jardinCentral';
 import { construirPlazaBiblioteca } from './plazaBiblioteca';
 import { construirPuenteCanchas } from './puenteCanchas';
+import { crearResaltadoSeleccion } from './resaltadoSeleccion';
 import { construirSalaConferencias2 } from './salaConferencias2';
 import {
   crearArbustoLowPoly,
@@ -865,6 +867,37 @@ describe('motor 3D Three.js offline', () => {
     const [minXSeg] = aMundo(cajaSeg.minX, cajaSeg.minY);
     const boxMuroSeg = new THREE.Box3().setFromObject(regSeg.mallaBase);
     expect(boxMuroSeg.min.x).toBeGreaterThan(minXSeg + 2.0);
+  });
+
+  it('crearResaltadoSeleccion genera huella, volumen y ancla finitos para edificios, polígonos en L y zonas planas', () => {
+    const a26 = LUGARES.find((l) => l.id === 'a-26')!;
+    const resEdificio = crearResaltadoSeleccion(a26);
+    expect(resEdificio.grupo.getObjectByName('huella-seleccion')).toBeDefined();
+    expect(resEdificio.grupo.getObjectByName('volumen-seleccion')).toBeDefined();
+    expect(resEdificio.grupo.getObjectByName('ancla-seleccion')).toBeDefined();
+    expect(verificarGeometriaFinita(resEdificio.grupo)).toBeGreaterThanOrEqual(8);
+    resEdificio.grupo.updateMatrixWorld(true);
+    const boxEdificio = new THREE.Box3().setFromObject(resEdificio.grupo);
+    expect(boxEdificio.max.y).toBeGreaterThan(alturaMetros3D(a26));
+    expect(resEdificio.alturaAnclaPin).toBeGreaterThan(boxEdificio.max.y - 0.5);
+    resEdificio.actualizarPulso(1000, false);
+    resEdificio.actualizarPulso(1000, true);
+    resEdificio.disponer();
+
+    const biblioteca = LUGARES.find((l) => l.id === 'biblioteca')!;
+    const resL = crearResaltadoSeleccion(biblioteca);
+    expect(resL.grupo.getObjectByName('huella-seleccion')).toBeDefined();
+    expect(resL.grupo.getObjectByName('volumen-seleccion')).toBeDefined();
+    expect(verificarGeometriaFinita(resL.grupo)).toBeGreaterThanOrEqual(8);
+    resL.disponer();
+
+    const aulaMagna = LUGARES.find((l) => l.id === 'aula-magna')!;
+    const resPlano = crearResaltadoSeleccion(aulaMagna);
+    expect(resPlano.grupo.getObjectByName('huella-seleccion')).toBeDefined();
+    expect(resPlano.grupo.getObjectByName('volumen-seleccion')).toBeUndefined();
+    expect(resPlano.grupo.getObjectByName('ancla-seleccion')).toBeDefined();
+    expect(verificarGeometriaFinita(resPlano.grupo)).toBeGreaterThanOrEqual(6);
+    resPlano.disponer();
   });
 
   it('VISOR_MAPA_3D_HTML es 100 % offline, válido y sin </script> sin escapar', () => {

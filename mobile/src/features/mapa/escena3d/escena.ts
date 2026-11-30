@@ -49,6 +49,7 @@ import { agruparDecoracionEstatica } from './agruparDecoracion';
 import { construirJardinCentral } from './jardinCentral';
 import { construirPlazaBiblioteca } from './plazaBiblioteca';
 import { construirPuenteCanchas } from './puenteCanchas';
+import { crearResaltadoSeleccion, type ResaltadoSeleccion } from './resaltadoSeleccion';
 import { construirSalaConferencias2 } from './salaConferencias2';
 import { construirSector1, type MaterialesSector1 } from './sector1';
 
@@ -321,6 +322,12 @@ export function montarMapa3D(
   pinEl.style.alignItems = 'center';
   pinEl.style.transform = 'translate(-50%, -100%)';
 
+  const pinInner = document.createElement('div');
+  pinInner.style.display = 'flex';
+  pinInner.style.flexDirection = 'column';
+  pinInner.style.alignItems = 'center';
+  pinInner.style.transformOrigin = '50% 100%';
+
   const pinPill = document.createElement('div');
   pinPill.style.display = 'flex';
   pinPill.style.alignItems = 'center';
@@ -329,7 +336,7 @@ export function montarMapa3D(
   pinPill.style.borderRadius = '999px';
   pinPill.style.background = COLOR_SELECCION;
   pinPill.style.border = '2px solid #FFFFFF';
-  pinPill.style.boxShadow = '0 4px 10px rgba(0,0,0,0.22)';
+  pinPill.style.boxShadow = '0 6px 16px rgba(13,77,152,0.34), 0 2px 6px rgba(0,0,0,0.18)';
   pinPill.style.color = '#FFFFFF';
   pinPill.style.fontSize = '12px';
   pinPill.style.fontWeight = '600';
@@ -357,13 +364,34 @@ export function montarMapa3D(
   pinPunta.style.borderRight = '6px solid transparent';
   pinPunta.style.borderTop = `7px solid ${COLOR_SELECCION}`;
 
-  pinEl.append(pinPill, pinPunta);
+  pinInner.append(pinPill, pinPunta);
+  pinEl.append(pinInner);
   capaEtiquetas.appendChild(pinEl);
 
   // Estado interactivo y de cámara
   let seleccionadoId: string | null = null;
+  let resaltadoId: string | null = null;
+  let resaltadoActivo: ResaltadoSeleccion | null = null;
+  let animarPinPendiente = false;
   let tiposVisibles: Set<TipoLugar> | null = null;
   let vista3D = true;
+
+  const animarEntradaPin = () => {
+    if (movimientoReducido) {
+      pinInner.style.transition = 'none';
+      pinInner.style.opacity = '1';
+      pinInner.style.transform = 'scale(1)';
+      return;
+    }
+    pinInner.style.transition = 'none';
+    pinInner.style.opacity = '0';
+    pinInner.style.transform = 'scale(0.86)';
+    void pinInner.offsetWidth;
+    pinInner.style.transition =
+      'transform 220ms cubic-bezier(0.16, 1, 0.3, 1), opacity 180ms ease-out';
+    pinInner.style.opacity = '1';
+    pinInner.style.transform = 'scale(1)';
+  };
 
   const camEstado = {
     tx: 8,
@@ -383,6 +411,7 @@ export function montarMapa3D(
   let arrastrando = false;
   let ultimoPan = 0;
   let ultimoFrame = 0;
+  let ultimoPulso = 0;
   let rafId: number | null = null;
   let renderPendiente = true;
   let ultimoBearingEmitido = -999;
@@ -394,12 +423,30 @@ export function montarMapa3D(
       if (techo.visible === modoFiltro) renderer.shadowMap.needsUpdate = true;
       techo.visible = !modoFiltro;
     }
+    if (seleccionadoId !== resaltadoId) {
+      if (resaltadoActivo) {
+        escena.remove(resaltadoActivo.grupo);
+        resaltadoActivo.disponer();
+        resaltadoActivo = null;
+      }
+      resaltadoId = seleccionadoId;
+      if (seleccionadoId) {
+        const reg = registrosPorId.get(seleccionadoId);
+        if (reg) {
+          resaltadoActivo = crearResaltadoSeleccion(reg.lugar);
+          escena.add(resaltadoActivo.grupo);
+          const ahora = performance.now();
+          resaltadoActivo.actualizarPulso(ahora, movimientoReducido);
+          ultimoPulso = ahora;
+          animarPinPendiente = true;
+        }
+      } else {
+        animarPinPendiente = false;
+      }
+    }
     for (const reg of base.registros) {
-      const sel = reg.lugar.id === seleccionadoId;
       const coincide = !modoFiltro || tiposVisibles!.has(reg.lugar.tipo);
-      if (sel) {
-        reg.materialBase.color.set(COLOR_SELECCION);
-      } else if (modoFiltro) {
+      if (modoFiltro) {
         reg.materialBase.color.set(coincide ? COLOR_CATEGORIA[reg.lugar.tipo] : COLOR_ATENUADO);
       } else {
         reg.materialBase.color.set(reg.materialBase.map ? '#FFFFFF' : reg.colorNormal);
@@ -466,12 +513,19 @@ export function montarMapa3D(
       if (reg) {
         const [cx, cy] = centroDe(reg.lugar.poligono);
         const [wx, wz] = aMundo(cx, cy);
-        proj.set(wx, alturaMetros3D(reg.lugar) + 3.2, wz).project(camara);
+        const alturaPin = resaltadoActivo
+          ? resaltadoActivo.alturaAnclaPin
+          : alturaMetros3D(reg.lugar) + 3.2;
+        proj.set(wx, alturaPin, wz).project(camara);
         if (proj.z >= -1 && proj.z <= 1) {
           const sx = (proj.x * 0.5 + 0.5) * ancho;
           const sy = (-proj.y * 0.5 + 0.5) * alto;
           pinEl.style.display = 'flex';
           pinEl.style.transform = `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0) translate(-50%, -100%)`;
+          if (animarPinPendiente) {
+            animarPinPendiente = false;
+            animarEntradaPin();
+          }
           return;
         }
       }
@@ -561,6 +615,14 @@ export function montarMapa3D(
       renderPendiente = true;
     }
 
+    if (resaltadoActivo && !movimientoReducido) {
+      if (renderPendiente || ahora - ultimoPulso >= 33) {
+        resaltadoActivo.actualizarPulso(ahora, false);
+        ultimoPulso = ahora;
+        renderPendiente = true;
+      }
+    }
+
     if (renderPendiente) {
       renderPendiente = false;
       actualizarCamara();
@@ -571,7 +633,11 @@ export function montarMapa3D(
     }
 
     ultimoFrame = ahora;
-    if (seguir) solicitarRender();
+    if (seguir) {
+      solicitarRender();
+    } else if (resaltadoActivo && !movimientoReducido && rafId === null && !destruido) {
+      rafId = requestAnimationFrame(bucle);
+    }
   }
 
   // Gestos táctiles + mouse (paneo, pellizco, rotación 360°, tap con raycasting)
@@ -830,8 +896,9 @@ export function montarMapa3D(
         if (movimientoReducido) {
           animacion = null;
           velPanX = velPanZ = 0;
-          solicitarRender();
+          resaltadoActivo?.actualizarPulso(0, true);
         }
+        solicitarRender();
         break;
       }
     }
@@ -845,6 +912,11 @@ export function montarMapa3D(
     destruir: () => {
       destruido = true;
       if (rafId !== null) cancelAnimationFrame(rafId);
+      if (resaltadoActivo) {
+        escena.remove(resaltadoActivo.grupo);
+        resaltadoActivo.disponer();
+        resaltadoActivo = null;
+      }
       resizeObserver.disconnect();
       canvas.removeEventListener('webglcontextrestored', alRecuperarContexto);
       canvas.removeEventListener('touchstart', onTouchStart);
