@@ -1,36 +1,43 @@
-# Guía: Development build Android (local) — push real + módulos nativos
+# Guía de compilación de desarrollo para Android
 
-> [!info] Contexto
-> Runbook paso a paso para compilar un **development build Android** **localmente en WSL2** (sin EAS cloud, sin colas), instalarlo en un teléfono Android físico y conectarlo al Metro del BFF local. Cubre lo que Expo Go ya no permite en SDK 57: **push remoto real** (`PUSH_PROVIDER=expo`) y módulos nativos completos.
+> [!NOTE]
+> Este runbook explica cómo compilar localmente en WSL2 un **development build para Android**, sin EAS en la nube ni colas, instalarlo en un teléfono Android físico y conectarlo al Metro del BFF local. Cubre lo que Expo Go ya no permite en SDK 57: **push remoto real** (`PUSH_PROVIDER=expo`) y módulos nativos completos.
 >
-> **Build local = sin login EAS ni keystore gestionado**: el `development build` se firma con el **keystore debug** local, que Gradle genera solo. El `projectId` en `app.json` basta para **obtener** el Expo Push Token, pero para que el push **llegue** en Android hacen falta además el `google-services.json` y la clave **FCM V1** en Expo Credentials (ver “Push real (Android)” abajo).
->
-> Cada paso indica si es **idempotente** (seguro de repetir sin efectos secundarios), siguiendo el estilo de `docs/guia-expo-go.md`.
+> Para conectar el dev build desde cualquier red sin configurar portproxy ni IP locales, usa preferentemente el [flujo remoto universal](dev-remoto.md). La compilación local y la alternativa con EAS de esta guía siguen vigentes; la configuración de red LAN se conserva como alternativa cuando no hay internet.
 
-> [!warning] Requisitos previos
-> - WSL2 (Ubuntu) con ~**40 GB libres** (el VHDX de la distro también debe crecer; ver tabla de pesos).
-> - Docker corriendo (Supabase local). **El build NO usa Docker ni imágenes: corre directo en el host.**
-> - Teléfono Android físico (USB vía `usbipd-win`, o en la misma red Wi-Fi que el PC).
-> - Cuenta Expo solo para la variante cloud alternativa y el dashboard de FCM (troubleshooting de push).
+**Compilación local sin inicio de sesión en EAS ni keystore gestionado:** el development build se firma con el **keystore debug** local, que Gradle genera automáticamente. El `projectId` de `app.json` basta para **obtener** el Expo Push Token, pero para que el push **llegue** en Android también se necesitan `google-services.json` y la clave **FCM V1** en Expo Credentials.
 
-> [!warning] Push real (Android) — además del toolchain
-> `PUSH_PROVIDER=expo` no basta por sí solo. Requisitos:
-> 1. Proyecto Firebase con **dos apps Android**: `edu.unimar.unimarapp` y `edu.unimar.unimarapp.dev`.
-> 2. `mobile/google-services.json` (un único archivo cubre ambas) declarado en `expo.android.googleServicesFile`.
-> 3. Clave de servicio **FCM V1** subida a Expo Credentials (dashboard o `npx eas-cli credentials -p android`).
-> 4. Rebuild nativo: `expo prebuild` inyecta el JSON y el plugin de Gradle **solo si el archivo está declarado**; Metro no lo aplica en caliente.
->
-> Verificación tras `npm run prebuild:dev`:
-> ```bash
-> grep -n "google-services" android/build.gradle android/app/build.gradle
-> grep -o '"package_name": "[^"]*"' android/app/google-services.json   # debe incluir .dev
-> ```
+Cada paso indica si es **idempotente**, es decir, si puede repetirse sin efectos secundarios, siguiendo el estilo de `docs/guia-expo-go.md`.
 
----
+## Requisitos previos
 
-## 🧱 Parte A — Toolchain nativa local (una sola vez)
+- WSL2 (Ubuntu) con aproximadamente **40 GB libres**. El VHDX de la distribución también debe crecer; consulta la tabla de espacio requerido.
+- Docker en ejecución para Supabase local. **La compilación no usa Docker ni imágenes: se ejecuta directamente en el host.**
+- Un teléfono Android físico conectado por USB mediante `usbipd-win` o a la misma red Wi-Fi que el PC.
+- Una cuenta de Expo solo para la variante alternativa en la nube y el dashboard de FCM al diagnosticar problemas de push.
 
-### Pesos de la primera configuración
+### Requisitos adicionales para push real en Android
+
+> [!WARNING]
+> `PUSH_PROVIDER=expo` no basta por sí solo. Además de la cadena de herramientas, se necesita lo siguiente:
+
+1. Un proyecto de Firebase con **dos apps Android**: `edu.unimar.unimarapp` y `edu.unimar.unimarapp.dev`.
+2. El archivo `mobile/google-services.json`; un único archivo cubre ambas apps y debe estar declarado en `expo.android.googleServicesFile`.
+3. La clave de servicio **FCM V1** subida a Expo Credentials, desde el dashboard o con `npx eas-cli credentials -p android`.
+4. Una nueva compilación nativa. `expo prebuild` inyecta el JSON y el plugin de Gradle **solo si el archivo está declarado**; Metro no lo aplica en caliente.
+
+Después de `npm run prebuild:dev`, comprueba la configuración:
+
+```bash
+grep -n "google-services" android/build.gradle android/app/build.gradle
+grep -o '"package_name": "[^"]*"' android/app/google-services.json   # debe incluir .dev
+```
+
+## Compilación local con la cadena de herramientas nativa
+
+La cadena de herramientas se configura una sola vez.
+
+### Espacio requerido para la primera configuración
 
 | Componente | Descarga | En disco después |
 |---|---|---|
@@ -42,168 +49,232 @@
 | `node_modules` | **0 extra** (ya está en el repo) | 0 |
 | **Total** | **~10-15 GB** | **~20-30 GB** |
 
-- El compilado hace picos de disco: mantener **≥ 40 GB libres** en el VHDX de WSL2.
-- Builds subsecuentes son incrementales (pocos minutos): el cache de Gradle persiste en `~/.gradle`. EAS no cachea por ti en modo local, pero Gradle sí, localmente.
-- **Idempotente:** ✅ Sí (cada comando es no-op si ya está).
+La compilación produce picos de uso de disco: mantén **≥ 40 GB libres** en el VHDX de WSL2.
 
-### Paso A1 — JDK 17
-```bash
-sudo apt-get update && sudo apt-get install -y openjdk-17-jdk-headless
-java -version   # debe decir 17.x
-```
+Las compilaciones posteriores son incrementales y tardan unos pocos minutos, porque la caché de Gradle persiste en `~/.gradle`. EAS no gestiona esa caché en modo local, pero Gradle sí lo hace localmente.
 
-### Paso A2 — Android SDK + NDK
-```bash
-mkdir -p ~/android-sdk/cmdline-tools && cd ~/android-sdk/cmdline-tools
-wget https://dl.google.com/android/repository/commandlinetools-linux-15859902_latest.zip
-unzip commandlinetools-linux-15859902_latest.zip && rm commandlinetools-linux-15859902_latest.zip
-mv cmdline-tools latest
-```
-```bash
-# Variables de entorno (agregar también a ~/.bashrc para persistir)
-export ANDROID_HOME=$HOME/android-sdk
-export PATH=$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH
-```
-```bash
-yes | sdkmanager --licenses
-sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0" "ndk;27.1.12297006"
-```
-- Pins verificados contra el template de **RN 0.86** (`android/build.gradle` generado): `compileSdk/targetSdk 36`, `buildTools 36.0.0`, `ndkVersion 27.1.12297006` (= "r27b", mismo NDK de la imagen de la nube EAS `ubuntu-26.04-jdk-17-ndk-r27b-sdk-58`), JDK 17. Nota: el ref de sdkmanager usa el número completo, **no** el alias `ndk;r27b`.
-- Si algún día sube Expo SDK: re-chequear los pins con `grep ndkVersion mobile/android/build.gradle` (y las ext del mismo archivo) después de `prebuild`, e instalar las versiones que aparezcan ahí — no las "latest" del mercado.
-- **Idempotente:** ✅ Sí (sdkmanager no reinstala lo ya instalado; las licenses `yes |` son acumulativas).
+**Idempotente:** sí; cada comando no hace cambios si el componente ya está instalado.
 
-### Paso A3 — Generar nativo + compilar + instalar
-```bash
-cd mobile
-npm run prebuild:dev                # expo prebuild -p android --clean + UNIMAR_APP_ID_SUFFIX=.dev
-npm run android:dev -- --device     # compila debug + instala en el teléfono + arranca Metro
-```
-- **Los scripts exportan `UNIMAR_APP_ID_SUFFIX=.dev`**: `expo prebuild`/`run:android` **no** leen `eas.json`, así que un prebuild "pelado" nace como `edu.unimar.unimarapp` y el APK **choca con el preview** al instalar (`android/` está gitignored, el id se revierte en silencio). El dev build local es `edu.unimar.unimarapp.dev` / "UNIMAR Campus Dev" y coexiste con el preview.
-- `--device` lista dispositivos conectados: USB (tras `usbipd`) o **debug inalámbrico** (`adb pair <IP>:<puerto>` + `adb connect <IP>:<puerto>` con el menú "Depuración por Wi-Fi" de Android 11+, no hace falta cable).
-- Alternativa manual sin conexión previa: `cd android && ./gradlew :app:assembleDebug` → copiar `android/app/build/outputs/apk/debug/app-debug.apk` al teléfono (Drive/USB) e instalar aceptando "apps desconocidas".
-- **Primer gradlew tarda ~5-15 min** (descarga artefactos); los siguientes <2 min.
-- Cambios en config nativa después: regenerar con `npm run prebuild:dev` (borra desde cero, no "layer" el previo).
-- Verificar el id: `~/android-sdk/build-tools/36.0.0/aapt2 dump badging android/app/build/outputs/apk/debug/app-debug.apk | head -1` → `package: name='edu.unimar.unimarapp.dev'`.
-- **Idempotente:** `prebuild` ⚠️ sobreescribe `android/` (usarlo es la intención); `run:android` ✅ recompila sin efectos.
+### Paso A1: instalar JDK 17
 
----
+1. Instala JDK 17 y comprueba la versión:
 
-## ☁️ Alternativa — Build en nube EAS (sin toolchain local)
+   ```bash
+   sudo apt-get update && sudo apt-get install -y openjdk-17-jdk-headless
+   java -version   # debe decir 17.x
+   ```
 
-Útil si no quieres instalar SDK/NDK. Requiere cuenta Expo.
+### Paso A2: instalar Android SDK y NDK
 
-### Paso C1 — Login en EAS
-```bash
-cd mobile
-npx eas-cli login     # o EXPO_TOKEN=<token> para no-interactivo; verificar con npx eas-cli whoami
-```
-- **Idempotente:** ✅ Sí (la sesión persiste en `~/.expo`).
+1. Descarga y prepara `cmdline-tools`:
 
-### Paso C2 — Lanzar el build
-```bash
-npx eas-cli build -p android --profile development
-```
-- Usa el perfil `development` de `mobile/eas.json`: `developmentClient: true`, APK directo (`buildType: "apk"`), distribution `internal`.
-- **Primer run:** EAS genera el Android keystore automáticamente (link al dashboard; nadie toca contraseñas).
-- Tarda ~15-25 min; cada ejecución crea un build nuevo (límites del plan gratis): no re-ejecutar salvo cambio nativo.
-- **Idempotente:** ⚠️ Crea build nuevo en cada run.
+   ```bash
+   mkdir -p ~/android-sdk/cmdline-tools && cd ~/android-sdk/cmdline-tools
+   wget https://dl.google.com/android/repository/commandlinetools-linux-15859902_latest.zip
+   unzip commandlinetools-linux-15859902_latest.zip && rm commandlinetools-linux-15859902_latest.zip
+   mv cmdline-tools latest
+   ```
 
-### Paso C3 — Instalar el APK
-1. La consola imprime un **link directo al APK** (también dashboard → Builds; `npx eas-cli build:list` para recuperar viejos).
-2. Descargar en el navegador del Android, o al PC y copiar por USB/Drive. Aceptar "instalar apps desconocidas".
-- **Idempotente:** ✅ Sí (reinstalar el mismo APK es una "actualización" normal).
+2. Configura las variables de entorno y agrégalas también a `~/.bashrc` para conservarlas:
 
-### ❓¿Cuándo se re-builda?
-Aplica a ambas variantes: solo si cambian **dependencias nativas** (`package.json` con módulos nuevos), **plugins** de `app.json` (re-generar `android/` con `npm run prebuild:dev`), o si el dev client pide **"compatibility mismatch"** con la versión de `expo-dev-client`/SDK. Cambios de JS/TS **no** requieren rebuild: los sirve Metro en caliente.
+   ```bash
+   # Variables de entorno (agregar también a ~/.bashrc para persistir)
+   export ANDROID_HOME=$HOME/android-sdk
+   export PATH=$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH
+   ```
 
----
+3. Acepta las licencias e instala los paquetes:
 
-## 📡 Parte B — Rutina de arranque (cada sesión)
+   ```bash
+   yes | sdkmanager --licenses
+   sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0" "ndk;27.1.12297006"
+   ```
 
-> Con el APK ya instalado (Parte A), la sesión diaria solo levanta backend + Metro.
+Los pins se verificaron contra el template de **RN 0.86** (`android/build.gradle` generado): `compileSdk/targetSdk 36`, `buildTools 36.0.0`, `ndkVersion 27.1.12297006` —equivalente a r27b y al mismo NDK de la imagen de EAS en la nube `ubuntu-26.04-jdk-17-ndk-r27b-sdk-58`— y JDK 17. La referencia de sdkmanager usa el número completo, **no** el alias `ndk;r27b`.
 
-### ⚡ Paso B0 — Todo en un comando (recomendado)
+Si algún día se actualiza Expo SDK, vuelve a comprobar los pins con `grep ndkVersion mobile/android/build.gradle` y las propiedades `ext` del mismo archivo después de `prebuild`. Instala las versiones que aparezcan ahí, no las más recientes del mercado.
+
+**Idempotente:** sí; sdkmanager no reinstala lo que ya está instalado y las licencias aceptadas con `yes |` son acumulativas.
+
+### Paso A3: generar el proyecto nativo, compilar e instalar
+
+1. Genera el proyecto nativo, compila el dev build e instálalo:
+
+   ```bash
+   cd mobile
+   npm run prebuild:dev                # expo prebuild -p android --clean + UNIMAR_APP_ID_SUFFIX=.dev
+   npm run android:dev -- --device     # compila debug + instala en el teléfono + arranca Metro
+   ```
+
+**Los scripts exportan `UNIMAR_APP_ID_SUFFIX=.dev`.** `expo prebuild` y `run:android` **no** leen `eas.json`, por lo que un prebuild sin esa variable genera `edu.unimar.unimarapp` y el APK **entra en conflicto con el preview** al instalarse. Como `android/` está gitignored, el id se revierte en silencio. El dev build local usa `edu.unimar.unimarapp.dev` y el nombre «UNIMAR Campus Dev», por lo que coexiste con el preview.
+
+La opción `--device` muestra los dispositivos conectados por USB —después de `usbipd`— o mediante **depuración inalámbrica**. Para esta última, usa `adb pair <IP>:<puerto>` y `adb connect <IP>:<puerto>` desde el menú «Depuración por Wi-Fi» de Android 11 o posterior; no hace falta cable.
+
+Como alternativa manual sin conexión previa, ejecuta `cd android && ./gradlew :app:assembleDebug`, copia `android/app/build/outputs/apk/debug/app-debug.apk` al teléfono por Drive o USB e instálalo aceptando «apps desconocidas».
+
+El primer `gradlew` tarda aproximadamente **5-15 min** porque descarga artefactos; los siguientes tardan menos de 2 min.
+
+Si después cambia la configuración nativa, vuelve a generar el proyecto con `npm run prebuild:dev`. Este comando lo recrea desde cero en lugar de superponer cambios sobre el anterior.
+
+Para verificar el id, ejecuta `~/android-sdk/build-tools/36.0.0/aapt2 dump badging android/app/build/outputs/apk/debug/app-debug.apk | head -1`. El resultado debe incluir `package: name='edu.unimar.unimarapp.dev'`.
+
+**Idempotencia:** `prebuild` sobrescribe `android/`, que es el comportamiento previsto; `run:android` recompila sin efectos adicionales.
+
+## Alternativa de compilación en la nube con EAS
+
+Esta alternativa evita instalar el SDK y el NDK locales, pero requiere una cuenta de Expo.
+
+### Paso C1: iniciar sesión en EAS
+
+1. Inicia sesión desde `mobile/`:
+
+   ```bash
+   cd mobile
+   npx eas-cli login     # o EXPO_TOKEN=<token> para no-interactivo; verificar con npx eas-cli whoami
+   ```
+
+**Idempotente:** sí; la sesión persiste en `~/.expo`.
+
+### Paso C2: lanzar la compilación
+
+1. Solicita el build:
+
+   ```bash
+   npx eas-cli build -p android --profile development
+   ```
+
+El comando usa el perfil `development` de `mobile/eas.json`: `developmentClient: true`, APK directo (`buildType: "apk"`) y distribución `internal`.
+
+En la primera ejecución, EAS genera automáticamente el Android keystore y muestra un enlace al dashboard; nadie tiene que manipular contraseñas.
+
+Tarda aproximadamente **15-25 min**. Cada ejecución crea un build nuevo, sujeto a los límites del plan gratuito; no la repitas salvo que haya un cambio nativo.
+
+**Idempotencia:** cada ejecución crea un build nuevo.
+
+### Paso C3: instalar el APK
+
+1. Localiza el **enlace directo al APK** que imprime la consola. También está disponible en Dashboard → Builds; usa `npx eas-cli build:list` para recuperar builds anteriores.
+2. Descarga el APK directamente en el teléfono Android o en el PC para copiarlo después por USB o Drive. Acepta «instalar apps desconocidas».
+
+**Idempotente:** sí; reinstalar el mismo APK funciona como una actualización normal.
+
+## Cuándo recompilar
+
+Esto se aplica a las variantes local y EAS. Recompila solo si cambian las **dependencias nativas** —módulos nuevos en `package.json`— o los **plugins** de `app.json`; en este último caso, vuelve a generar `android/` con `npm run prebuild:dev`. También debes recompilar si el dev client informa de una **«compatibility mismatch»** con la versión de `expo-dev-client` o del SDK.
+
+Los cambios de JS y TS **no** requieren una nueva compilación: Metro los sirve en caliente.
+
+## Rutina diaria de arranque
+
+> [!TIP]
+> Con el APK ya instalado, la sesión diaria solo necesita levantar el backend y Metro.
+
+### Paso B0: arrancar todo con un comando
+
+Esta es la opción recomendada:
+
 ```bash
 npm run dev:all
 ```
-- Un solo comando desde la raíz, en dos fases de npm lifecycle:
-  1. `predev:all` corre **`npx supabase start`** secuencialmente (idempotente: no-op de ~2 s si el stack ya está arriba; levanta los contenedores si no).
-  2. `dev:all` entonces arranca en paralelo **BFF + Metro** con prefijos coloreados `[bff]`, `[metro]`.
-- `Ctrl+C` termina el dúo BFF/Metro completo (flag `-k`), sin procesos huérfanos.
-- Si algo falla: verificar Docker Desktop abierto (ver troubleshooting: `ECONNREFUSED 127.0.0.1:54322`); los contenedores **no** arrancan solos ni al abrir Docker Desktop.
-- Si prefieres compilar/instalar todo en un paso: `npx expo run:android --device` también arranca Metro al final.
-- **Idempotente:** ✅ Sí.
 
-### Paso B1 — Backend (Terminal 1, raíz del repo) — ruta granular manual
+El comando se ejecuta desde la raíz en dos fases del ciclo de vida de npm:
+
+1. `predev:all` ejecuta **`npx supabase start`** de forma secuencial. Es idempotente: no hace cambios y tarda unos 2 s si el stack ya está activo; en caso contrario, levanta los contenedores.
+2. `dev:all` arranca en paralelo **BFF y Metro** con los prefijos coloreados `[bff]` y `[metro]`.
+
+`Ctrl+C` detiene el dúo BFF/Metro completo mediante el flag `-k`, sin dejar procesos huérfanos.
+
+Si algo falla, comprueba que Docker Desktop esté abierto y consulta `ECONNREFUSED 127.0.0.1:54322` en la sección de solución de problemas. Los contenedores **no** arrancan solos ni al abrir Docker Desktop.
+
+Si prefieres compilar e instalar todo en un paso, `npx expo run:android --device` también arranca Metro al final.
+
+**Idempotente:** sí.
+
+### Paso B1: arrancar el backend manualmente
+
+En la terminal 1, desde la raíz del repo:
+
 ```bash
 npx supabase start
 npx supabase migration up
 npm run dev
 ```
-- Igual a la guía de Expo Go (`docs/guia-expo-go.md` Paso 2). Mantener la terminal abierta.
-- **Para push real:** en `.env` poner `PUSH_PROVIDER=expo` (hoy el default es `mock`, que solo loguea en consola del BFF).
-- **Idempotente:** ✅ Sí.
 
-### Paso B2 — Metro con dev client (Terminal 2, `mobile/`) — ruta granular manual
+Esta secuencia coincide con el paso 2 de `docs/guia-expo-go.md`. Mantén la terminal abierta.
+
+**Para push real:** configura `PUSH_PROVIDER=expo` en `.env`. El valor predeterminado actual es `mock`, que solo registra el evento en la consola del BFF.
+
+**Idempotente:** sí.
+
+### Paso B2: arrancar Metro con dev client manualmente
+
+En la terminal 2, desde `mobile/`:
+
 ```bash
 cd mobile
 npx expo start --dev-client
 ```
-- **No** es `npm start` a secas: `--dev-client` hace que Metro enumere el launcher del dev build.
-- Espera `Metro waiting on exp://...`.
-- **Idempotente:** ✅ Sí.
 
-### Paso B3 — Red (Windows/WSL2, solo si cambió la IP)
-Idéntico a la guía de Expo Go:
-1. `hostname -I | awk '{print $1}'` en WSL → si NO es `192.168.145.28`, actualizar los portproxy en PowerShell (Admin) según Paso 1 de `docs/guia-expo-go.md`.
-2. `extra.apiBaseUrl` en `mobile/app.json` debe apuntar a la **IP de Windows** (DHCP del Wi-Fi), no a la de WSL. `ipconfig` (Adaptador Wi-Fi → IPv4) si cambió.
-- **Idempotente:** ⚠️ Condicional (solo si cambió la IP).
+No uses `npm start` a secas: `--dev-client` hace que Metro enumere el launcher del dev build. Espera el mensaje `Metro waiting on exp://...`.
 
-### Paso B4 — Abrir en el teléfono
-1. Abrir el **dev build UNIMAR Campus** ya instalado.
-2. En la lista de recientes de `expo-dev-client`, o vía URL manual: teclear `exp://<IP-WINDOWS>:8081` en el buscador del launcher.
-3. Primera carga: Metro compila el bundle (~1-2 min). Si se cuelga: agitar → **Reload**, o `r` en la terminal de Metro.
-- **Idempotente:** ✅ Sí.
+**Idempotente:** sí.
 
-### Paso B5 — Probar push real
-1. Login con un usuario mock (contraseña `unimar123`, ver `docs/onboarding-frontend.md`).
-2. Conceder permiso de notificaciones al abrir la app (primer login).
-3. La app registra el Expo Push Token en el BFF (`useRegistrarDispositivo` → `POST /notificaciones/dispositivos`).
-4. Disparar una notificación desde otro usuario (ej. comunicador publica un aviso) o declarar un endpoint de sistema.
-5. El BFF llama a la Expo Push API → llega notificación nativa al Android.
-- **Idempotente:** ✅ Sí. El token se reasigna al nuevo usuario activo (función `reasignar_dispositivo` SECURITY DEFINER).
+### Paso B3: configurar la red en Windows y WSL2
 
----
+Este paso LAN solo es necesario si no usas el [flujo remoto preferente](dev-remoto.md) y cambió la IP. El procedimiento es idéntico al de la guía de Expo Go:
 
-## 🧩 Troubleshooting
+1. Ejecuta `hostname -I | awk '{print $1}'` en WSL. Si el resultado **no** es `192.168.145.28`, actualiza los portproxy en PowerShell con permisos de administrador según el paso 1 de `docs/guia-expo-go.md`.
+2. Comprueba que `extra.apiBaseUrl` en `mobile/app.json` apunte a la **IP de Windows** asignada por DHCP del Wi-Fi, no a la de WSL. Usa `ipconfig` y consulta Adaptador Wi-Fi → IPv4 si cambió.
 
-| Síntoma | Causa probable | Fix |
+**Idempotencia:** condicional; solo se reconfigura si cambió la IP.
+
+### Paso B4: abrir la app en el teléfono
+
+1. Abre el **dev build UNIMAR Campus** ya instalado.
+2. Selecciona el servidor en la lista de recientes de `expo-dev-client` o escribe manualmente `exp://<IP-WINDOWS>:8081` en el buscador del launcher.
+3. En la primera carga, espera a que Metro compile el bundle durante aproximadamente 1-2 min. Si se bloquea, agita el teléfono y pulsa **Reload**, o presiona `r` en la terminal de Metro.
+
+**Idempotente:** sí.
+
+### Paso B5: probar push real
+
+1. Inicia sesión con un usuario mock; la contraseña es `unimar123`. Consulta `docs/onboarding-frontend.md`.
+2. Concede el permiso de notificaciones al abrir la app durante el primer inicio de sesión.
+3. La app registra el Expo Push Token en el BFF mediante `useRegistrarDispositivo` y `POST /dispositivos`.
+4. Genera una notificación desde otro usuario —por ejemplo, un comunicador publica un aviso— o declara un endpoint de sistema.
+5. El BFF llama a la Expo Push API y la notificación nativa llega al teléfono Android.
+
+**Idempotente:** sí. El token se reasigna al nuevo usuario activo mediante la función `reasignar_dispositivo` con `SECURITY DEFINER`.
+
+## Solución de problemas
+
+| Síntoma | Causa probable | Corrección |
 |---|---|---|
-| El push no llega (token SÍ se registró) | Falta credenciales FCM v1 en el proyecto Expo | Dashboard expo.dev → proyecto → Credentials → Android → subir Service Account JSON de Firebase (requisito para Expo Push API desde 2024) |
-| Token push vacío / `proyecto_no_vinculado` | `projectId` de `app.json` no matchea el proyecto EAS | Verificar `extra.eas.projectId` = `99359622-...` |
-| "Compatibility mismatch" al abrir | El dev build es viejo vs `expo-dev-client` del repo | Rebuild (Parte A, A3) |
-| `SDK location not found` / licencias al compilar | `ANDROID_HOME` unset o licencias sin aceptar | Revisar Paso A2 (vars en `~/.bashrc`; `yes \| sdkmanager --licenses`) |
-| `expo run:android --device` no ve el teléfono USB | WSL2 no pasa USB por defecto | Windows: `usbipd list` + `usbipd bind --hwid <X>` + `usbipd attach --wsl --hwid <X>` (admin); teléfono con USB debugging activo |
-| `unauthorized`/`offline` en adb inalámbrico | Pairing caducó o restart del adb server | Repetir `adb pair`/`adb connect`; aceptar prompt en el teléfono |
-| Gradle `OutOfMemoryError` | Heap de la JVM chico | `GRADLE_OPTS="-Dorg.gradle.jvmargs=-Xmx4g"` en el shell (default EAS medium es 4g) |
-| App arranca pero red falla | `apiBaseUrl` apunta a IP vieja de Windows | Actualizar `app.json` + **reiniciar Metro** |
-| Metro no ve el teléfono (Wi-Fi) | Wi-Fi distinta / AP isolation del router | Verificar misma red; alternativas: `adb reverse tcp:8081 tcp:8081` (USB/adb inalámbrico) o `--tunnel` como fallback lento |
+| El push no llega, pero el token sí se registró | Faltan credenciales FCM V1 en el proyecto de Expo | Dashboard expo.dev → proyecto → Credentials → Android → subir Service Account JSON de Firebase; requisito para Expo Push API desde 2024 |
+| Token push vacío o `proyecto_no_vinculado` | El `projectId` de `app.json` no coincide con el proyecto EAS | Verificar que `extra.eas.projectId` sea `99359622-...` |
+| «Compatibility mismatch» al abrir | El dev build es anterior a `expo-dev-client` del repo | Recompilar según el paso A3 |
+| `SDK location not found` o errores de licencias al compilar | `ANDROID_HOME` no está definido o las licencias no se aceptaron | Revisar el paso A2: variables en `~/.bashrc` y `yes \| sdkmanager --licenses` |
+| `expo run:android --device` no detecta el teléfono USB | WSL2 no transfiere USB por defecto | En Windows: `usbipd list` + `usbipd bind --hwid <X>` + `usbipd attach --wsl --hwid <X>` con permisos de administrador; activar USB debugging en el teléfono |
+| `unauthorized` u `offline` en adb inalámbrico | El emparejamiento caducó o se reinició el servidor adb | Repetir `adb pair` y `adb connect`; aceptar el aviso en el teléfono |
+| `OutOfMemoryError` en Gradle | Heap de JVM insuficiente | Usar `GRADLE_OPTS="-Dorg.gradle.jvmargs=-Xmx4g"` en el shell; el valor predeterminado de EAS medium es 4g |
+| La app arranca, pero falla la red | `apiBaseUrl` apunta a una IP antigua de Windows | Actualizar `app.json` y **reiniciar Metro** |
+| Metro no detecta el teléfono por Wi-Fi | Redes Wi-Fi distintas o AP isolation del router | Comprobar que usen la misma red; alternativas: `adb reverse tcp:8081 tcp:8081` por USB o adb inalámbrico, o `--tunnel` como fallback lento |
 
----
+## Higiene del repositorio al terminar
 
-## ☝️ Higiene del repositorio (al terminar)
 ```bash
 git checkout mobile/app.json
 ```
-- La IP local en `extra.apiBaseUrl` **nunca se commitea** (mismo criterio que `docs/guia-expo-go.md`).
 
----
+La IP local de `extra.apiBaseUrl` **nunca debe incluirse en commits**, siguiendo el mismo criterio que `docs/guia-expo-go.md`.
 
-## 🍎 Apéndice — ¿Y iOS?
+## Apéndice: opciones para iOS
 
-Con cuenta Apple **gratuita**, un dev build iOS vía EAS es **imposible**: Apple exige Apple Developer Program pagado ($99/año) para distribución en dispositivos físicos, y compilar iOS requiere macOS + Xcode (este entorno es WSL2). Dos caminos de desbloqueo:
+Con una cuenta Apple **gratuita**, no es posible crear un dev build de iOS mediante EAS. Apple exige una suscripción de pago al Apple Developer Program ($99/año) para distribuir en dispositivos físicos, y compilar iOS requiere macOS y Xcode, mientras que este entorno usa WSL2.
 
-1. **Apple Developer Program pagado**: `eas build -p ios --profile development` queda operativo tal cual (el perfil `development` ya sirve para iOS con `distribution: internal`; registrar el device con `eas device:create`).
-2. **Mac físico + cuenta gratis**: `npx expo prebuild -p ios`, abrir `ios/*.xcworkspace` en Xcode, firmar con el Apple ID personal ("Automatically manage signing", free provisioning), instalar en el iPhone vía Xcode. Limitaciones: la instalación **caduca cada 7 días** (reinstalar), y se necesita Mac físicamente. Push en dev sí funciona con el entitlement APS *development*, pero EAS Build cloud no es usable.
+Hay dos formas de desbloquearlo:
+
+1. **Apple Developer Program de pago:** `eas build -p ios --profile development` queda operativo tal cual. El perfil `development` ya sirve para iOS con `distribution: internal`; registra el dispositivo con `eas device:create`.
+2. **Mac físico y cuenta gratuita:** ejecuta `npx expo prebuild -p ios`, abre `ios/*.xcworkspace` en Xcode, firma con el Apple ID personal mediante «Automatically manage signing» y free provisioning, e instala en el iPhone desde Xcode. La instalación **caduca cada 7 días** y debe repetirse, además de requerir acceso físico al Mac. Push en desarrollo sí funciona con el entitlement APS *development*, pero EAS Build en la nube no se puede usar.
 
 Mientras tanto, para iOS sin pagos queda Expo Go **sin** push remoto (`docs/guia-expo-go.md`).

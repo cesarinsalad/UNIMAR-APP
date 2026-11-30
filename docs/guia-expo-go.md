@@ -1,113 +1,111 @@
-> [!warning] LEGACY
-> Este flujo (portproxy/LAN) solo sirve si no hay internet disponible. Usar preferentemente el flujo universal: `npm run dev:remoto` → **`docs/dev-remoto.md`**.
+# Guía legacy de Expo Go en una red local
 
-> [!info] Contexto inicial
-> Guía paso a paso asumiendo **PC recién reiniciada**, **iPhone en la misma red Wi-Fi** y **Expo Go instalado**. Cada paso especifica si es **idempotente** (seguro de repetir sin efectos secundarios).
+> [!WARNING]
+> **LEGACY / LAN.** Este procedimiento basado en portproxy solo sirve si no hay internet disponible. Usa preferentemente el flujo universal `npm run dev:remoto`, documentado en **[docs/dev-remoto.md](dev-remoto.md)**.
 
-> [!tip] Configuración inicial (Solo una vez)
-> Las reglas de *Portproxy* y *Firewall* en PowerShell (Admin) persisten entre reinicios de Windows. No hace falta repetirlas a menos que cambie la IP asignada a WSL (ver Paso 1).
+> [!NOTE]
+> Esta guía parte de una **PC recién reiniciada**, un **iPhone conectado a la misma red Wi-Fi** y **Expo Go instalado**. Cada paso indica si es **idempotente**, es decir, si puede repetirse sin efectos secundarios.
 
----
-## 🚀 Rutina de Arranque
+> [!TIP]
+> **Configuración inicial, una sola vez.** Las reglas de portproxy y firewall creadas en PowerShell con permisos de administrador persisten entre reinicios de Windows. No hace falta repetirlas, salvo que cambie la IP asignada a WSL; consulta el paso 1.
 
-### Paso 0 — Docker Desktop (Windows)
+## Rutina de arranque
+
+### Paso 0: abrir Docker Desktop en Windows
+
 1. Abre **Docker Desktop**.
-2. Espera a que el indicador de estado cambie a **running**. Sin esto, los contenedores de Supabase no iniciarán.
-* **Idempotente:** ✅ Sí.
+2. Espera a que el indicador de estado cambie a **running**. Sin esto, los contenedores de Supabase no se iniciarán.
 
----
-### Paso 1 — Verificar IP de WSL (WSL, 10 segundos)
-Ejecuta en la terminal de WSL:
+**Idempotente:** sí.
 
-```bash
-hostname -I | awk '{print $1}'
-````
+### Paso 1: verificar la IP de WSL
 
-- **Si la salida es `192.168.145.28`:** Todo sigue igual, continúa directo al **Paso 2**.
-   
-- **Si sale una IP distinta:** Actualiza el reenvío de puertos en **PowerShell (como Administrador)**:
+Este paso tarda unos 10 segundos.
 
-```powershell
+1. Ejecuta este comando en la terminal de WSL:
 
-netsh interface portproxy delete v4tov4 listenport=3000 listenaddress=0.0.0.0
-netsh interface portproxy delete v4tov4 listenport=8081 listenaddress=0.0.0.0
-netsh interface portproxy add v4tov4 listenport=3000 listenaddress=0.0.0.0 connectport=3000 connectaddress=<NUEVA-IP>
-netsh interface portproxy add v4tov4 listenport=8081 listenaddress=0.0.0.0 connectport=8081 connectaddress=<NUEVA-IP>
-```
+   ```bash
+   hostname -I | awk '{print $1}'
+   ```
 
-- **Idempotente:** El chequeo sí; reconfigurar el proxy solo si la IP cambió.
-### Paso 2 — Backend (Terminal 1, raíz del repo)
+2. Revisa el resultado:
+   - Si la salida es `192.168.145.28`, no cambia nada; continúa directamente con el paso 2.
+   - Si aparece una IP distinta, actualiza el reenvío de puertos en **PowerShell con permisos de administrador**:
 
-Ejecuta la secuencia de arranque del backend:
+     ```powershell
+     netsh interface portproxy delete v4tov4 listenport=3000 listenaddress=0.0.0.0
+     netsh interface portproxy delete v4tov4 listenport=8081 listenaddress=0.0.0.0
+     netsh interface portproxy add v4tov4 listenport=3000 listenaddress=0.0.0.0 connectport=3000 connectaddress=<NUEVA-IP>
+     netsh interface portproxy add v4tov4 listenport=8081 listenaddress=0.0.0.0 connectport=8081 connectaddress=<NUEVA-IP>
+     ```
 
-```bash
-npx supabase start
-npx supabase migration up
-npm run dev
-```
+**Idempotencia:** la comprobación sí es idempotente; reconfigura el proxy solo si cambió la IP.
 
-- `start` con servicios arriba no genera errores.
+### Paso 2: arrancar el backend
 
-- `migration up` sin migraciones pendientes actúa como un _no-op_.
+1. En la terminal 1, desde la raíz del repo, ejecuta la secuencia de arranque:
 
-- Espera el log de confirmación en el puerto `:3000` y **mantén esta terminal abierta**.
+   ```bash
+   npx supabase start
+   npx supabase migration up
+   npm run dev
+   ```
 
-- **Idempotente:** ✅ Sí.
-### Paso 3 — Verificar `app.json` (Solo si se revirtió)
+2. Espera el log de confirmación en el puerto `:3000` y **mantén esta terminal abierta**.
 
-Abre `mobile/app.json` y valida el endpoint:
+`start` no genera errores si los servicios ya están activos, y `migration up` actúa como un *no-op* cuando no hay migraciones pendientes.
 
-```json
-"apiBaseUrl": "[http://192.168.101.6:3000/api/v1](http://192.168.101.6:3000/api/v1)"
-```
+**Idempotente:** sí.
 
-- **Si la IP de Windows cambió (nuevo lease DHCP):** Actualízala aquí. Obtén tu IP en Windows ejecutando `ipconfig` (Adaptador Wi-Fi → IPv4).
+### Paso 3: verificar `app.json` solo si se revirtió
 
-- _Nota:_ Si modificas el archivo mientras Metro Bundler ya está en ejecución, reinicia Metro.
+1. Abre `mobile/app.json` y valida el endpoint:
 
-- **Idempotente:** ✅ Sí (operación de solo lectura hasta que guardas cambios).
-### Paso 4 — Frontend (Terminal 2, `mobile/`)
+   ```json
+   {
+     "apiBaseUrl": "http://192.168.101.6:3000/api/v1"
+   }
+   ```
 
-Inicia el empaquetador de Expo:
+2. Si la IP de Windows cambió por un nuevo lease DHCP, actualízala en este archivo. Para conocerla, ejecuta `ipconfig` en Windows y consulta Adaptador Wi-Fi → IPv4.
 
-```bash
-npm start
-```
+Si modificas el archivo mientras Metro Bundler está en ejecución, reinicia Metro.
 
-- Ignora posibles avisos cosméticos sobre DevTools.
+**Idempotente:** sí; es una operación de solo lectura hasta que guardas cambios.
 
-- Espera hasta ver: `Metro waiting on exp://...`
-### Paso 5 — Abrir en el iPhone
+### Paso 4: arrancar el frontend
 
-1. Abre la app **Notas** en el iPhone y escribe:
-    
-    `exp://192.168.101.6:8081` _(o la IP de Windows configurada en el Paso 3)_.
-    
+1. En la terminal 2, desde `mobile/`, inicia el empaquetador de Expo:
+
+   ```bash
+   npm start
+   ```
+
+2. Espera hasta ver `Metro waiting on exp://...` e ignora los posibles avisos cosméticos sobre DevTools.
+
+### Paso 5: abrir la app en el iPhone
+
+1. Abre la app **Notas** en el iPhone y escribe `exp://192.168.101.6:8081`, o la IP de Windows configurada en el paso 3.
 2. Toca el enlace para abrirlo directamente en **Expo Go**.
-    
-3. **Primera carga:** Tarda entre 1 y 2 minutos mientras compila el bundle.
-    
-    - _Si se cuelga:_ Agita el dispositivo ➔ **Reload**, o presiona `r` en la terminal de Metro.
-    
-4. **Credenciales de prueba:**
-    
-    - **Usuario:** `cgarcia.5516@unimar.edu.ve` (estudiante ingeniería y afines), `bruno.otra@unimar.edu.ve` (estudiante ciencias económicas y sociales), `flavio.rosales@unimar.edu.ve` (comunicador - ingeniería y afines) o `ana.admin@unimar.edu.ve` (admin)
-    
-    - **Contraseña:** `unimar123`
-## 🔄 Resumen de Idempotencia
+3. En la primera carga, espera entre 1 y 2 minutos mientras se compila el bundle. Si se bloquea, agita el dispositivo y pulsa **Reload**, o presiona `r` en la terminal de Metro.
+4. Inicia sesión con una de estas credenciales de prueba:
+   - **Usuarios:** `cgarcia.5516@unimar.edu.ve` (estudiante de Ingeniería y afines), `bruno.otra@unimar.edu.ve` (estudiante de Ciencias Económicas y Sociales), `flavio.rosales@unimar.edu.ve` (comunicador de Ingeniería y afines) o `ana.admin@unimar.edu.ve` (admin).
+   - **Contraseña:** `unimar123`.
 
-|**Acción / Paso**|**¿Repetible sin daño?**|**Notas**|
+## Resumen de idempotencia
+
+| Acción o paso | ¿Se puede repetir sin daño? | Notas |
 |---|---|---|
-|**Docker Desktop, Supabase, `npm run dev`, `npm start`**|✅ Sí|Seguro de ejecutar en cada sesión.|
-|**Chequeo de IP en WSL (`hostname -I`)**|✅ Sí|Solo lectura.|
-|**Re-add de `portproxy`**|⚠️ Condicional|Solo necesario si la IP de WSL cambió.|
-|**Edición de `app.json`**|⚠️ Condicional|Solo si cambió la IP de Windows asignada por Wi-Fi.|
-|**Abrir enlace desde Notas en iPhone**|✅ Sí|Abre y recarga la sesión en Expo Go.|
-## 🧹 Higiene del Repositorio (Al Terminar)
+| Docker Desktop, Supabase, `npm run dev` y `npm start` | Sí | Se pueden ejecutar con seguridad en cada sesión |
+| Comprobación de la IP de WSL con `hostname -I` | Sí | Es una operación de solo lectura |
+| Volver a añadir `portproxy` | Condicional | Solo es necesario si cambió la IP de WSL |
+| Editar `app.json` | Condicional | Solo si cambió la IP de Windows asignada por Wi-Fi |
+| Abrir el enlace desde Notas en iPhone | Sí | Abre y recarga la sesión en Expo Go |
 
-> [!warning] Cambio local de trabajo
-> 
-> La IP local en `mobile/app.json` no debe incluirse en commits de Git. Al finalizar las pruebas, descarta las modificaciones ejecutando:
+## Higiene del repositorio al terminar
+
+> [!WARNING]
+> La IP local de `mobile/app.json` no debe incluirse en commits de Git. Al finalizar las pruebas, descarta las modificaciones ejecutando:
 
 ```bash
 git checkout mobile/app.json

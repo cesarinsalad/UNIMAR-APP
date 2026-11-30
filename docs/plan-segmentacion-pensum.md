@@ -1,12 +1,33 @@
-# Plan de implementación — Pensum como atributo del estudiante y nivel de segmentación
+# Plan de implementación: pénsum como atributo del estudiante y nivel de segmentación
 
-> Estado: **implementado** (2026-11-27). Migraciones aplicadas en local; el
-> plan queda como registro de diseño.
-> Fecha: 2026-11-27.
-> Alcance: Identidad (atributo del estudiante), Comunicaciones (segmentación de
-> comunicados y avisos), Notificaciones (fan-out), consola mobile y migraciones
-> PostgreSQL. No incluye cambios al calendario (sigue segmentando solo por
-> decanato).
+> **Estado:** **implementado**.
+> **Fecha:** 2026-11-27.
+> **Contexto:** migraciones aplicadas en local; este plan queda como registro de
+> diseño.
+> **Alcance:** Identidad (atributo del estudiante), Comunicaciones (segmentación
+> de comunicados y avisos), Notificaciones (fan-out), consola mobile y
+> migraciones PostgreSQL. No incluye cambios al calendario, que sigue
+> segmentando solo por decanato.
+
+---
+
+## Contenido
+
+1. [Objetivo](#1-objetivo)
+2. [Decisión de modelo](#2-decisión-de-modelo-la-más-importante)
+3. [Catálogo de planes](#3-catálogo-de-planes-fuente)
+4. [Migraciones](#4-migraciones)
+5. [Backend: Identidad](#5-backend-identidad)
+6. [Backend: Comunicaciones](#6-backend-comunicaciones)
+7. [Backend: Notificaciones](#7-backend-notificaciones-fan-out)
+8. [Mobile: Identidad](#8-mobile-identidad)
+9. [Mobile: Comunicaciones](#9-mobile-comunicaciones)
+10. [Seeds y datos demo](#10-seeds-y-datos-demo)
+11. [Pruebas](#11-pruebas)
+12. [Documentación](#12-documentación)
+13. [Orden de ejecución](#13-orden-de-ejecución-recomendado)
+14. [Riesgos y decisiones operativas](#14-riesgos-y-decisiones-operativas)
+15. [Criterios de aceptación](#15-criterios-de-aceptación)
 
 ---
 
@@ -29,33 +50,33 @@ alcance y la RLS de los avisos deben respetarlo.
 
 ## 2. Decisión de modelo (la más importante)
 
-### Recomendación: pensum = atributo del perfil + filtro opcional independiente
+### Recomendación: pénsum como atributo del perfil y filtro opcional independiente
 
-El pensum es un atributo del perfil `ESTUDIANTE` (igual que `carrera_id` y
+El pénsum es un atributo del perfil `ESTUDIANTE` (igual que `carrera_id` y
 `trimestre`) y un filtro opcional de audiencia. **No reemplaza a la carrera**:
 la refina.
 
-Reglas:
+**Reglas:**
 
-1. Todo pensum pertenece a una carrera (`pensums.carrera_id`).
+1. Todo pénsum pertenece a una carrera (`pensums.carrera_id`).
 2. `usuario_perfiles.pensum_id` es nullable: un estudiante puede tener carrera
-   conocida y pensum desconocido (dato histórico o API universitaria que aún no
+   conocida y pénsum desconocido (dato histórico o API universitaria que aún no
    lo envía).
-3. Si el perfil tiene `pensum_id`, su `carrera_id` debe ser la del pensum
+3. Si el perfil tiene `pensum_id`, su `carrera_id` debe ser la del pénsum
    (integridad con FK compuesta).
 4. En la audiencia:
-   - Solo pensums: se alcanza a los estudiantes de esos planes (el plan ya
+   - **Solo pénsums:** se alcanza a los estudiantes de esos planes (el plan ya
      identifica la carrera).
-   - Solo carreras: se alcanza a todos los planes de esas carreras.
-   - Carreras + pensums: se exige coherencia; cada pensum seleccionado debe
+   - **Solo carreras:** se alcanza a todos los planes de esas carreras.
+   - **Carreras + pénsums:** se exige coherencia; cada pénsum seleccionado debe
      pertenecer a una de las carreras seleccionadas. Si no, `400`.
-5. La UI agrupa los pensums por carrera. Si hay carreras seleccionadas, solo
-   muestra los pensums de esas carreras; si no, muestra todos los de los
+5. La UI agrupa los pénsums por carrera. Si hay carreras seleccionadas, solo
+   muestra los pénsums de esas carreras; si no, muestra todos los de los
    decanatos activos.
 
-### Alternativa (más estricta, no recomendada)
+### Alternativa más estricta (no recomendada)
 
-Exigir que elegir pensum requiera elegir primero una carrera. Es más fácil de
+Exigir que elegir pénsum requiera elegir primero una carrera. Es más fácil de
 validar, pero agrega fricción y hace imposible segmentar “todos los `17-6`” sin
 elegir también `Ingeniería de Sistemas`. Si se elige esta variante, cambian solo
 tres puntos: validación backend, trigger de integridad y visibilidad del selector
@@ -67,11 +88,11 @@ El resto del plan asume la **recomendación**.
 
 ## 3. Catálogo de planes (fuente)
 
-La fuente de verdad funcional es el catálogo oficial de Control de Estudios ya
-versionado en `mobile/assets/pensum/*.md` (17 planes). Se replica en una tabla
+La **fuente de verdad funcional** es el catálogo oficial de Control de Estudios
+ya versionado en `mobile/assets/pensum/*.md` (17 planes). Se replica en una tabla
 `pensums` para que el BFF pueda validar y segmentar sin depender del cliente.
 
-| Carrera (id canónico) | Código | Nombre para UI |
+| Carrera (ID canónico) | Código | Nombre para la UI |
 | --- | --- | --- |
 | Artes, mención Diseño Gráfico (1) | `15-6` | Licenciatura en Artes (Diseño Gráfico) 15-6 |
 | Artes, mención Diseño Gráfico (1) | `15-7` | Licenciatura en Artes (Diseño Gráfico) 15-7 |
@@ -91,7 +112,7 @@ versionado en `mobile/assets/pensum/*.md` (17 planes). Se replica en una tabla
 | Ingeniería de Sistemas (10) | `17-6` | Ingeniería de Sistemas 17-6 |
 | Ingeniería Industrial (11) | `28-0` | Ingeniería Industrial 28-0 |
 
-Notas:
+**Notas:**
 
 - `ÚNICO` se usa para carreras cuyo Markdown no declara versión.
 - Los IDs de `carreras` son los canónicos de la migración
@@ -111,7 +132,7 @@ puedan revisarse por separado.
 
 ### 4.1. `20261127120000_pensum_catalogo_atributos.sql`
 
-#### a) Tabla catálogo
+#### a) Tabla del catálogo
 
 ```sql
 CREATE TABLE IF NOT EXISTS public.pensums (
@@ -173,10 +194,10 @@ ALTER TABLE public.usuarios
 Repetir exactamente para `usuario_perfiles`.
 
 **Por qué no `MATCH FULL`:** bloquearía el caso legítimo “carrera conocida,
-pensum aún desconocido”. Con `MATCH SIMPLE` + CHECK se permite `(carrera, NULL)`
+pénsum aún desconocido”. Con `MATCH SIMPLE` + CHECK se permite `(carrera, NULL)`
 y se prohíbe `(NULL, pensum)`.
 
-Índices parciales:
+**Índices parciales:**
 
 ```sql
 CREATE INDEX idx_usuarios_pensum ON public.usuarios (pensum_id)
@@ -202,9 +223,9 @@ Actualizar en la misma migración:
 Sistemas cursa `17-5` o `17-6` sin la fuente universitaria. Los estudiantes
 existentes quedan con `pensum_id = NULL` hasta su próximo login. Mientras tanto:
 
-- Reciben comunicados/avisos **sin** filtro de pensum.
-- No reciben avisos dirigidos a un pensum específico.
-- Se puede auditar con:
+- Reciben comunicados/avisos **sin** filtro de pénsum.
+- No reciben avisos dirigidos a un pénsum específico.
+- Se pueden auditar con esta consulta:
 
 ```sql
 SELECT u.cedula, u.nombre, u.carrera_id
@@ -237,13 +258,13 @@ GRANT SELECT, INSERT, UPDATE, DELETE
 ALTER TABLE public.comunicado_audiencia_pensums ENABLE ROW LEVEL SECURITY;
 ```
 
-Políticas:
+**Políticas:**
 
 - `SELECT`: `USING (true)`.
 - `INSERT`: espejo de `audiencia_carreras_insert`:
   - `rol_editorial() >= 1`.
   - ADMIN solo sobre `COMUNICADO`.
-  - Autor del comunicado y que el pensum pertenezca a una carrera cuyo
+  - Autor del comunicado y que el pénsum pertenezca a una carrera cuyo
     `decanato_id` sea el del claim (para COMUNICADOR/aviso).
 - `DELETE`: espejo de `audiencia_carreras_delete` (ADMIN sobre `COMUNICADO` o
   autor).
@@ -253,15 +274,15 @@ Políticas:
 Función `public.comunicado_audiencia_pensums_validar()` (BEFORE INSERT/UPDATE):
 
 1. Resolver `c.tipo`, `c.decanato_emisor_id` del comunicado.
-2. Resolver `p.carrera_id` y `car.decanato_id` del pensum.
-3. Si es `AVISO_DECANATO`: el decanato del pensum debe ser el emisor.
-4. Si es `COMUNICADO`: el decanato del pensum debe estar en
+2. Resolver `p.carrera_id` y `car.decanato_id` del pénsum.
+3. Si es `AVISO_DECANATO`: el decanato del pénsum debe ser el emisor.
+4. Si es `COMUNICADO`: el decanato del pénsum debe estar en
    `comunicado_audiencias`.
 5. Si el comunicado tiene carreras declaradas
-   (`comunicado_audiencia_carreras` no vacío), la carrera del pensum debe estar
+   (`comunicado_audiencia_carreras` no vacío), la carrera del pénsum debe estar
    entre ellas. Esto evita combinaciones imposibles del tipo
-   “carrera Industrial + pensum 17-6 (Sistemas)”.
-6. Si no hay carreras declaradas, cualquier pensum del decanato es válido
+   “carrera Industrial + pénsum 17-6 (Sistemas)”.
+6. Si no hay carreras declaradas, cualquier pénsum del decanato es válido
    (modelo independiente recomendado).
 
 #### c) RLS de lectura de avisos
@@ -298,14 +319,14 @@ Solo hay que recrear `audiencia_comunicado`:
   - `NOT EXISTS (pensums) OR up.pensum_id = ANY(...)`.
 - Rama `COMUNICADO`:
   - Refinamiento por decanato, análogo a carreras: si el comunicado tiene
-    pensums del decanato del perfil, el perfil debe coincidir con uno; si ese
-    decanato no tiene pensums seleccionados, pasa completo.
+    pénsums del decanato del perfil, el perfil debe coincidir con uno; si ese
+    decanato no tiene pénsums seleccionados, pasa completo.
 
 No se tocan `alcance_comunicados` ni `estadisticas_comunicado`; ya delegan.
 
 ---
 
-## 5. Backend — Identidad
+## 5. Backend: Identidad
 
 ### 5.1. Claims y JWT
 
@@ -367,13 +388,13 @@ No se tocan `alcance_comunicados` ni `estadisticas_comunicado`; ya delegan.
      Si no existe o no hay carrera, `pensumId = null` (no bloquear el login).
   2. Insertar `pensum_id` en `usuarios`.
   3. Sincronizar el perfil `ESTUDIANTE`:
-     - Si la carrera cambió, reemplazar el pensum por el nuevo (o NULL).
-     - Si la carrera no cambió y llega pensum, actualizarlo.
-     - Si no llega pensum, conservar el existente.
+     - Si la carrera cambió, reemplazar el pénsum por el nuevo (o NULL).
+     - Si la carrera no cambió y llega pénsum, actualizarlo.
+     - Si no llega pénsum, conservar el existente.
   4. Al espejar el perfil principal en `usuarios`, incluir `pensum_id`.
 - `actualizarUsuario` (ADMIN_SISTEMA): si cambia el decanato, limpiar también
   `pensum_id` (junto con la lógica actual que limpia `carrera_id`).
-- `crearUsuario`: sin pensum (el perfil nace sin datos académicos, como hoy).
+- `crearUsuario`: sin pénsum (el perfil nace sin datos académicos, como hoy).
 
 ### 5.6. Mock de autenticación
 
@@ -389,7 +410,7 @@ No se tocan `alcance_comunicados` ni `estadisticas_comunicado`; ya delegan.
 
 ---
 
-## 6. Backend — Comunicaciones
+## 6. Backend: Comunicaciones
 
 ### 6.1. Dominio
 
@@ -412,11 +433,11 @@ No se tocan `alcance_comunicados` ni `estadisticas_comunicado`; ya delegan.
 `src/modules/comunicaciones/application/validarAudiencia.ts`:
 
 - Nueva `validarPensumsEnCarreras({ tx, repo, pensumIds, carreraIds, decanatosPermitidos, esRestringidoDecanatoPropio })`.
-- Reglas:
+- **Reglas:**
   1. `pensumIds` vacío → no-op.
   2. Sin decanatos permitidos → `400` (“Selecciona al menos un decanato antes
      de elegir pensum”).
-  3. Todo pensum debe existir.
+  3. Todo pénsum debe existir.
   4. Su carrera debe pertenecer a un decanato permitido.
   5. Si `carreraIds` no está vacío, su carrera debe estar en `carreraIds`.
 - Mensajes de error específicos para COMUNICADOR (“solo planes de tu decanato”).
@@ -432,7 +453,8 @@ No se tocan `alcance_comunicados` ni `estadisticas_comunicado`; ya delegan.
 - `editarComunicado.ts`:
   - `pensumIds` opcional, deduplicado.
   - `pensumsEfectivos = pensumIds ?? existente.pensumIds`.
-  - Validar si cambió decanato/carrera/pensum y hay pensums efectivos.
+  - Validar si cambió el decanato, la carrera o el pénsum y hay pénsums
+    efectivos.
   - Pasar `pensumIds` al repo.
 - `publicarComunicado.ts` y `aprobarComunicado.ts`:
   - Emitir `pensumIds: actualizado.pensumIds` en `COMUNICADO_PUBLICADO`.
@@ -455,11 +477,11 @@ No se tocan `alcance_comunicados` ni `estadisticas_comunicado`; ya delegan.
    WHERE p.id = ANY($1::int[])
   ```
 - `actualizar`: orden obligatorio para respetar triggers:
-  1. Si cambian pensums o carreras: borrar pensums.
+  1. Si cambian pénsums o carreras: borrar pénsums.
   2. Si cambian carreras: borrar carreras.
   3. Si cambian decanatos: borrar e insertar decanatos.
   4. Insertar carreras.
-  5. Insertar pensums.
+  5. Insertar pénsums.
   6. Trimestres (sin cambio).
 
 ### 6.5. HTTP
@@ -476,7 +498,7 @@ No se tocan `alcance_comunicados` ni `estadisticas_comunicado`; ya delegan.
 
 ---
 
-## 7. Backend — Notificaciones (fan-out)
+## 7. Backend: Notificaciones (fan-out)
 
 `src/shared/kernel/eventos.ts`:
 
@@ -489,14 +511,14 @@ No se tocan `alcance_comunicados` ni `estadisticas_comunicado`; ya delegan.
 - Bloque SQL análogo a carreras:
   - Solo estudiantes: `up.pensum_id = ANY($n::int[])`.
   - Mixto (COMUNICADO): refinamiento por decanato, para que un decanato sin
-    pensums seleccionados pase completo.
+    pénsums seleccionados pase completo.
 - Deduplicación por `usuario_id` se mantiene.
 
 `fanOut.test.ts` y `fanOut.integration.test.ts`: nuevos casos.
 
 ---
 
-## 8. Mobile — Identidad
+## 8. Mobile: Identidad
 
 - `mobile/src/shared/lib/jwt.ts`: `JwtClaims.pensum_id?: number | null` y
   validación en `isJwtClaims`.
@@ -514,12 +536,12 @@ No se tocan `alcance_comunicados` ni `estadisticas_comunicado`; ya delegan.
     exista.
   - `mobile/app/(app)/(tabs)/perfil.tsx`: pasar `perfilActivo?.pensumCodigo`.
 
-No se agrega el pensum al formulario de ADMIN_SISTEMA: hoy ese formulario no
+No se agrega el pénsum al formulario de ADMIN_SISTEMA: hoy ese formulario no
 edita carrera ni trimestre, y la fuente académica es la universidad.
 
 ---
 
-## 9. Mobile — Comunicaciones
+## 9. Mobile: Comunicaciones
 
 ### 9.1. Tipos y API
 
@@ -543,7 +565,7 @@ edita carrera ni trimestre, y la fuente académica es la universidad.
   - Validar `pensumIds` (enteros positivos).
   - `filtrarPensumsPorCarreras(pensumIds, carreraIds, pensums)`:
     - `carreraIds` vacío → conservar todos (modelo independiente).
-    - Si hay carreras → conservar solo pensums cuya `carreraId` esté incluida.
+    - Si hay carreras → conservar solo pénsums cuya `carreraId` esté incluida.
   - Función auxiliar para filtrar por decanatos usando `carreras`.
 
 ### 9.3. Selector
@@ -560,8 +582,8 @@ Nuevo `mobile/src/features/comunicaciones/components/SelectorPensums.tsx`:
   - `descripcion`
 - Agrupa por carrera; muestra `nombre` y el código como detalle.
 - Opción “Todos los pensums” (`[]`).
-- Si hay carreras seleccionadas, solo lista los pensums de esas carreras.
-- Si no hay pensums para el decanato, no renderizar el bloque.
+- Si hay carreras seleccionadas, solo lista los pénsums de esas carreras.
+- Si no hay pénsums para el decanato, no renderizar el bloque.
 
 ### 9.4. Paso de detalles
 
@@ -569,7 +591,7 @@ Nuevo `mobile/src/features/comunicaciones/components/SelectorPensums.tsx`:
 
 - Nuevas props `pensums`, `pensumIds`, `onCambiarPensums`.
 - Bloque “Pensum (opcional)” entre Carreras y Trimestre.
-- Solo visible si `nivel1Valido` y hay pensums disponibles.
+- Solo visible si `nivel1Valido` y hay pénsums disponibles.
 - Descripción específica para aviso (“limita la lectura a un plan”) y para
   comunicado (“filtra a quién se notifica”).
 
@@ -578,7 +600,7 @@ Nuevo `mobile/src/features/comunicaciones/components/SelectorPensums.tsx`:
 `mobile/src/pantallas/gestion/ComunicadosSeccion.tsx`:
 
 - Estado `pensumFiltro`.
-- `Select` de pensum, opciones filtradas por decanato/carrera activos.
+- `Select` de pénsum, con opciones filtradas por decanato y carrera activos.
 - Pasar `pensumId` al filtro de `useMisComunicados`/API.
 - Chip de “filtros activos” y “limpiar”.
 
@@ -611,33 +633,33 @@ Nuevo `mobile/src/features/comunicaciones/components/SelectorPensums.tsx`:
 
 ## 11. Pruebas
 
-### Backend unitarias
+### Pruebas unitarias del backend
 
 - `jwt.test.ts`: `pensum_id` se firma y verifica; ausente → null.
 - `authService.test.ts`: login devuelve `pensum_id` y claims.
 - `listarPensums.test.ts`: catálogo y filtro por carrera.
-- `comunicados.test.ts`: crear/editar con pensums; validación de coherencia.
-- `fanOut.test.ts`: destinatarios por pensum, mixto y fast path.
-- `adminUsuarios.test.ts`: fixtures de `PerfilUsuario` con pensum.
+- `comunicados.test.ts`: crear/editar con pénsums; validación de coherencia.
+- `fanOut.test.ts`: destinatarios por pénsum, mixto y fast path.
+- `adminUsuarios.test.ts`: fixtures de `PerfilUsuario` con pénsum.
 
-### Backend integración (RLS + SQL)
+### Pruebas de integración del backend (RLS + SQL)
 
 - `segmentacion.integration.test.ts`:
-  - Aviso con pensum: lee el estudiante del plan correcto; no lee el del otro
+  - Aviso con pénsum: lee el estudiante del plan correcto; no lee el del otro
     plan ni el que tiene `pensum_id` null.
-  - Aviso con carrera + pensum: intersección.
-  - Comunicado con pensum: lectura abierta; audiencia/fan-out solo del plan.
-  - Multi-decanato: el decanato sin pensums seleccionados pasa completo.
+  - Aviso con carrera + pénsum: intersección.
+  - Comunicado con pénsum: lectura abierta; audiencia/fan-out solo del plan.
+  - Multi-decanato: el decanato sin pénsums seleccionados pasa completo.
   - Filtros `listar`/`contar` por `pensumId`.
   - `alcance_comunicados` y `estadisticas_comunicado` con denominador correcto.
 - `rls.integration.test.ts`:
   - Un estudiante no puede modificar su `pensum_id` con claims propios.
-  - Un COMUNICADOR no puede insertar un pensum de otro decanato.
-  - FK compuesta rechaza pensum de otra carrera.
+  - Un COMUNICADOR no puede insertar un pénsum de otro decanato.
+  - FK compuesta rechaza pénsum de otra carrera.
 - `fanOut.integration.test.ts`: push/notificaciones solo a los perfiles que
   coinciden.
 
-### Mobile
+### Pruebas en mobile
 
 - `formulario.test.ts`: validación y `filtrarPensumsPorCarreras`.
 - `SelectorPensums.test.tsx`: agrupación, “todos”, filtrado por carrera.
@@ -662,7 +684,7 @@ cd mobile && npm run typecheck && npm run lint && npm test
 ## 12. Documentación
 
 - `AGENTS.md`: cambiar “segmentación jerárquica de 3 niveles” por la descripción
-  de 4 filtros (decanato, carrera, pensum, trimestre/egresados) y mencionar
+  de 4 filtros (decanato, carrera, pénsum, trimestre/egresados) y mencionar
   `/pensums`.
 - `ARCHITECTURE.md`:
   - Esquema: `pensums`, `usuario_perfiles.pensum_id`,
@@ -703,17 +725,17 @@ estudiantes deben **volver a iniciar sesión** para que el JWT incluya
 ## 14. Riesgos y decisiones operativas
 
 1. **Sesiones previas sin `pensum_id`**: no ven avisos segmentados por plan
-   hasta re-loguearse. No hay fuga; es el comportamiento seguro.
-2. **Datos históricos sin plan**: quedan fuera de los segmentos por pensum. Se
+   hasta volver a iniciar sesión. No hay fuga; es el comportamiento seguro.
+2. **Datos históricos sin plan**: quedan fuera de los segmentos por pénsum. Se
    recomienda un aviso a Control de Estudios y una consulta de auditoría.
 3. **Sincronización del catálogo**: los 17 planes vienen de
    `mobile/assets/pensum/*.md`. Si se agrega un plan nuevo, hay que actualizar
    la tabla `pensums`; documentarlo como tarea de release.
-4. **Pensum vs. carrera**: la FK compuesta y el trigger del pivote impiden
+4. **Pénsum vs. carrera**: la FK compuesta y el trigger del pivote impiden
    combinaciones incoherentes; el backend devuelve `400` con mensaje claro.
 5. **No hay backfill por heurística**: nunca inferir `17-5`/`17-6` por trimestre
    o cohorte.
-6. **Alternativa estricta**: si se decide exigir carrera antes de pensum, basta
+6. **Alternativa estricta**: si se decide exigir carrera antes de pénsum, basta
    cambiar `validarPensumsEnCarreras`, el trigger (exigir carrera declarada) y
    la visibilidad del selector. El resto del plan no cambia.
 
