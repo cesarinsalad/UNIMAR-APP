@@ -3,6 +3,7 @@ import { Platform, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
+  AddressBookIcon,
   ArrowsLeftRightIcon,
   BellIcon,
   BookBookmarkIcon,
@@ -156,6 +157,13 @@ function TarjetaAccesos() {
           descripcion="Autoridades y contactos"
           icono={<BuildingsIcon size={20} color={colors.brand.primary} weight="duotone" />}
           onPress={() => router.push('/decanatos' as never)}
+        />
+        <SeparadorFino />
+        <FilaIcono
+          titulo="Directorio académico"
+          descripcion="Correos y teléfonos de las dependencias"
+          icono={<AddressBookIcon size={20} color={colors.brand.primary} weight="duotone" />}
+          onPress={() => router.push('/directorio' as never)}
         />
         {tieneVariosPerfiles ? <SeparadorFino /> : null}
         {tieneVariosPerfiles ? (

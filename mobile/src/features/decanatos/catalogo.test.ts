@@ -2,7 +2,6 @@ import {
   CATALOGO_DECANATOS,
   HORARIO_DECANATOS,
   REVISADO_EL,
-  URL_DIRECTORIO_CONTACTOS,
 } from './datos/decanatos';
 
 const CORREO_INSTITUCIONAL = /^[a-z0-9._%+-]+@unimar\.edu\.ve$/;
@@ -58,10 +57,6 @@ describe('catálogo de decanatos', () => {
         expect(autoridad.correo).not.toContain('asistenteinvestigacion');
       }
     }
-  });
-
-  it('enlaza el directorio completo por https', () => {
-    expect(URL_DIRECTORIO_CONTACTOS).toMatch(/^https:\/\/(www\.)?unimar\.edu\.ve\//);
   });
 
   it('la fecha de revisión es una fecha ISO válida', () => {

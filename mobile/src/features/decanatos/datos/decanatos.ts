@@ -17,8 +17,6 @@ export const HORARIO_DECANATOS: HorarioDecanato = {
   ],
 };
 
-export const URL_DIRECTORIO_CONTACTOS = 'https://www.unimar.edu.ve/contact-us';
-
 const URL_UNIMAR = 'https://www.unimar.edu.ve';
 
 /** Directorio completo, en orden de aparición. */

@@ -1,6 +1,5 @@
 import { Stack, router } from 'expo-router';
-import { ArrowLeftIcon, ArrowSquareOutIcon } from 'phosphor-react-native';
-import { useState } from 'react';
+import { AddressBookIcon, ArrowLeftIcon } from 'phosphor-react-native';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -8,11 +7,9 @@ import { FilaDecanato } from '@/features/decanatos/components/FilaDecanato';
 import {
   CATALOGO_DECANATOS,
   REVISADO_EL_TEXTO,
-  URL_DIRECTORIO_CONTACTOS,
 } from '@/features/decanatos/datos/decanatos';
 import { ETIQUETA_GRUPO, decanatosDe } from '@/features/decanatos/helpers';
 import type { GrupoDecanato } from '@/features/decanatos/types';
-import { abrirEnlace } from '@/shared/lib/enlaces';
 import { volverA } from '@/shared/lib/navegacion';
 import {
   AvisoFuente,
@@ -20,7 +17,6 @@ import {
   Card,
   SectionHeader,
   SeparadorFino,
-  TextoError,
   ThemedButton,
   ThemedText,
   ThemedView,
@@ -37,15 +33,6 @@ const GRUPOS: readonly GrupoDecanato[] = ['pregrado', 'postgrado'];
  */
 export default function DecanatosScreen() {
   const insets = useSafeAreaInsets();
-  const [errorEnlace, setErrorEnlace] = useState<string | null>(null);
-
-  async function abrirDirectorio() {
-    setErrorEnlace(null);
-    const abierto = await abrirEnlace(URL_DIRECTORIO_CONTACTOS);
-    if (!abierto) {
-      setErrorEnlace('No se pudo abrir el enlace. Revisa tu conexión e intenta de nuevo.');
-    }
-  }
 
   return (
     <ThemedView variant="base" style={estilos.pantalla}>
@@ -108,17 +95,14 @@ export default function DecanatosScreen() {
             title="Directorio completo de contactos"
             variant="ghost"
             icon={
-              <ArrowSquareOutIcon
+              <AddressBookIcon
                 size={18}
                 color={colors.brand.primary}
                 weight="bold"
               />
             }
-            onPress={() => {
-              void abrirDirectorio();
-            }}
+            onPress={() => router.push('/directorio' as never)}
           />
-          {errorEnlace ? <TextoError>{errorEnlace}</TextoError> : null}
         </View>
       </ScrollView>
     </ThemedView>
