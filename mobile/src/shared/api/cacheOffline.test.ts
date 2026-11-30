@@ -12,8 +12,10 @@ import {
   persistirCacheOffline,
 } from './cacheOffline';
 
+const clientes: QueryClient[] = [];
+
 function crearCliente(): QueryClient {
-  return new QueryClient({
+  const client = new QueryClient({
     defaultOptions: {
       queries: {
         retry: false,
@@ -21,6 +23,8 @@ function crearCliente(): QueryClient {
       },
     },
   });
+  clientes.push(client);
+  return client;
 }
 
 describe('cacheOffline', () => {
@@ -30,6 +34,9 @@ describe('cacheOffline', () => {
   });
 
   afterEach(() => {
+    // `gcTime` de 7 días agenda un setTimeout por query; sin `clear()` el worker
+    // de Jest queda con handles abiertos y se fuerza su salida.
+    for (const client of clientes.splice(0)) client.clear();
     jest.useRealTimers();
   });
 
