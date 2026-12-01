@@ -45,7 +45,7 @@ export class PostgresDispositivoRepository implements IDispositivoRepository {
     const result = await tx.query<DispositivoRow>(
       `SELECT id, usuario_id, push_token, plataforma, registrado_at, ultimo_uso_at
          FROM public.reasignar_dispositivo($1, $2, $3)`,
-      [input.usuarioId, input.pushToken, input.plataforma],
+      [input.pushToken, input.usuarioId, input.plataforma],
     );
     const row = result.rows[0];
     if (!row) {
